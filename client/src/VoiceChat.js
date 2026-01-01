@@ -418,59 +418,7 @@ export class VoiceChat {
   }
   
   updateProximity(localPosition, remotePlayers) {
-    if (!this.api || !this.isConnected) return;
-    
-    remotePlayers.forEach((playerMesh, playerId) => {
-      if (!playerMesh.visible || playerMesh.userData.isDead) return;
-      
-      const playerName = playerMesh.userData.name;
-      const distance = localPosition.distanceTo(playerMesh.position);
-      
-      let jitsiParticipant = null;
-      this.nearbyPlayers.forEach((p, id) => {
-        if (p.name === playerName) {
-          jitsiParticipant = { id, data: p };
-        }
-      });
-      
-      if (jitsiParticipant) {
-        const { id, data } = jitsiParticipant;
-        data.distance = distance;
-        
-        if (distance <= this.proximityRadius) {
-          const volume = Math.max(0, 1 - (distance / this.proximityRadius));
-          data.volume = volume;
-          
-          this.setParticipantVolume(id, volume);
-          this.updateVideoUI(id, data, playerMesh);
-          
-          if (playerMesh.userData.voiceIndicator) {
-            playerMesh.userData.voiceIndicator.visible = data.volume > 0.1;
-            const pulse = 1 + Math.sin(Date.now() / 200) * (data.isSpeaking ? 0.3 : 0.1);
-            playerMesh.userData.voiceIndicator.scale.setScalar(0.4 * pulse);
-            playerMesh.userData.voiceIndicator.material.opacity = data.isSpeaking ? 1 : 0.6;
-          }
-        } else {
-          data.volume = 0;
-          this.setParticipantVolume(id, 0);
-          this.removeVideoUI(id);
-          
-          if (playerMesh.userData.voiceIndicator) {
-            playerMesh.userData.voiceIndicator.visible = false;
-          }
-        }
-      } else {
-        if (playerMesh.userData.voiceIndicator) {
-          playerMesh.userData.voiceIndicator.visible = false;
-        }
-      }
-    });
-    
-    this.nearbyPlayers.forEach((data, id) => {
-      if (data.distance > this.proximityRadius) {
-        this.removeVideoUI(id);
-      }
-    });
+    // Voice chat disabled - no proximity updates needed
   }
   
   setParticipantVolume(participantId, volume) {
