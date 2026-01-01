@@ -67,7 +67,7 @@ export class WeaponSystem {
     this.initAudioContext();
     
     this.reloadAnimProgress = 0;
-    this.reloadAnimDuration = 1.12;
+    this.reloadAnimDuration = 1.5;
     this.weaponBasePos = { x: 0.25, y: -0.2, z: -0.5 };
     this.weaponBaseRot = { x: 0, y: 0, z: 0 };
     
@@ -372,6 +372,7 @@ export class WeaponSystem {
     
     this.isReloading = true;
     this.reloadAnimProgress = 0;
+    this.reloadAnimDuration = weaponData.reloadTime / 1000;
     this.stopAiming();
     this.reloadIndicator?.classList.add('active');
     this.playSound('reload');
