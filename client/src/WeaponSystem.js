@@ -649,6 +649,7 @@ export class WeaponSystem {
     let hitPlayerId = null;
     let hitMonsterId = null;
     let hitBoss = false;
+    let hitBossWeakSpot = false;
     let isHeadshot = false;
     
     const playerDist = playerIntersects.length > 0 ? playerIntersects[0].distance : Infinity;
@@ -673,6 +674,10 @@ export class WeaponSystem {
       }
     } else if (minDist === bossDist && bossIntersects.length > 0) {
       hitBoss = true;
+      const hitObject = bossIntersects[0].object;
+      if (hitObject.userData?.isBossWeakSpot) {
+        hitBossWeakSpot = true;
+      }
     } else if (monsterIntersects.length > 0) {
       let hitObj = monsterIntersects[0].object;
       while (hitObj.parent && !hitObj.userData?.id) {
@@ -696,9 +701,9 @@ export class WeaponSystem {
     }
     
     if (hitBoss) {
-      this.network.sendShootBoss();
+      this.network.sendShootBoss(hitBossWeakSpot);
       if (bossIntersects.length > 0) {
-        this.createHitEffect(bossIntersects[0].point, 0xff4400);
+        this.createHitEffect(bossIntersects[0].point, hitBossWeakSpot ? 0xffff00 : 0xff4400);
       }
     }
     

@@ -676,9 +676,38 @@ function updateBoss() {
     } else if (nearestDist > 5) {
       worldBoss.state = 'chase';
       worldBoss.animState = 'walk';
-      const speed = worldBoss.speed * 0.016;
-      worldBoss.position.x += Math.sin(worldBoss.rotation) * speed;
-      worldBoss.position.z += Math.cos(worldBoss.rotation) * speed;
+      
+      if (!worldBoss.lastJump) worldBoss.lastJump = 0;
+      if (!worldBoss.jumpVelocity) worldBoss.jumpVelocity = 0;
+      if (!worldBoss.isJumping) worldBoss.isJumping = false;
+      
+      if (!worldBoss.isJumping && nearestDist > 15 && now - worldBoss.lastJump > 4000 && Math.random() < 0.02) {
+        worldBoss.isJumping = true;
+        worldBoss.jumpVelocity = 12;
+        worldBoss.lastJump = now;
+        worldBoss.animState = 'jump';
+        io.emit('bossAnimation', { anim: 'jump' });
+      }
+      
+      if (worldBoss.isJumping) {
+        worldBoss.jumpVelocity -= 0.4;
+        worldBoss.position.y += worldBoss.jumpVelocity * 0.016;
+        
+        const jumpSpeed = worldBoss.speed * 2.5 * 0.016;
+        worldBoss.position.x += Math.sin(worldBoss.rotation) * jumpSpeed;
+        worldBoss.position.z += Math.cos(worldBoss.rotation) * jumpSpeed;
+        
+        if (worldBoss.position.y <= 0) {
+          worldBoss.position.y = 0;
+          worldBoss.isJumping = false;
+          worldBoss.jumpVelocity = 0;
+          io.emit('bossAnimation', { anim: 'land' });
+        }
+      } else {
+        const speed = worldBoss.speed * 0.016;
+        worldBoss.position.x += Math.sin(worldBoss.rotation) * speed;
+        worldBoss.position.z += Math.cos(worldBoss.rotation) * speed;
+      }
       
     } else if (canMeleeAttack) {
       worldBoss.state = 'attack';

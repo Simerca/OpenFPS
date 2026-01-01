@@ -199,9 +199,9 @@ export class Network {
     }
   }
 
-  sendShootBoss() {
+  sendShootBoss(isWeakSpot = false) {
     if (this.connected) {
-      this.socket.emit('shootBoss');
+      this.socket.emit('shootBoss', { isWeakSpot });
     }
   }
 

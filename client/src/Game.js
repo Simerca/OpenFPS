@@ -567,70 +567,201 @@ export class Game {
     
     const group = new THREE.Group();
     
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x880022,
-      emissive: 0x440011,
-      emissiveIntensity: 0.5,
-      metalness: 0.4,
-      roughness: 0.6
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x4a3a4a,
+      emissive: 0x1a0a1a,
+      emissiveIntensity: 0.2,
+      metalness: 0.3,
+      roughness: 0.8
     });
     
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 5), bodyMat);
-    body.position.y = 2.5;
-    body.castShadow = true;
-    group.add(body);
+    const lavaMat = new THREE.MeshBasicMaterial({
+      color: 0xff6600,
+      transparent: true,
+      opacity: 0.95
+    });
     
-    const head = new THREE.Mesh(new THREE.BoxGeometry(2, 1.5, 2), bodyMat);
-    head.position.set(0, 3.5, 2.5);
+    const lavaGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xffaa00,
+      transparent: true,
+      opacity: 0.8
+    });
+    
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 3), stoneMat);
+    torso.position.y = 6;
+    torso.castShadow = true;
+    group.add(torso);
+    
+    const chestCore = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2, 0.5), lavaMat);
+    chestCore.position.set(0, 6, 1.6);
+    chestCore.userData.isWeakSpot = true;
+    chestCore.userData.isBossWeakSpot = true;
+    group.add(chestCore);
+    
+    const chestGlow = new THREE.PointLight(0xff6600, 8, 8);
+    chestGlow.position.set(0, 6, 2);
+    group.add(chestGlow);
+    
+    for (let i = 0; i < 6; i++) {
+      const crack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.15, 0.8 + Math.random() * 0.5, 0.3),
+        lavaGlowMat
+      );
+      crack.position.set(
+        (Math.random() - 0.5) * 4,
+        5 + Math.random() * 2,
+        1.55
+      );
+      crack.rotation.z = (Math.random() - 0.5) * 0.5;
+      group.add(crack);
+    }
+    
+    const head = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2, 2), stoneMat);
+    head.position.set(0, 9, 0.5);
     head.castShadow = true;
     group.add(head);
     
-    const hornMat = new THREE.MeshStandardMaterial({
-      color: 0xffcc00,
-      emissive: 0xffaa00,
-      emissiveIntensity: 0.8,
-      metalness: 0.7
-    });
+    const browLeft = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.8), stoneMat);
+    browLeft.position.set(-0.7, 9.8, 1.2);
+    browLeft.rotation.z = -0.3;
+    group.add(browLeft);
     
-    const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 6), hornMat);
-    horn1.position.set(0.6, 4.5, 2.5);
-    horn1.rotation.z = -0.3;
-    group.add(horn1);
+    const browRight = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.8), stoneMat);
+    browRight.position.set(0.7, 9.8, 1.2);
+    browRight.rotation.z = 0.3;
+    group.add(browRight);
     
-    const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 6), hornMat);
-    horn2.position.set(-0.6, 4.5, 2.5);
-    horn2.rotation.z = 0.3;
-    group.add(horn2);
-    
-    const legGeom = new THREE.BoxGeometry(0.8, 2, 0.8);
-    const legPositions = [
-      { x: 1.2, z: 1.5 }, { x: -1.2, z: 1.5 },
-      { x: 1.2, z: -1.5 }, { x: -1.2, z: -1.5 }
-    ];
-    
-    const legs = [];
-    legPositions.forEach(pos => {
-      const leg = new THREE.Mesh(legGeom, bodyMat);
-      leg.position.set(pos.x, 1, pos.z);
-      leg.castShadow = true;
-      group.add(leg);
-      legs.push(leg);
-    });
-    
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.2), eyeMat);
-    eye1.position.set(0.5, 3.7, 3.5);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+    const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), eyeMat);
+    eye1.position.set(-0.6, 9.2, 1.1);
     group.add(eye1);
-    const eye2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.2), eyeMat);
-    eye2.position.set(-0.5, 3.7, 3.5);
+    const eye2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), eyeMat);
+    eye2.position.set(0.6, 9.2, 1.1);
     group.add(eye2);
     
-    const aura = new THREE.PointLight(0xff3300, 10, 15);
-    aura.position.y = 3;
+    const eyeLight = new THREE.PointLight(0xffaa00, 3, 4);
+    eyeLight.position.set(0, 9.2, 1.5);
+    group.add(eyeLight);
+    
+    const arms = [];
+    [-1, 1].forEach(side => {
+      const armGroup = new THREE.Group();
+      
+      const shoulder = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), stoneMat);
+      shoulder.position.set(side * 3.5, 7, 0);
+      armGroup.add(shoulder);
+      
+      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3, 1.8), stoneMat);
+      upperArm.position.set(side * 4, 4.5, 0);
+      upperArm.castShadow = true;
+      armGroup.add(upperArm);
+      
+      for (let i = 0; i < 3; i++) {
+        const armCrack = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.6 + Math.random() * 0.4, 0.2),
+          lavaGlowMat
+        );
+        armCrack.position.set(
+          side * 4 + (Math.random() - 0.5) * 1.2,
+          4 + Math.random() * 2,
+          0.95
+        );
+        armGroup.add(armCrack);
+      }
+      
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 2), stoneMat);
+      forearm.position.set(side * 4.5, 1.5, 0);
+      forearm.castShadow = true;
+      armGroup.add(forearm);
+      
+      const fist = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), stoneMat);
+      fist.position.set(side * 4.5, -0.5, 0);
+      fist.castShadow = true;
+      armGroup.add(fist);
+      
+      const fistGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.8, 1.8),
+        lavaMat
+      );
+      fistGlow.position.set(side * 4.5, -1.3, 0);
+      armGroup.add(fistGlow);
+      
+      const fistLight = new THREE.PointLight(0xff4400, 5, 6);
+      fistLight.position.set(side * 4.5, -1, 0);
+      armGroup.add(fistLight);
+      
+      group.add(armGroup);
+      arms.push(armGroup);
+    });
+    
+    const legs = [];
+    const legPositions = [
+      { x: -2, z: 0.8 }, { x: 2, z: 0.8 },
+      { x: -2, z: -0.8 }, { x: 2, z: -0.8 }
+    ];
+    
+    legPositions.forEach((pos, idx) => {
+      const legGroup = new THREE.Group();
+      
+      const upperLeg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.5, 1.5), stoneMat);
+      upperLeg.position.set(pos.x, 3, pos.z);
+      upperLeg.castShadow = true;
+      legGroup.add(upperLeg);
+      
+      const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2, 1.3), stoneMat);
+      lowerLeg.position.set(pos.x, 1, pos.z);
+      lowerLeg.castShadow = true;
+      legGroup.add(lowerLeg);
+      
+      for (let i = 0; i < 2; i++) {
+        const legCrack = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.5 + Math.random() * 0.3, 0.15),
+          lavaGlowMat
+        );
+        legCrack.position.set(
+          pos.x + (Math.random() - 0.5) * 0.8,
+          1.5 + Math.random() * 1.5,
+          pos.z + 0.7
+        );
+        legGroup.add(legCrack);
+      }
+      
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.6), stoneMat);
+      foot.position.set(pos.x, 0.2, pos.z);
+      foot.castShadow = true;
+      legGroup.add(foot);
+      
+      const footLava = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.6, 1.4),
+        lavaMat
+      );
+      footLava.position.set(pos.x, -0.3, pos.z);
+      legGroup.add(footLava);
+      
+      const footLight = new THREE.PointLight(0xff4400, 4, 5);
+      footLight.position.set(pos.x, 0, pos.z);
+      legGroup.add(footLight);
+      
+      group.add(legGroup);
+      legs.push({ group: legGroup, baseY: 0, pos: pos });
+    });
+    
+    const aura = new THREE.PointLight(0xff3300, 12, 20);
+    aura.position.y = 5;
     group.add(aura);
     
+    group.scale.set(0.7, 0.7, 0.7);
     group.position.set(bossData.position.x, bossData.position.y, bossData.position.z);
-    group.userData = { legs: legs, animTime: 0, aura: aura, body: body, head: head };
+    group.userData = { 
+      legs: legs, 
+      arms: arms,
+      animTime: 0, 
+      aura: aura, 
+      body: torso, 
+      head: head,
+      chestGlow: chestGlow,
+      eyeLight: eyeLight
+    };
     
     this.scene.add(group);
     this.bossMesh = group;
@@ -657,32 +788,55 @@ export class Game {
     
     this.bossMesh.userData.animTime += 0.12;
     const legs = this.bossMesh.userData.legs;
+    const arms = this.bossMesh.userData.arms;
     const ud = this.bossMesh.userData;
     
     if (data.state === 'chase') {
       if (legs) {
-        const walkSpeed = 0.25;
-        legs[0].position.y = 1 + Math.sin(ud.animTime) * walkSpeed;
-        legs[1].position.y = 1 + Math.sin(ud.animTime + Math.PI) * walkSpeed;
-        legs[2].position.y = 1 + Math.sin(ud.animTime + Math.PI) * walkSpeed;
-        legs[3].position.y = 1 + Math.sin(ud.animTime) * walkSpeed;
+        const walkSpeed = 0.15;
+        legs[0].group.position.y = Math.sin(ud.animTime) * walkSpeed;
+        legs[1].group.position.y = Math.sin(ud.animTime + Math.PI) * walkSpeed;
+        legs[2].group.position.y = Math.sin(ud.animTime + Math.PI) * walkSpeed;
+        legs[3].group.position.y = Math.sin(ud.animTime) * walkSpeed;
       }
-      this.bossMesh.children[0].position.y = 2.5 + Math.sin(ud.animTime * 2) * 0.1;
+      
+      if (arms) {
+        arms[0].rotation.x = Math.sin(ud.animTime) * 0.2;
+        arms[1].rotation.x = Math.sin(ud.animTime + Math.PI) * 0.2;
+      }
+      
+      if (ud.body) {
+        ud.body.position.y = 6 + Math.sin(ud.animTime * 2) * 0.15;
+      }
       
     } else if (data.state === 'idle') {
-      const breathe = Math.sin(ud.animTime * 0.5) * 0.05;
-      this.bossMesh.children[0].scale.y = 1 + breathe;
-      this.bossMesh.children[0].position.y = 2.5 + breathe * 2;
+      const breathe = Math.sin(ud.animTime * 0.5) * 0.08;
+      
+      if (ud.body) {
+        ud.body.scale.y = 1 + breathe * 0.5;
+        ud.body.position.y = 6 + breathe;
+      }
       
       if (legs) {
         legs.forEach((leg, i) => {
-          leg.position.y = 1 + Math.sin(ud.animTime * 0.3 + i) * 0.03;
+          leg.group.position.y = Math.sin(ud.animTime * 0.3 + i) * 0.03;
         });
+      }
+      
+      if (arms) {
+        arms[0].rotation.z = Math.sin(ud.animTime * 0.4) * 0.05;
+        arms[1].rotation.z = -Math.sin(ud.animTime * 0.4) * 0.05;
       }
     }
     
     if (ud.aura) {
-      ud.aura.intensity = 8 + Math.sin(ud.animTime * 3) * 4;
+      ud.aura.intensity = 10 + Math.sin(ud.animTime * 3) * 5;
+    }
+    if (ud.chestGlow) {
+      ud.chestGlow.intensity = 6 + Math.sin(ud.animTime * 4) * 4;
+    }
+    if (ud.eyeLight) {
+      ud.eyeLight.intensity = 2 + Math.sin(ud.animTime * 5) * 1.5;
     }
   }
 
@@ -710,37 +864,73 @@ export class Game {
     
     const bossPos = boss.position.clone();
     
+    for (let i = 0; i < 25; i++) {
+      setTimeout(() => {
+        const p = this.getParticle();
+        if (!p) return;
+        
+        p.material.color.setHex(Math.random() > 0.3 ? 0xff4400 : 0xffaa00);
+        p.material.opacity = 1;
+        p.position.copy(bossPos);
+        p.position.y += 3 + Math.random() * 4;
+        p.position.x += (Math.random() - 0.5) * 6;
+        p.position.z += (Math.random() - 0.5) * 4;
+        p.scale.setScalar(4 + Math.random() * 3);
+        
+        p.userData.velocity.set(
+          (Math.random() - 0.5) * 10,
+          5 + Math.random() * 6,
+          (Math.random() - 0.5) * 10
+        );
+        p.userData.life = 0;
+        p.userData.maxLife = 2;
+        p.visible = true;
+        this.scene.add(p);
+      }, i * 60);
+    }
+    
     for (let i = 0; i < 15; i++) {
       setTimeout(() => {
         const p = this.getParticle();
         if (!p) return;
         
-        p.material.color.setHex(Math.random() > 0.5 ? 0xff3300 : 0xffcc00);
-        p.material.opacity = 1;
+        p.material.color.setHex(0x4a3a4a);
+        p.material.opacity = 0.9;
         p.position.copy(bossPos);
-        p.position.y += 2;
-        p.position.x += (Math.random() - 0.5) * 2;
-        p.position.z += (Math.random() - 0.5) * 2;
+        p.position.y += 2 + Math.random() * 5;
+        p.position.x += (Math.random() - 0.5) * 5;
+        p.position.z += (Math.random() - 0.5) * 4;
         p.scale.setScalar(3 + Math.random() * 2);
         
         p.userData.velocity.set(
-          (Math.random() - 0.5) * 6,
-          4 + Math.random() * 4,
-          (Math.random() - 0.5) * 6
+          (Math.random() - 0.5) * 8,
+          3 + Math.random() * 4,
+          (Math.random() - 0.5) * 8
         );
         p.userData.life = 0;
         p.userData.maxLife = 1.5;
         p.visible = true;
         this.scene.add(p);
-      }, i * 80);
+      }, i * 100 + 200);
     }
     
-    setTimeout(() => {
-      if (this.bossMesh) {
-        this.scene.remove(this.bossMesh);
-        this.bossMesh = null;
+    const startTime = performance.now();
+    const animateDeath = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      
+      if (elapsed < 1.5) {
+        boss.position.y -= 0.03;
+        boss.rotation.x += 0.02;
+        boss.scale.multiplyScalar(0.995);
+        requestAnimationFrame(animateDeath);
+      } else {
+        if (this.bossMesh) {
+          this.scene.remove(this.bossMesh);
+          this.bossMesh = null;
+        }
       }
-    }, 1200);
+    };
+    animateDeath();
   }
 
   onBossWarning(data) {
@@ -1239,14 +1429,57 @@ export class Game {
     const direction = new THREE.Vector3(0, 0, -1);
     direction.applyQuaternion(this.camera.quaternion);
     
-    const raycaster = new THREE.Raycaster(origin, direction, 0, 50);
-    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    const targetPoint = new THREE.Vector3();
-    raycaster.ray.intersectPlane(groundPlane, targetPoint);
+    const raycaster = new THREE.Raycaster(origin, direction, 0, 60);
     
-    if (!targetPoint.x) {
-      targetPoint.copy(origin).addScaledVector(direction, 30);
-      targetPoint.y = 0;
+    const targets = [];
+    
+    this.scene.children.forEach(obj => {
+      if (obj.isMesh && obj !== this.weaponSystem?.weaponGroup) {
+        targets.push(obj);
+      }
+      if (obj.isGroup) {
+        obj.traverse(child => {
+          if (child.isMesh) targets.push(child);
+        });
+      }
+    });
+    
+    this.monsters.forEach(monster => {
+      if (monster.visible) {
+        monster.traverse(child => {
+          if (child.isMesh) targets.push(child);
+        });
+      }
+    });
+    
+    this.remotePlayers.forEach(player => {
+      if (player.visible) {
+        player.traverse(child => {
+          if (child.isMesh) targets.push(child);
+        });
+      }
+    });
+    
+    if (this.bossMesh && this.bossMesh.visible) {
+      this.bossMesh.traverse(child => {
+        if (child.isMesh) targets.push(child);
+      });
+    }
+    
+    const intersects = raycaster.intersectObjects(targets, false);
+    
+    let targetPoint = new THREE.Vector3();
+    
+    if (intersects.length > 0) {
+      targetPoint.copy(intersects[0].point);
+    } else {
+      const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      raycaster.ray.intersectPlane(groundPlane, targetPoint);
+      
+      if (!targetPoint.x) {
+        targetPoint.copy(origin).addScaledVector(direction, 40);
+        targetPoint.y = 0;
+      }
     }
     
     this.createSpellProjectile(origin, targetPoint);
@@ -1336,6 +1569,23 @@ export class Game {
     zone.position.copy(position);
     zone.position.y = 0.05;
     
+    const sphereMat = new THREE.MeshBasicMaterial({
+      color: 0x4488ff,
+      transparent: true,
+      opacity: 0.15,
+      side: THREE.DoubleSide
+    });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 24), sphereMat);
+    sphere.position.y = 2.5;
+    zone.add(sphere);
+    
+    const sphereWire = new THREE.Mesh(
+      new THREE.SphereGeometry(5.05, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x88aaff, transparent: true, opacity: 0.3, wireframe: true })
+    );
+    sphereWire.position.y = 2.5;
+    zone.add(sphereWire);
+    
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x4488ff,
       transparent: true,
@@ -1416,7 +1666,7 @@ export class Game {
     zone.add(light);
     
     zone.userData = {
-      ring, innerRing, rune, sparks, light, ground,
+      ring, innerRing, rune, sparks, light, ground, sphere, sphereWire,
       startTime: performance.now(),
       duration: 5000
     };
@@ -1446,6 +1696,12 @@ export class Game {
       const pulse = 0.4 + Math.sin(time * 5) * 0.2;
       zone.userData.ring.material.opacity = pulse * (1 - progress * 0.5);
       zone.userData.ground.material.opacity = 0.2 * (1 - progress * 0.5);
+      
+      const spherePulse = 0.1 + Math.sin(time * 3) * 0.05;
+      zone.userData.sphere.material.opacity = spherePulse * (1 - progress * 0.5);
+      zone.userData.sphereWire.material.opacity = (0.2 + Math.sin(time * 4) * 0.1) * (1 - progress * 0.5);
+      zone.userData.sphereWire.rotation.y = time * 0.3;
+      zone.userData.sphereWire.rotation.x = time * 0.2;
       
       zone.userData.light.intensity = (6 + Math.sin(time * 8) * 3) * (1 - progress * 0.5);
       
@@ -1575,14 +1831,61 @@ export class Game {
     const duration = distance / speed;
     const startTime = performance.now();
     
+    const collisionRaycaster = new THREE.Raycaster();
+    let lastPos = origin.clone();
+    let hasExploded = false;
+    
+    const getColliders = () => {
+      const colliders = [];
+      this.scene.children.forEach(obj => {
+        if (obj.isMesh && obj.geometry && 
+            obj !== fireball && 
+            !obj.userData.isParticle && 
+            !obj.userData.isFireball) {
+          colliders.push(obj);
+        }
+        if (obj.isGroup && obj !== fireball) {
+          obj.traverse(child => {
+            if (child.isMesh && child.geometry && !child.userData.isParticle) {
+              colliders.push(child);
+            }
+          });
+        }
+      });
+      return colliders;
+    };
+    
     const animate = () => {
+      if (hasExploded) return;
+      
       const elapsed = (performance.now() - startTime) / 1000;
       const progress = Math.min(elapsed / duration, 1);
+      
+      const prevPos = fireball.position.clone();
       
       fireball.position.lerpVectors(origin, target, progress);
       
       if (type !== 'targeted') {
         fireball.position.y = origin.y + (target.y - origin.y) * progress + Math.sin(progress * Math.PI) * 2;
+      }
+      
+      const moveDir = fireball.position.clone().sub(prevPos);
+      const moveDist = moveDir.length();
+      
+      if (moveDist > 0.01) {
+        moveDir.normalize();
+        collisionRaycaster.set(prevPos, moveDir);
+        collisionRaycaster.far = moveDist + 0.5;
+        
+        const colliders = getColliders();
+        const hits = collisionRaycaster.intersectObjects(colliders, false);
+        
+        if (hits.length > 0 && hits[0].distance < moveDist + 0.3) {
+          hasExploded = true;
+          this.scene.remove(fireball);
+          this.createFireballExplosion(hits[0].point);
+          return;
+        }
       }
       
       flames.forEach((flame, i) => {
@@ -1602,9 +1905,12 @@ export class Game {
       
       fireball.lookAt(target);
       
+      lastPos.copy(fireball.position);
+      
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
+        hasExploded = true;
         this.scene.remove(fireball);
         this.createFireballExplosion(target);
       }
@@ -1696,30 +2002,131 @@ export class Game {
       this.playBossCastAnimation();
     } else if (anim === 'melee') {
       this.playBossMeleeAnimation();
+    } else if (anim === 'jump') {
+      this.playBossJumpAnimation();
+    } else if (anim === 'land') {
+      this.playBossLandAnimation();
     }
+  }
+  
+  playBossJumpAnimation() {
+    if (!this.bossMesh) return;
+    
+    const startTime = performance.now();
+    const duration = 300;
+    const baseScale = 0.7;
+    const arms = this.bossMesh.userData.arms;
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      const squash = Math.sin(progress * Math.PI);
+      this.bossMesh.scale.x = baseScale * (1 - squash * 0.15);
+      this.bossMesh.scale.z = baseScale * (1 - squash * 0.15);
+      this.bossMesh.scale.y = baseScale * (1 + squash * 0.25);
+      
+      if (arms) {
+        arms[0].rotation.z = -squash * 0.5;
+        arms[1].rotation.z = squash * 0.5;
+      }
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.bossMesh.scale.setScalar(baseScale);
+        if (arms) {
+          arms[0].rotation.z = 0;
+          arms[1].rotation.z = 0;
+        }
+      }
+    };
+    animate();
+  }
+  
+  playBossLandAnimation() {
+    if (!this.bossMesh) return;
+    
+    const startTime = performance.now();
+    const duration = 400;
+    const baseScale = 0.7;
+    
+    for (let i = 0; i < 25; i++) {
+      const angle = (i / 25) * Math.PI * 2;
+      const particle = this.getParticle();
+      if (!particle) continue;
+      
+      particle.material.color.setHex(Math.random() > 0.5 ? 0xff4400 : 0x4a3a4a);
+      particle.material.opacity = 1;
+      particle.position.copy(this.bossMesh.position);
+      particle.position.y = 0.2;
+      particle.scale.setScalar(2 + Math.random());
+      
+      particle.userData.velocity.set(
+        Math.cos(angle) * (5 + Math.random() * 5),
+        2 + Math.random() * 3,
+        Math.sin(angle) * (5 + Math.random() * 5)
+      );
+      particle.userData.life = 0;
+      particle.userData.maxLife = 0.8;
+      particle.visible = true;
+      this.scene.add(particle);
+    }
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      const squash = Math.sin(progress * Math.PI);
+      this.bossMesh.scale.x = baseScale * (1 + squash * 0.35);
+      this.bossMesh.scale.z = baseScale * (1 + squash * 0.35);
+      this.bossMesh.scale.y = baseScale * (1 - squash * 0.3);
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.bossMesh.scale.setScalar(baseScale);
+      }
+    };
+    animate();
   }
 
   playBossCastAnimation() {
     if (!this.bossMesh) return;
     
     const startTime = performance.now();
-    const duration = 500;
+    const duration = 600;
+    const arms = this.bossMesh.userData.arms;
     
-    const castLight = new THREE.PointLight(0xff4400, 0, 10);
-    castLight.position.set(0, 3, 2);
+    const castLight = new THREE.PointLight(0xff4400, 0, 15);
+    castLight.position.set(0, 5, 3);
     this.bossMesh.add(castLight);
     
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
       
-      this.bossMesh.scale.y = 1 + Math.sin(progress * Math.PI) * 0.15;
-      castLight.intensity = Math.sin(progress * Math.PI) * 15;
+      if (arms) {
+        const armRaise = Math.sin(progress * Math.PI) * 0.8;
+        arms[0].rotation.x = -armRaise;
+        arms[1].rotation.x = -armRaise;
+        arms[0].rotation.z = -Math.sin(progress * Math.PI) * 0.3;
+        arms[1].rotation.z = Math.sin(progress * Math.PI) * 0.3;
+      }
+      
+      if (this.bossMesh.userData.chestGlow) {
+        this.bossMesh.userData.chestGlow.intensity = 8 + Math.sin(progress * Math.PI * 4) * 10;
+      }
+      
+      castLight.intensity = Math.sin(progress * Math.PI) * 20;
       
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
-        this.bossMesh.scale.y = 1;
+        if (arms) {
+          arms[0].rotation.set(0, 0, 0);
+          arms[1].rotation.set(0, 0, 0);
+        }
         this.bossMesh.remove(castLight);
       }
     };
@@ -1731,25 +2138,39 @@ export class Game {
     if (!this.bossMesh) return;
     
     const startTime = performance.now();
-    const duration = 400;
-    const startRotZ = this.bossMesh.rotation.z;
+    const duration = 500;
+    const arms = this.bossMesh.userData.arms;
     
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
       
-      if (progress < 0.3) {
-        this.bossMesh.rotation.z = startRotZ - (progress / 0.3) * 0.3;
-      } else {
-        this.bossMesh.rotation.z = startRotZ - 0.3 + ((progress - 0.3) / 0.7) * 0.3;
+      if (arms) {
+        if (progress < 0.3) {
+          const windUp = progress / 0.3;
+          arms[0].rotation.x = windUp * 1.2;
+          arms[1].rotation.x = windUp * 1.2;
+          arms[0].rotation.z = -windUp * 0.4;
+          arms[1].rotation.z = windUp * 0.4;
+        } else {
+          const swing = (progress - 0.3) / 0.7;
+          arms[0].rotation.x = 1.2 - swing * 2;
+          arms[1].rotation.x = 1.2 - swing * 2;
+          arms[0].rotation.z = -0.4 + swing * 0.4;
+          arms[1].rotation.z = 0.4 - swing * 0.4;
+        }
       }
       
-      this.bossMesh.position.z += Math.sin(progress * Math.PI * 2) * 0.02;
+      this.bossMesh.rotation.x = Math.sin(progress * Math.PI) * 0.15;
       
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
-        this.bossMesh.rotation.z = startRotZ;
+        if (arms) {
+          arms[0].rotation.set(0, 0, 0);
+          arms[1].rotation.set(0, 0, 0);
+        }
+        this.bossMesh.rotation.x = 0;
       }
     };
     
