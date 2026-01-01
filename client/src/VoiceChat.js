@@ -14,6 +14,7 @@ export class VoiceChat {
     this.container = null;
     this.videoContainer = null;
     this.connectionFailed = false;
+    this.isEnabled = false;
     this.createUI();
   }
   
@@ -21,14 +22,14 @@ export class VoiceChat {
     this.container = document.createElement('div');
     this.container.id = 'voice-chat-container';
     this.container.innerHTML = `
-      <div id="voice-controls">
-        <button id="voice-toggle" class="voice-btn" title="Toggle Voice (V)">
+      <div id="voice-controls" style="display:none;">
+        <button id="voice-toggle" class="voice-btn disabled" title="Voice Chat (requires self-hosted Jitsi)">
           <span class="icon">🎤</span>
         </button>
-        <button id="video-toggle" class="voice-btn" title="Toggle Video (B)">
+        <button id="video-toggle" class="voice-btn disabled" title="Video (requires self-hosted Jitsi)">
           <span class="icon">📷</span>
         </button>
-        <div id="voice-status">Off</div>
+        <div id="voice-status">Unavailable</div>
         <button id="voice-close" class="voice-btn voice-close" title="Hide">✕</button>
       </div>
       <div id="nearby-videos"></div>
@@ -81,6 +82,12 @@ export class VoiceChat {
       
       .voice-btn.muted {
         background: #cc4444;
+      }
+      
+      .voice-btn.disabled {
+        background: rgba(40, 40, 40, 0.6);
+        opacity: 0.5;
+        cursor: not-allowed;
       }
       
       .voice-close {
@@ -212,7 +219,13 @@ export class VoiceChat {
   init(playerName, roomId) {
     this.playerName = playerName;
     this.roomName = `mmofpsproximitychat2026${roomId}`;
-    this.loadJitsiScript();
+    this.isEnabled = false;
+    document.getElementById('voice-status').textContent = 'Unavailable';
+    document.getElementById('voice-status').title = 'Requires self-hosted Jitsi server';
+  }
+  
+  enable() {
+    document.getElementById('voice-status').textContent = 'Unavailable';
   }
   
   loadJitsiScript() {
@@ -355,38 +368,11 @@ export class VoiceChat {
   }
   
   toggleVoice() {
-    if (this.connectionFailed) {
-      this.connectionFailed = false;
-      document.getElementById('voice-status').textContent = 'Reconnecting...';
-      this.connectToRoom();
-      return;
-    }
-    
-    if (!this.api || !this.isConnected) {
-      document.getElementById('voice-status').textContent = 'Not ready...';
-      return;
-    }
-    
-    this.isMuted = !this.isMuted;
-    this.api.executeCommand('toggleAudio');
-    
-    const btn = document.getElementById('voice-toggle');
-    btn.classList.toggle('active', !this.isMuted);
-    btn.classList.toggle('muted', this.isMuted);
-    btn.querySelector('.icon').textContent = this.isMuted ? '🔇' : '🎤';
-    
-    this.updateStatus();
+    // Voice chat disabled - requires self-hosted Jitsi server
   }
   
   toggleVideo() {
-    if (!this.api || !this.isConnected) return;
-    
-    this.isVideoEnabled = !this.isVideoEnabled;
-    this.api.executeCommand('toggleVideo');
-    
-    const btn = document.getElementById('video-toggle');
-    btn.classList.toggle('active', this.isVideoEnabled);
-    btn.querySelector('.icon').textContent = this.isVideoEnabled ? '📹' : '📷';
+    // Video chat disabled - requires self-hosted Jitsi server
   }
   
   updateStatus() {
