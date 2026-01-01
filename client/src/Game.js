@@ -273,14 +273,131 @@ export class Game {
     const monster = this.monsters.get(data.id);
     if (monster) {
       monster.userData.health = data.health;
+      const maxHp = data.maxHealth || monster.userData.maxHealth || 50;
+      const hpPercent = Math.max(0, (data.health / maxHp) * 100);
+      this.hud.showHitmarker(false, hpPercent);
     }
   }
 
   onMonsterDeath(data) {
     const monster = this.monsters.get(data.id);
     if (monster) {
-      monster.visible = false;
+      this.playMonsterDeathAnimation(monster);
     }
+  }
+
+  playMonsterDeathAnimation(monster) {
+    const startTime = performance.now();
+    const duration = 800;
+    const startY = monster.position.y;
+    const startRotX = monster.rotation.x;
+    
+    this.createMonsterDeathParticles(monster.position.clone());
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      
+      monster.rotation.x = startRotX + eased * (Math.PI / 2);
+      monster.position.y = startY - eased * 0.5;
+      monster.scale.setScalar(1 - eased * 0.3);
+      
+      monster.traverse(child => {
+        if (child.material) {
+          child.material.opacity = 1 - eased;
+          child.material.transparent = true;
+        }
+      });
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        monster.visible = false;
+        monster.rotation.x = 0;
+        monster.position.y = startY;
+        monster.scale.setScalar(1);
+        monster.traverse(child => {
+          if (child.material) {
+            child.material.opacity = 1;
+          }
+        });
+      }
+    };
+    
+    animate();
+  }
+
+  createMonsterDeathParticles(position) {
+    const particleCount = 15;
+    const particles = [];
+    
+    for (let i = 0; i < particleCount; i++) {
+      const size = 0.1 + Math.random() * 0.15;
+      const particle = new THREE.Mesh(
+        new THREE.BoxGeometry(size, size, size),
+        new THREE.MeshBasicMaterial({
+          color: Math.random() > 0.5 ? 0x442244 : 0x220022,
+          transparent: true,
+          opacity: 1
+        })
+      );
+      
+      particle.position.copy(position);
+      particle.position.y += 0.5 + Math.random() * 0.5;
+      particle.position.x += (Math.random() - 0.5) * 0.8;
+      particle.position.z += (Math.random() - 0.5) * 0.8;
+      
+      particle.userData.velocity = new THREE.Vector3(
+        (Math.random() - 0.5) * 6,
+        3 + Math.random() * 4,
+        (Math.random() - 0.5) * 6
+      );
+      particle.userData.rotSpeed = new THREE.Vector3(
+        (Math.random() - 0.5) * 10,
+        (Math.random() - 0.5) * 10,
+        (Math.random() - 0.5) * 10
+      );
+      
+      this.scene.add(particle);
+      particles.push(particle);
+    }
+    
+    const startTime = performance.now();
+    const animateParticles = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      
+      if (elapsed > 1.5) {
+        particles.forEach(p => {
+          this.scene.remove(p);
+          p.geometry.dispose();
+          p.material.dispose();
+        });
+        return;
+      }
+      
+      particles.forEach(p => {
+        p.userData.velocity.y -= 15 * 0.016;
+        p.position.addScaledVector(p.userData.velocity, 0.016);
+        p.rotation.x += p.userData.rotSpeed.x * 0.016;
+        p.rotation.y += p.userData.rotSpeed.y * 0.016;
+        p.rotation.z += p.userData.rotSpeed.z * 0.016;
+        
+        if (p.position.y < 0.05) {
+          p.position.y = 0.05;
+          p.userData.velocity.y *= -0.3;
+          p.userData.velocity.x *= 0.8;
+          p.userData.velocity.z *= 0.8;
+        }
+        
+        p.material.opacity = Math.max(0, 1 - elapsed * 0.8);
+        p.scale.multiplyScalar(0.99);
+      });
+      
+      requestAnimationFrame(animateParticles);
+    };
+    
+    animateParticles();
   }
 
   onMonsterRespawn(data) {
@@ -453,7 +570,9 @@ export class Game {
     }
     
     if (data.attackerId === this.player.id) {
-      this.hud.showHitmarker(data.isHeadshot);
+      const maxHp = data.maxHealth || 100;
+      const hpPercent = Math.max(0, (data.health / maxHp) * 100);
+      this.hud.showHitmarker(data.isHeadshot, hpPercent);
     }
     
     const mesh = this.remotePlayers.get(data.targetId);

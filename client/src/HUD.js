@@ -11,6 +11,19 @@ export class HUD {
     this.scores = [];
     this.xpBar = document.querySelector('#xp-bar .bar-fill');
     this.levelDisplay = document.getElementById('level-display');
+    this.createHpRing();
+  }
+
+  createHpRing() {
+    this.hpRing = document.createElement('div');
+    this.hpRing.id = 'hp-ring';
+    this.hpRing.innerHTML = `
+      <svg viewBox="0 0 100 100">
+        <circle class="ring-bg" cx="50" cy="50" r="42" />
+        <circle class="ring-fill" cx="50" cy="50" r="42" />
+      </svg>
+    `;
+    document.getElementById('hud').appendChild(this.hpRing);
   }
 
   updateXp(xp, level, gained) {
@@ -88,13 +101,40 @@ export class HUD {
     });
   }
 
-  showHitmarker(isHeadshot = false) {
+  showHitmarker(isHeadshot = false, hpPercent = null) {
     this.hitmarker.classList.remove('active', 'headshot');
     void this.hitmarker.offsetWidth;
     this.hitmarker.classList.add('active');
     if (isHeadshot) {
       this.hitmarker.classList.add('headshot');
     }
+    
+    if (hpPercent !== null && this.hpRing) {
+      this.showHpRing(hpPercent);
+    }
+  }
+
+  showHpRing(percent) {
+    const ring = this.hpRing.querySelector('.ring-fill');
+    const circumference = 2 * Math.PI * 42;
+    const offset = circumference * (1 - percent / 100);
+    
+    ring.style.strokeDasharray = `${circumference}`;
+    ring.style.strokeDashoffset = `${offset}`;
+    
+    if (percent <= 0) {
+      ring.style.stroke = '#ff0000';
+    } else if (percent < 30) {
+      ring.style.stroke = '#ff3333';
+    } else if (percent < 60) {
+      ring.style.stroke = '#ffaa00';
+    } else {
+      ring.style.stroke = '#44ff44';
+    }
+    
+    this.hpRing.classList.remove('active');
+    void this.hpRing.offsetWidth;
+    this.hpRing.classList.add('active');
   }
 
 

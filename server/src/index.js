@@ -201,7 +201,7 @@ io.on('connection', (socket) => {
     const weapon = WEAPONS[player.weapon];
     monster.health -= weapon.damage;
     
-    io.emit('monsterHit', { id: monster.id, health: monster.health, damage: weapon.damage });
+    io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage: weapon.damage });
     
     if (monster.health <= 0) {
       player.xp += monster.xpReward;
@@ -254,6 +254,7 @@ io.on('connection', (socket) => {
           targetId: data.hitPlayerId,
           damage: data.isHeadshot ? weapon.damage * 2 : weapon.damage,
           health: target.health,
+          maxHealth: target.maxHealth,
           attackerId: socket.id,
           isHeadshot: data.isHeadshot
         });
