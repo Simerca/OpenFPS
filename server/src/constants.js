@@ -46,7 +46,7 @@ export const SHOP_ITEMS = [
 export const SHOP_ZONE = { x: 0, y: 2, z: -120, radius: 10 };
 
 export const TELEPORTERS = [
-  { id: 'to_shop', x: 0, y: 0.5, z: -35, radius: 2, destX: 0, destY: 4, destZ: -120 },
+  { id: 'to_shop', x: 0, y: 0.5, z: -35, radius: 2, destX: 0, destY: 3.5, destZ: -120 },
   { id: 'from_shop', x: 0, y: 2.5, z: -110, radius: 2, destX: 0, destY: 2, destZ: -30 }
 ];
 

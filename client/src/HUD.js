@@ -255,13 +255,24 @@ export class HUD {
     
     this.shopItems.innerHTML = '';
     
-    this.shopData.forEach(item => {
+    const weapons = this.shopData.filter(i => i.category === 'weapon');
+    const ammo = this.shopData.filter(i => i.category === 'ammo');
+    
+    if (weapons.length > 0) {
+      const header = document.createElement('div');
+      header.className = 'shop-section-header';
+      header.textContent = 'WEAPONS';
+      this.shopItems.appendChild(header);
+    }
+    
+    weapons.forEach(item => {
       const owned = this.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
       const canAfford = this.coins >= item.price;
       
       const div = document.createElement('div');
       div.className = `shop-item ${item.rarity}`;
       if (owned) div.classList.add('owned');
+      if (!canAfford && !owned) div.classList.add('cant-afford');
       
       div.innerHTML = `
         <div class="item-name ${item.rarity}">${item.name}</div>
@@ -270,6 +281,37 @@ export class HUD {
       `;
       
       if (!owned && canAfford) {
+        div.addEventListener('click', () => {
+          if (this.onBuyCallback) {
+            this.onBuyCallback(item.id);
+          }
+        });
+      }
+      
+      this.shopItems.appendChild(div);
+    });
+    
+    if (ammo.length > 0) {
+      const header = document.createElement('div');
+      header.className = 'shop-section-header';
+      header.textContent = 'AMMUNITION';
+      this.shopItems.appendChild(header);
+    }
+    
+    ammo.forEach(item => {
+      const canAfford = this.coins >= item.price;
+      
+      const div = document.createElement('div');
+      div.className = 'shop-item ammo';
+      if (!canAfford) div.classList.add('cant-afford');
+      
+      div.innerHTML = `
+        <div class="item-name ammo">${item.name}</div>
+        <div class="item-rarity ammo">CONSUMABLE</div>
+        <div class="item-price">${item.price}</div>
+      `;
+      
+      if (canAfford) {
         div.addEventListener('click', () => {
           if (this.onBuyCallback) {
             this.onBuyCallback(item.id);

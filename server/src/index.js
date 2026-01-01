@@ -55,10 +55,11 @@ function updateMonsters() {
     
     playerList.forEach(player => {
       const dx = player.position.x - monster.position.x;
+      const dy = player.position.y - monster.position.y;
       const dz = player.position.z - monster.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
       
-      if (dist < nearestDist) {
+      if (dist < nearestDist && Math.abs(dy) < 3) {
         nearestDist = dist;
         nearestPlayer = player;
       }
@@ -72,11 +73,14 @@ function updateMonsters() {
       const dz = nearestPlayer.position.z - monster.position.z;
       monster.rotation = Math.atan2(dx, dz);
       
+      const dy = nearestPlayer.position.y - monster.position.y;
+      const canAttack = nearestDist <= 2 && Math.abs(dy) < 2;
+      
       if (nearestDist > 2) {
         const speed = monster.speed * 0.016;
         monster.position.x += Math.sin(monster.rotation) * speed;
         monster.position.z += Math.cos(monster.rotation) * speed;
-      } else {
+      } else if (canAttack) {
         if (!monster.lastAttack || Date.now() - monster.lastAttack > 1000) {
           monster.lastAttack = Date.now();
           nearestPlayer.health -= 10;
@@ -211,7 +215,7 @@ io.on('connection', (socket) => {
     io.emit('weaponSwitch', { playerId: socket.id, weapon: weaponType, rarity: rarity });
   });
 
-  socket.on('buyWeapon', (itemId) => {
+  socket.on('buyItem', (itemId) => {
     const player = gameState.getPlayer(socket.id);
     if (!player) return;
     
@@ -223,20 +227,33 @@ io.on('connection', (socket) => {
       return;
     }
     
-    const alreadyOwned = player.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
-    if (alreadyOwned) {
-      socket.emit('shopError', { message: 'Already owned' });
-      return;
+    if (item.category === 'weapon') {
+      const alreadyOwned = player.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
+      if (alreadyOwned) {
+        socket.emit('shopError', { message: 'Already owned' });
+        return;
+      }
+      
+      player.coins -= item.price;
+      player.inventory.push({ type: item.type, rarity: item.rarity });
+      
+      socket.emit('purchaseSuccess', { 
+        itemId: itemId,
+        coins: player.coins,
+        inventory: player.inventory,
+        category: 'weapon'
+      });
+    } else if (item.category === 'ammo') {
+      player.coins -= item.price;
+      
+      socket.emit('purchaseSuccess', { 
+        itemId: itemId,
+        coins: player.coins,
+        category: 'ammo',
+        ammoType: item.type,
+        ammoAmount: item.amount
+      });
     }
-    
-    player.coins -= item.price;
-    player.inventory.push({ type: item.type, rarity: item.rarity });
-    
-    socket.emit('purchaseSuccess', { 
-      itemId: itemId,
-      coins: player.coins,
-      inventory: player.inventory
-    });
   });
   
   socket.on('shootMonster', (data) => {

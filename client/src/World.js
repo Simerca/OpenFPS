@@ -244,17 +244,19 @@ export class World {
   setShopZone(zone) {
     this.shopZone = zone;
     
-    const groundGeom = new THREE.BoxGeometry(30, 1, 30);
+    const groundGeom = new THREE.BoxGeometry(40, 2, 40);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x2a3a3a,
       metalness: 0.3,
       roughness: 0.7
     });
     const shopGround = new THREE.Mesh(groundGeom, groundMat);
-    shopGround.position.set(zone.x, zone.y - 0.5, zone.z);
+    shopGround.position.set(zone.x, zone.y - 1, zone.z);
     shopGround.receiveShadow = true;
     this.scene.add(shopGround);
     this.colliders.push({ mesh: shopGround, box: new THREE.Box3().setFromObject(shopGround) });
+    
+    this.shopGroundY = zone.y;
     
     const floorGeom = new THREE.CylinderGeometry(zone.radius, zone.radius, 0.2, 32);
     const floorMat = new THREE.MeshStandardMaterial({
@@ -523,6 +525,18 @@ export class World {
     if (feetY <= 0.1 && position.x > -50 && position.x < 50 && position.z > -50 && position.z < 50) {
       result.grounded = true;
       result.groundY = Math.max(result.groundY, 0);
+    }
+    
+    if (this.shopZone && this.shopGroundY !== undefined) {
+      const shopX = this.shopZone.x;
+      const shopZ = this.shopZone.z;
+      if (position.x > shopX - 20 && position.x < shopX + 20 &&
+          position.z > shopZ - 20 && position.z < shopZ + 20) {
+        if (feetY <= this.shopGroundY + 0.2 && feetY >= this.shopGroundY - 1) {
+          result.grounded = true;
+          result.groundY = Math.max(result.groundY, this.shopGroundY);
+        }
+      }
     }
     
     return result;

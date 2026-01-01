@@ -80,7 +80,14 @@ export class WeaponSystem {
     };
     this.holoTime = 0;
     
+    this.killCounts = {
+      pistol: 0,
+      smg: 0,
+      sniper: 0
+    };
+    
     this.createWeaponModel();
+    this.createKillCounter();
     this.updateAmmoHUD();
   }
 
@@ -186,12 +193,85 @@ export class WeaponSystem {
     this.scene.add(this.camera);
   }
 
+  createKillCounter() {
+    this.counterCanvas = document.createElement('canvas');
+    this.counterCanvas.width = 128;
+    this.counterCanvas.height = 64;
+    
+    const ctx = this.counterCanvas.getContext('2d');
+    ctx.fillStyle = '#000800';
+    ctx.fillRect(0, 0, 128, 64);
+    ctx.font = 'bold 40px monospace';
+    ctx.fillStyle = '#00ff00';
+    ctx.textAlign = 'center';
+    ctx.fillText('000', 64, 45);
+    
+    this.counterTexture = new THREE.CanvasTexture(this.counterCanvas);
+    this.counterTexture.needsUpdate = true;
+    
+    const screenGeom = new THREE.PlaneGeometry(0.07, 0.035);
+    const screenMat = new THREE.MeshBasicMaterial({
+      map: this.counterTexture,
+      side: THREE.DoubleSide
+    });
+    
+    this.killScreen = new THREE.Mesh(screenGeom, screenMat);
+    this.killScreen.position.set(0, 0.075, -0.1);
+    this.killScreen.rotation.x = -Math.PI / 2 + 0.7;
+    this.weaponGroup.add(this.killScreen);
+    
+    this.updateKillCounter();
+  }
+
+  updateKillCounter() {
+    if (!this.counterCanvas || !this.counterTexture) return;
+    
+    const ctx = this.counterCanvas.getContext('2d');
+    const kills = this.killCounts[this.currentWeapon] || 0;
+    
+    ctx.fillStyle = '#001005';
+    ctx.fillRect(0, 0, 128, 64);
+    
+    ctx.strokeStyle = '#003310';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < 64; y += 4) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(128, y);
+      ctx.stroke();
+    }
+    
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#00aa00';
+    ctx.fillText('KILLS', 64, 15);
+    
+    ctx.font = 'bold 36px Courier New, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#00ff00';
+    ctx.fillText(kills.toString().padStart(3, '0'), 64, 50);
+    
+    this.counterTexture.needsUpdate = true;
+  }
+
+  addKill() {
+    this.killCounts[this.currentWeapon]++;
+    this.updateKillCounter();
+  }
+
   setWeaponsData(weapons) {
     this.weapons = weapons;
   }
 
   setInventory(inventory) {
     this.inventory = inventory;
+  }
+
+  addAmmo(weaponType, amount) {
+    if (this.ammo[weaponType]) {
+      this.ammo[weaponType].reserve += amount;
+      this.updateAmmoHUD();
+    }
   }
 
   getBestRarity(weaponType) {
@@ -215,6 +295,7 @@ export class WeaponSystem {
     this.updateWeaponModel();
     this.updateAmmoHUD();
     this.updateRarityVisuals();
+    this.updateKillCounter();
   }
 
   updateRarityVisuals() {
@@ -370,7 +451,17 @@ export class WeaponSystem {
   }
 
   updateLegendaryEffect(delta) {
-    if (this.currentRarity !== 'legendary') return;
+    if (this.currentRarity !== 'legendary') {
+      if (this.legendaryParticles) {
+        this.legendaryParticles.forEach(p => {
+          this.weaponGroup.remove(p);
+          p.geometry.dispose();
+          p.material.dispose();
+        });
+        this.legendaryParticles = [];
+      }
+      return;
+    }
     
     this.holoTime += delta * 2;
     
@@ -383,6 +474,68 @@ export class WeaponSystem {
     
     const pulse = 0.3 + Math.sin(this.holoTime * 3) * 0.15;
     this.weaponMat.emissiveIntensity = pulse;
+    
+    if (!this.legendaryParticles) {
+      this.legendaryParticles = [];
+    }
+    
+    if (Math.random() < 0.3) {
+      const particleHue = (this.holoTime * 0.1 + Math.random() * 0.2) % 1;
+      const particleColor = new THREE.Color();
+      particleColor.setHSL(particleHue, 1, 0.6);
+      
+      const size = 0.008 + Math.random() * 0.012;
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(size, 6, 6),
+        new THREE.MeshBasicMaterial({
+          color: particleColor,
+          transparent: true,
+          opacity: 1
+        })
+      );
+      
+      particle.position.set(
+        (Math.random() - 0.5) * 0.1,
+        (Math.random() - 0.5) * 0.1,
+        -0.2 + (Math.random() - 0.5) * 0.3
+      );
+      
+      particle.userData = {
+        velocity: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.02,
+          0.03 + Math.random() * 0.03,
+          (Math.random() - 0.5) * 0.02
+        ),
+        life: 0,
+        maxLife: 0.8 + Math.random() * 0.4
+      };
+      
+      this.weaponGroup.add(particle);
+      this.legendaryParticles.push(particle);
+    }
+    
+    for (let i = this.legendaryParticles.length - 1; i >= 0; i--) {
+      const p = this.legendaryParticles[i];
+      p.userData.life += delta;
+      
+      const lifeRatio = p.userData.life / p.userData.maxLife;
+      
+      p.position.add(p.userData.velocity);
+      p.userData.velocity.y *= 0.98;
+      
+      p.material.opacity = 1 - lifeRatio;
+      p.scale.setScalar(1 + lifeRatio * 0.5);
+      
+      const newHue = (this.holoTime * 0.1 + lifeRatio * 0.3) % 1;
+      p.material.color.setHSL(newHue, 1, 0.6);
+      
+      if (p.userData.life >= p.userData.maxLife) {
+        this.weaponGroup.remove(p);
+        p.geometry.dispose();
+        p.material.dispose();
+        this.legendaryParticles.splice(i, 1);
+      }
+    }
   }
 
   updateAiming(delta) {

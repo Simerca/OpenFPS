@@ -892,6 +892,29 @@
       border-left: 3px solid #ffaa00;
       background: linear-gradient(135deg, rgba(255, 170, 0, 0.1), transparent);
     }
+    .shop-item.ammo {
+      border-left: 3px solid #44dd88;
+      background: linear-gradient(135deg, rgba(68, 221, 136, 0.1), transparent);
+    }
+    .shop-item.cant-afford {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    
+    .shop-section-header {
+      grid-column: 1 / -1;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      color: #44ffaa;
+      letter-spacing: 3px;
+      padding: 8px 0 4px;
+      border-bottom: 1px solid #44ffaa33;
+      margin-top: 8px;
+    }
+    
+    .shop-section-header:first-child {
+      margin-top: 0;
+    }
     
     .item-name {
       font-family: 'Rajdhani', sans-serif;
@@ -906,6 +929,9 @@
       color: #ffaa00;
       text-shadow: 0 0 10px #ffaa00;
     }
+    .item-name.ammo {
+      color: #44dd88;
+    }
     
     .item-rarity {
       font-family: 'Orbitron', sans-serif;
@@ -917,6 +943,7 @@
     .item-rarity.common { color: #666; }
     .item-rarity.rare { color: #4488ff; }
     .item-rarity.legendary { color: #ffaa00; }
+    .item-rarity.ammo { color: #44dd88; }
     
     .item-price {
       font-family: 'Orbitron', sans-serif;

@@ -149,9 +149,9 @@ export class Network {
     }
   }
 
-  sendBuyWeapon(itemId) {
+  sendBuyItem(itemId) {
     if (this.connected) {
-      this.socket.emit('buyWeapon', itemId);
+      this.socket.emit('buyItem', itemId);
     }
   }
 }

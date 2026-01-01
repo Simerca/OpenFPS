@@ -140,7 +140,7 @@ export class Game {
     this.player.onInteract = () => this.toggleShop();
     
     this.hud.onBuy((itemId) => {
-      this.network.sendBuyWeapon(itemId);
+      this.network.sendBuyItem(itemId);
     });
     
     this.isRunning = true;
@@ -464,10 +464,15 @@ export class Game {
 
   onPurchaseSuccess(data) {
     this.playerCoins = data.coins;
-    this.inventory = data.inventory;
     this.hud.updateCoins(data.coins);
-    this.hud.updateInventory(data.inventory);
-    this.weaponSystem.setInventory(data.inventory);
+    
+    if (data.category === 'weapon') {
+      this.inventory = data.inventory;
+      this.hud.updateInventory(data.inventory);
+      this.weaponSystem.setInventory(data.inventory);
+    } else if (data.category === 'ammo') {
+      this.weaponSystem.addAmmo(data.ammoType, data.ammoAmount);
+    }
   }
 
   onShopError(data) {
@@ -709,6 +714,8 @@ export class Game {
       if (data.isHeadshot) {
         this.weaponSystem.playHeadshotSound();
       }
+      
+      this.weaponSystem.addKill();
       
       this.player.killStreak = (this.player.killStreak || 0) + 1;
       if (this.player.killStreak >= 3) {
