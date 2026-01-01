@@ -762,14 +762,55 @@ export class Game {
     monster.rotation.y = data.rotation;
     monster.userData.health = data.health;
     
-    monster.userData.animTime += 0.15;
-    const legs = monster.userData.legs;
-    if (legs) {
-      legs[0].position.y = 0.35 + Math.sin(monster.userData.animTime) * 0.08;
-      legs[1].position.y = 0.35 + Math.sin(monster.userData.animTime + Math.PI) * 0.08;
-      legs[2].position.y = 0.35 + Math.sin(monster.userData.animTime + Math.PI) * 0.08;
-      legs[3].position.y = 0.35 + Math.sin(monster.userData.animTime) * 0.08;
+    monster.userData.animTime += 0.2;
+    const t = monster.userData.animTime;
+    
+    monster.userData.twitchTime += 0.016;
+    if (monster.userData.twitchTime - monster.userData.lastTwitch > 0.5 + Math.random() * 1.5) {
+      monster.userData.lastTwitch = monster.userData.twitchTime;
+      monster.userData.twitchOffset = (Math.random() - 0.5) * 0.3;
     }
+    const twitch = monster.userData.twitchOffset || 0;
+    
+    const armJoints = monster.userData.armJoints;
+    if (armJoints) {
+      armJoints.forEach((joint, i) => {
+        const phase = i * Math.PI * 0.5;
+        const isArm = i < 2;
+        
+        if (isArm) {
+          joint.limb.rotation.x = Math.sin(t * 1.5 + phase) * 0.4 + 0.3;
+          joint.limb.rotation.z = (i === 0 ? 1 : -1) * (0.3 + Math.sin(t * 2) * 0.15);
+          joint.elbow.rotation.x = Math.sin(t * 2 + phase) * 0.5 - 0.8 + twitch;
+        } else {
+          joint.limb.rotation.x = Math.sin(t * 1.8 + phase) * 0.35;
+          joint.elbow.rotation.x = Math.sin(t * 2.2 + phase + Math.PI) * 0.4 - 0.3;
+        }
+      });
+    }
+    
+    const headGroup = monster.userData.headGroup;
+    if (headGroup) {
+      headGroup.rotation.x = -0.1 + Math.sin(t * 3) * 0.08 + twitch * 0.5;
+      headGroup.rotation.y = Math.sin(t * 1.2) * 0.15;
+      headGroup.rotation.z = Math.sin(t * 2.5) * 0.05;
+    }
+    
+    const eyeGlows = monster.userData.eyeGlows;
+    if (eyeGlows) {
+      const pulse = 0.3 + Math.sin(t * 8) * 0.2;
+      eyeGlows.forEach(glow => {
+        glow.material.opacity = pulse;
+        glow.scale.setScalar(1 + Math.sin(t * 6) * 0.2);
+      });
+    }
+    
+    const eyeLight = monster.userData.eyeLight;
+    if (eyeLight) {
+      eyeLight.intensity = 0.3 + Math.sin(t * 8) * 0.2;
+    }
+    
+    monster.position.y = data.position.y + Math.sin(t * 4) * 0.03;
   }
 
   onMonsterHit(data) {

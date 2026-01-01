@@ -370,13 +370,16 @@ function spawnMonsters() {
       rotation: Math.random() * Math.PI * 2,
       health: 50,
       maxHealth: 50,
-      speed: 4,
+      speed: 7,
       target: null,
       state: 'patrol',
       patrolCenter: { x: pos.x, z: pos.z },
       patrolAngle: Math.random() * Math.PI * 2,
       xpReward: 25,
-      coinReward: 15
+      coinReward: 15,
+      strafeDir: Math.random() > 0.5 ? 1 : -1,
+      strafeTimer: 0,
+      lungeTimer: 0
     });
   });
 }
@@ -412,19 +415,40 @@ function updateMonsters() {
       monster.rotation = Math.atan2(dx, dz);
       
       const dy = nearestPlayer.position.y - monster.position.y;
-      const canAttack = nearestDist <= 2 && Math.abs(dy) < 2;
+      const canAttack = nearestDist <= 2.5 && Math.abs(dy) < 2;
       
-      if (nearestDist > 2) {
-        const speed = monster.speed * 0.016;
+      monster.strafeTimer = (monster.strafeTimer || 0) + 0.016;
+      monster.lungeTimer = (monster.lungeTimer || 0) + 0.016;
+      
+      if (monster.strafeTimer > 0.8 + Math.random() * 0.5) {
+        monster.strafeTimer = 0;
+        monster.strafeDir = -monster.strafeDir;
+      }
+      
+      if (nearestDist > 2.5) {
+        let speed = monster.speed * 0.016;
+        
+        if (monster.lungeTimer > 2 + Math.random() * 2 && nearestDist < 8) {
+          speed *= 2.5;
+          monster.lungeTimer = 0;
+        }
+        
         monster.position.x += Math.sin(monster.rotation) * speed;
         monster.position.z += Math.cos(monster.rotation) * speed;
+        
+        if (nearestDist < 10) {
+          const strafeSpeed = speed * 0.4 * monster.strafeDir;
+          monster.position.x += Math.cos(monster.rotation) * strafeSpeed;
+          monster.position.z -= Math.sin(monster.rotation) * strafeSpeed;
+        }
       } else if (canAttack) {
-        if (!monster.lastAttack || Date.now() - monster.lastAttack > 1000) {
+        if (!monster.lastAttack || Date.now() - monster.lastAttack > 800) {
           monster.lastAttack = Date.now();
-          nearestPlayer.health -= 10;
+          const damage = 12 + Math.floor(Math.random() * 6);
+          nearestPlayer.health -= damage;
           io.emit('playerHit', {
             targetId: nearestPlayer.id,
-            damage: 10,
+            damage: damage,
             health: nearestPlayer.health,
             attackerId: monster.id,
             attackerPosition: monster.position,
@@ -450,8 +474,8 @@ function updateMonsters() {
       monster.state = 'patrol';
       monster.target = null;
       
-      monster.patrolAngle += 0.01;
-      const patrolRadius = 8;
+      monster.patrolAngle += 0.02 + Math.sin(Date.now() * 0.001) * 0.01;
+      const patrolRadius = 6 + Math.sin(Date.now() * 0.0005) * 3;
       const targetX = monster.patrolCenter.x + Math.cos(monster.patrolAngle) * patrolRadius;
       const targetZ = monster.patrolCenter.z + Math.sin(monster.patrolAngle) * patrolRadius;
       
@@ -459,7 +483,7 @@ function updateMonsters() {
       const dz = targetZ - monster.position.z;
       monster.rotation = Math.atan2(dx, dz);
       
-      const speed = monster.speed * 0.5 * 0.016;
+      const speed = monster.speed * 0.4 * 0.016;
       monster.position.x += Math.sin(monster.rotation) * speed;
       monster.position.z += Math.cos(monster.rotation) * speed;
     }
