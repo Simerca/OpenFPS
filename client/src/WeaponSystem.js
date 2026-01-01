@@ -618,9 +618,8 @@ export class WeaponSystem {
     
     const hitTargets = [];
     playerMeshes.forEach(mesh => {
-      hitTargets.push(mesh);
-      mesh.children.forEach(child => {
-        if (child.isMesh && child.geometry?.parameters?.width === 0.5) {
+      mesh.traverse(child => {
+        if (child.isMesh) {
           hitTargets.push(child);
         }
       });
@@ -661,11 +660,16 @@ export class WeaponSystem {
     if (minDist === playerDist && playerIntersects.length > 0) {
       const hitObject = playerIntersects[0].object;
       
-      if (hitObject.geometry?.parameters?.width === 0.5) {
+      if (hitObject.userData?.isHead) {
         isHeadshot = true;
-        hitPlayerId = hitObject.parent?.userData?.id;
-      } else if (hitObject.userData?.id) {
-        hitPlayerId = hitObject.userData.id;
+      }
+      
+      let parent = hitObject;
+      while (parent && !parent.userData?.id) {
+        parent = parent.parent;
+      }
+      if (parent?.userData?.id) {
+        hitPlayerId = parent.userData.id;
       }
     } else if (minDist === bossDist && bossIntersects.length > 0) {
       hitBoss = true;

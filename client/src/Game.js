@@ -883,8 +883,7 @@ export class Game {
     const colorIndex = playerData.colorIndex || 0;
     const color = this.getPlayerColor(colorIndex);
     
-    const geometry = new THREE.BoxGeometry(0.8, 1.8, 0.8);
-    const material = new THREE.MeshStandardMaterial({
+    const bodyMat = new THREE.MeshStandardMaterial({
       color: color,
       emissive: color,
       emissiveIntensity: 0.15,
@@ -892,15 +891,97 @@ export class Game {
       roughness: 0.7
     });
     
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(playerData.position.x, playerData.position.y, playerData.position.z);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0xddaa88,
+      metalness: 0.1,
+      roughness: 0.8
+    });
     
-    const headGeom = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-    const head = new THREE.Mesh(headGeom, material);
-    head.position.y = 1.15;
-    mesh.add(head);
+    const group = new THREE.Group();
+    group.position.set(playerData.position.x, playerData.position.y - 1.0, playerData.position.z);
+    
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.3), bodyMat);
+    torso.position.y = 1.15;
+    torso.castShadow = true;
+    group.add(torso);
+    
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 0.35), skinMat);
+    head.position.y = 1.7;
+    head.castShadow = true;
+    head.userData.isHead = true;
+    group.add(head);
+    
+    const helmetMat = new THREE.MeshStandardMaterial({
+      color: color,
+      emissive: color,
+      emissiveIntensity: 0.2,
+      metalness: 0.5,
+      roughness: 0.4
+    });
+    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.38), helmetMat);
+    helmet.position.y = 1.8;
+    group.add(helmet);
+    
+    const visor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.12, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0x222244, metalness: 0.9, roughness: 0.1 })
+    );
+    visor.position.set(0, 1.72, 0.16);
+    group.add(visor);
+    
+    const rightArmPivot = new THREE.Group();
+    rightArmPivot.position.set(0.35, 1.35, 0);
+    rightArmPivot.rotation.set(-1.2, 0, 0.2);
+    const rightUpperArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), bodyMat);
+    rightUpperArm.position.y = -0.18;
+    rightArmPivot.add(rightUpperArm);
+    const rightForearmPivot = new THREE.Group();
+    rightForearmPivot.position.y = -0.35;
+    rightForearmPivot.rotation.x = -0.4;
+    const rightForearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat);
+    rightForearm.position.y = -0.15;
+    rightForearmPivot.add(rightForearm);
+    rightArmPivot.add(rightForearmPivot);
+    group.add(rightArmPivot);
+    
+    const leftArmPivot = new THREE.Group();
+    leftArmPivot.position.set(-0.35, 1.35, 0);
+    const leftUpperArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), bodyMat);
+    leftUpperArm.position.y = -0.18;
+    leftArmPivot.add(leftUpperArm);
+    const leftForearmPivot = new THREE.Group();
+    leftForearmPivot.position.y = -0.35;
+    const leftForearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat);
+    leftForearm.position.y = -0.15;
+    leftForearmPivot.add(leftForearm);
+    leftArmPivot.add(leftForearmPivot);
+    group.add(leftArmPivot);
+    
+    const rightLegPivot = new THREE.Group();
+    rightLegPivot.position.set(0.12, 0.8, 0);
+    const rightUpperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.4, 0.18), bodyMat);
+    rightUpperLeg.position.y = -0.2;
+    rightLegPivot.add(rightUpperLeg);
+    const rightLowerLegPivot = new THREE.Group();
+    rightLowerLegPivot.position.y = -0.4;
+    const rightLowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.4, 0.15), bodyMat);
+    rightLowerLeg.position.y = -0.2;
+    rightLowerLegPivot.add(rightLowerLeg);
+    rightLegPivot.add(rightLowerLegPivot);
+    group.add(rightLegPivot);
+    
+    const leftLegPivot = new THREE.Group();
+    leftLegPivot.position.set(-0.12, 0.8, 0);
+    const leftUpperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.4, 0.18), bodyMat);
+    leftUpperLeg.position.y = -0.2;
+    leftLegPivot.add(leftUpperLeg);
+    const leftLowerLegPivot = new THREE.Group();
+    leftLowerLegPivot.position.y = -0.4;
+    const leftLowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.4, 0.15), bodyMat);
+    leftLowerLeg.position.y = -0.2;
+    leftLowerLegPivot.add(leftLowerLeg);
+    leftLegPivot.add(leftLowerLegPivot);
+    group.add(leftLegPivot);
     
     const weaponMat = new THREE.MeshStandardMaterial({
       color: 0x333344,
@@ -909,33 +990,58 @@ export class Game {
     });
     
     const weaponGroup = new THREE.Group();
-    const weaponBody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.4), weaponMat);
-    const weaponBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.25), weaponMat);
-    weaponBarrel.position.z = -0.32;
+    const weaponBody = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.35), weaponMat);
+    const weaponBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), weaponMat);
+    weaponBarrel.rotation.x = Math.PI / 2;
+    weaponBarrel.position.z = -0.27;
+    const weaponGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.06), weaponMat);
+    weaponGrip.position.set(0, -0.08, 0.08);
+    const weaponStock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.15), weaponMat);
+    weaponStock.position.set(0, 0, 0.2);
     weaponGroup.add(weaponBody);
     weaponGroup.add(weaponBarrel);
-    weaponGroup.position.set(0.5, 0.3, -0.3);
-    weaponGroup.rotation.y = -0.2;
-    mesh.add(weaponGroup);
+    weaponGroup.add(weaponGrip);
+    weaponGroup.add(weaponStock);
+    
+    const weaponGlow = new THREE.PointLight(0xffaa00, 0, 2);
+    weaponGlow.position.set(0, 0, -0.2);
+    weaponGroup.add(weaponGlow);
+    weaponGroup.userData.glow = weaponGlow;
+    
+    rightForearm.add(weaponGroup);
+    weaponGroup.position.set(0.05, -0.12, 0.1);
+    weaponGroup.rotation.set(1.6, Math.PI, 0);
     
     const nameSprite = this.createNameSprite(playerData.name || 'Player', color);
-    nameSprite.position.y = 1.6;
-    mesh.add(nameSprite);
+    nameSprite.position.y = 2.1;
+    group.add(nameSprite);
     
-    mesh.userData = { 
+    group.userData = { 
       id: playerData.id, 
       name: playerData.name || 'Player',
       health: playerData.health,
       weapon: playerData.weapon || 'pistol',
+      weaponRarity: playerData.weaponRarity || 'common',
       weaponGroup: weaponGroup,
       nameSprite: nameSprite,
-      color: color
+      color: color,
+      rightArmPivot: rightArmPivot,
+      leftArmPivot: leftArmPivot,
+      rightLegPivot: rightLegPivot,
+      leftLegPivot: leftLegPivot,
+      rightForearmPivot: rightForearmPivot,
+      leftForearmPivot: leftForearmPivot,
+      rightLowerLegPivot: rightLowerLegPivot,
+      leftLowerLegPivot: leftLowerLegPivot,
+      animTime: Math.random() * Math.PI * 2,
+      lastPos: group.position.clone(),
+      isMoving: false
     };
     
-    this.updateRemoteWeaponModel(mesh, playerData.weapon || 'pistol');
+    this.updateRemoteWeaponModel(group, playerData.weapon || 'pistol', playerData.weaponRarity || 'common');
     
-    this.scene.add(mesh);
-    this.remotePlayers.set(playerData.id, mesh);
+    this.scene.add(group);
+    this.remotePlayers.set(playerData.id, group);
   }
 
   createNameSprite(name, color) {
@@ -970,13 +1076,13 @@ export class Game {
     if (!weaponGroup) return;
     
     const scales = {
-      pistol: { x: 1, y: 1, z: 1 },
-      smg: { x: 1.2, y: 0.9, z: 1.5 },
-      sniper: { x: 0.8, y: 0.8, z: 2.5 }
+      pistol: { x: 0.7, y: 0.7, z: 0.6 },
+      smg: { x: 1, y: 0.9, z: 1.2 },
+      sniper: { x: 0.9, y: 0.9, z: 2 }
     };
     
     const rarityColors = {
-      common: 0x333344,
+      common: 0x444455,
       rare: 0x4488ff,
       legendary: 0xffaa00
     };
@@ -984,30 +1090,116 @@ export class Game {
     const scale = scales[weaponType] || scales.pistol;
     weaponGroup.scale.set(scale.x, scale.y, scale.z);
     mesh.userData.weapon = weaponType;
+    mesh.userData.weaponRarity = rarity;
+    
+    const color = rarityColors[rarity] || rarityColors.common;
     
     weaponGroup.children.forEach(child => {
       if (child.isMesh && child.material) {
-        const color = rarityColors[rarity] || rarityColors.common;
         if (rarity === 'legendary') {
+          child.material.color.setHex(0x442200);
           child.material.emissive = new THREE.Color(color);
-          child.material.emissiveIntensity = 0.4;
+          child.material.emissiveIntensity = 0.5;
         } else if (rarity === 'rare') {
+          child.material.color.setHex(0x223344);
           child.material.emissive = new THREE.Color(color);
-          child.material.emissiveIntensity = 0.2;
+          child.material.emissiveIntensity = 0.3;
         } else {
+          child.material.color.setHex(0x333344);
           child.material.emissive = new THREE.Color(0x000000);
           child.material.emissiveIntensity = 0;
         }
       }
     });
+    
+    const glow = weaponGroup.userData.glow;
+    if (glow) {
+      if (rarity === 'legendary') {
+        glow.intensity = 3;
+        glow.color.setHex(0xffaa00);
+      } else if (rarity === 'rare') {
+        glow.intensity = 1.5;
+        glow.color.setHex(0x4488ff);
+      } else {
+        glow.intensity = 0;
+      }
+    }
   }
 
   updateRemotePlayer(playerId, data) {
     const mesh = this.remotePlayers.get(playerId);
     if (mesh) {
-      mesh.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.3);
-      mesh.rotation.y = data.rotation.y;
+      const newPos = new THREE.Vector3(data.position.x, data.position.y, data.position.z);
+      const dx = newPos.x - mesh.userData.lastPos.x;
+      const dz = newPos.z - mesh.userData.lastPos.z;
+      const distMoved = Math.sqrt(dx * dx + dz * dz);
+      
+      mesh.userData.isMoving = distMoved > 0.01;
+      mesh.userData.lastPos.copy(mesh.position);
+      
+      newPos.y -= 1.0;
+      mesh.position.lerp(newPos, 0.3);
+      mesh.rotation.y = data.rotation.y + Math.PI;
+      
+      if (data.weapon && data.weapon !== mesh.userData.weapon) {
+        this.updateRemoteWeaponModel(mesh, data.weapon, data.weaponRarity || mesh.userData.weaponRarity);
+      }
+      if (data.weaponRarity && data.weaponRarity !== mesh.userData.weaponRarity) {
+        this.updateRemoteWeaponModel(mesh, mesh.userData.weapon, data.weaponRarity);
+      }
     }
+  }
+
+  animateRemotePlayers(delta) {
+    this.remotePlayers.forEach(player => {
+      if (!player.userData) return;
+      
+      const ud = player.userData;
+      
+      if (ud.isMoving) {
+        ud.animTime += delta * 10;
+      } else {
+        ud.animTime += delta * 0.5;
+      }
+      
+      const walkCycle = Math.sin(ud.animTime);
+      const walkAmp = ud.isMoving ? 0.6 : 0.05;
+      
+      if (ud.rightLegPivot) {
+        ud.rightLegPivot.rotation.x = walkCycle * walkAmp;
+        ud.leftLegPivot.rotation.x = -walkCycle * walkAmp;
+      }
+      
+      if (ud.rightLowerLegPivot) {
+        const kneeAngle = Math.max(0, -walkCycle) * walkAmp * 0.8;
+        ud.rightLowerLegPivot.rotation.x = kneeAngle;
+        ud.leftLowerLegPivot.rotation.x = Math.max(0, walkCycle) * walkAmp * 0.8;
+      }
+      
+      if (ud.leftArmPivot) {
+        ud.leftArmPivot.rotation.x = walkCycle * walkAmp * 0.5;
+      }
+      
+      if (ud.rightArmPivot) {
+        ud.rightArmPivot.rotation.x = -1.2;
+        ud.rightArmPivot.rotation.z = 0.2;
+        ud.rightForearmPivot.rotation.x = -0.4;
+      }
+      
+      if (ud.weaponRarity === 'legendary' && ud.weaponGroup?.userData?.glow) {
+        const pulse = 2 + Math.sin(ud.animTime * 3) * 1.5;
+        ud.weaponGroup.userData.glow.intensity = pulse;
+        
+        const hue = (ud.animTime * 0.1) % 1;
+        ud.weaponGroup.userData.glow.color.setHSL(hue, 1, 0.5);
+        
+        ud.weaponGroup.children.forEach(child => {
+          if (child.isMesh && child.material?.emissive) {
+            child.material.emissive.setHSL(hue, 0.8, 0.4);
+          }
+        });
+      }
+    });
   }
 
   removeRemotePlayer(playerId) {
@@ -1046,7 +1238,9 @@ export class Game {
   onPlayerDeath(data) {
     if (data.playerId === this.player.id) {
       this.player.isAlive = false;
-      this.hud.showDeathScreen();
+      this.spectatingKillerId = data.killerId;
+      this.spectatingKillerName = data.killerName;
+      this.hud.showDeathScreen(data.killerName);
     }
     
     if (data.killerId === this.player.id) {
@@ -1068,10 +1262,87 @@ export class Game {
     
     const mesh = this.remotePlayers.get(data.playerId);
     if (mesh) {
-      mesh.visible = false;
+      mesh.userData.isDead = true;
+      this.playPlayerDeathAnimation(mesh, data.isHeadshot);
     }
     
     this.hud.addKillFeed(data.killerName || 'Unknown', data.victimName || 'Unknown', data.isHeadshot);
+  }
+
+  playPlayerDeathAnimation(playerMesh, isHeadshot) {
+    if (!playerMesh || playerMesh.userData.isDying) return;
+    
+    playerMesh.userData.isDying = true;
+    const startPos = playerMesh.position.clone();
+    const startRotX = playerMesh.rotation.x;
+    const startRotZ = playerMesh.rotation.z;
+    const startTime = performance.now();
+    const duration = 800;
+    
+    const playerColor = playerMesh.userData.color || 0xff4466;
+    for (let i = 0; i < 10; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
+      
+      p.material.color.setHex(isHeadshot ? 0xff0000 : playerColor);
+      p.material.opacity = 1;
+      p.position.copy(startPos);
+      p.position.y += 1.5;
+      p.position.x += (Math.random() - 0.5) * 0.5;
+      p.position.z += (Math.random() - 0.5) * 0.5;
+      p.scale.setScalar(1 + Math.random());
+      
+      p.userData.velocity.set(
+        (Math.random() - 0.5) * 4,
+        2 + Math.random() * 3,
+        (Math.random() - 0.5) * 4
+      );
+      p.userData.life = 0;
+      p.userData.maxLife = 0.8;
+      p.visible = true;
+      this.scene.add(p);
+    }
+    
+    const fallDirection = (Math.random() - 0.5) * 2;
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      
+      playerMesh.rotation.x = startRotX + eased * (Math.PI / 2) * 0.8;
+      playerMesh.rotation.z = startRotZ + eased * fallDirection * 0.5;
+      playerMesh.position.y = startPos.y - eased * 0.8;
+      
+      playerMesh.traverse(child => {
+        if (child.material && !child.material._originalOpacity) {
+          child.material._originalOpacity = child.material.opacity || 1;
+          child.material.transparent = true;
+        }
+        if (child.material) {
+          child.material.opacity = (1 - eased * 0.7) * (child.material._originalOpacity || 1);
+        }
+      });
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        playerMesh.visible = false;
+        playerMesh.rotation.x = 0;
+        playerMesh.rotation.z = 0;
+        playerMesh.position.y = startPos.y;
+        playerMesh.userData.isDying = false;
+        
+        playerMesh.traverse(child => {
+          if (child.material && child.material._originalOpacity !== undefined) {
+            child.material.opacity = child.material._originalOpacity;
+            delete child.material._originalOpacity;
+          }
+        });
+      }
+    };
+    
+    animate();
   }
 
 
@@ -1080,16 +1351,22 @@ export class Game {
       this.player.isAlive = true;
       this.player.health = data.health;
       this.player.position.set(data.position.x, data.position.y, data.position.z);
+      this.spectatingKillerId = null;
+      this.spectatingKillerName = null;
       this.hud.hideDeathScreen();
       this.hud.updateHealth(data.health, this.playerMaxHealth);
       
       this.weaponSystem.resetAmmo();
+      this.weaponSystem.weaponGroup.visible = true;
     }
     
     const mesh = this.remotePlayers.get(data.playerId);
     if (mesh) {
+      mesh.userData.isDead = false;
+      mesh.userData.isDying = false;
       mesh.visible = true;
-      mesh.position.set(data.position.x, data.position.y, data.position.z);
+      mesh.rotation.set(0, mesh.rotation.y, 0);
+      mesh.position.set(data.position.x, data.position.y - 1.0, data.position.z);
     }
   }
 
@@ -1105,17 +1382,25 @@ export class Game {
     const delta = this.clock.getDelta();
     
     if (this.isRunning && this.player) {
-      this.player.update(delta);
-      
-      if (this.network && this.player.isAlive) {
-        this.network.sendPlayerUpdate({
-          position: this.player.position,
-          rotation: { x: this.camera.rotation.x, y: this.player.yaw },
-          velocity: this.player.velocity
-        });
+      if (this.player.isAlive) {
+        this.player.update(delta);
+        
+        if (this.network) {
+          this.network.sendPlayerUpdate({
+            position: this.player.position,
+            rotation: { x: this.camera.rotation.x, y: this.player.yaw },
+            velocity: this.player.velocity
+          });
+        }
+        
+        this.weaponSystem?.update(delta);
+      } else {
+        this.updateSpectatorCamera(delta);
       }
       
-      this.weaponSystem?.update(delta);
+      if (!this.player.isAlive) {
+        this.weaponSystem.weaponGroup.visible = false;
+      }
       
       const forward = new THREE.Vector3(0, 0, -1);
       forward.applyQuaternion(this.camera.quaternion);
@@ -1141,8 +1426,39 @@ export class Game {
     
     this.world?.update(delta);
     this.updateParticles(delta);
+    this.animateRemotePlayers(delta);
     this.updateVisibility();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  updateSpectatorCamera(delta) {
+    if (!this.spectatingKillerId) return;
+    
+    const killerMesh = this.remotePlayers.get(this.spectatingKillerId);
+    if (!killerMesh || !killerMesh.visible) {
+      const players = Array.from(this.remotePlayers.values()).filter(p => p.visible);
+      if (players.length > 0) {
+        const randomPlayer = players[Math.floor(Math.random() * players.length)];
+        this.spectatingKillerId = randomPlayer.userData.id;
+        this.spectatingKillerName = randomPlayer.userData.name;
+        this.hud.updateSpectating(this.spectatingKillerName);
+      }
+      return;
+    }
+    
+    const targetPos = killerMesh.position.clone();
+    targetPos.y += 2;
+    
+    const camOffset = new THREE.Vector3(0, 2, 5);
+    camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), killerMesh.rotation.y);
+    
+    const desiredPos = targetPos.clone().add(camOffset);
+    
+    this.camera.position.lerp(desiredPos, delta * 5);
+    
+    const lookTarget = targetPos.clone();
+    lookTarget.y += 0.5;
+    this.camera.lookAt(lookTarget);
   }
 
   updateVisibility() {
@@ -1160,6 +1476,10 @@ export class Game {
     });
     
     this.remotePlayers.forEach(player => {
+      if (player.userData.isDead || player.userData.isDying) {
+        player.visible = false;
+        return;
+      }
       const dx = player.position.x - playerPos.x;
       const dz = player.position.z - playerPos.z;
       const distSq = dx * dx + dz * dz;

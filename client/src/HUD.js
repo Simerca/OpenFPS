@@ -191,8 +191,23 @@ export class HUD {
     }
   }
 
-  showDeathScreen() {
+  showDeathScreen(killerName) {
     this.deathScreen.style.display = 'flex';
+    
+    let spectateInfo = this.deathScreen.querySelector('.spectate-info');
+    if (!spectateInfo) {
+      spectateInfo = document.createElement('div');
+      spectateInfo.className = 'spectate-info';
+      this.deathScreen.appendChild(spectateInfo);
+    }
+    spectateInfo.innerHTML = `<span class="spectate-label">SPECTATING</span><span class="spectate-name">${killerName || 'Unknown'}</span>`;
+  }
+
+  updateSpectating(name) {
+    const spectateInfo = this.deathScreen.querySelector('.spectate-info');
+    if (spectateInfo) {
+      spectateInfo.querySelector('.spectate-name').textContent = name || 'Unknown';
+    }
   }
 
   hideDeathScreen() {
