@@ -11,6 +11,15 @@ export class HUD {
     this.scores = [];
     this.xpBar = document.querySelector('#xp-bar .bar-fill');
     this.levelDisplay = document.getElementById('level-display');
+    this.coinsDisplay = document.getElementById('coins-value');
+    this.shopCoins = document.getElementById('shop-coins');
+    this.shopUI = document.getElementById('shop-ui');
+    this.shopItems = document.getElementById('shop-items');
+    this.shopHint = document.getElementById('shop-hint');
+    this.coins = 0;
+    this.shopData = [];
+    this.inventory = [];
+    this.onBuyCallback = null;
     this.createHpRing();
   }
 
@@ -192,6 +201,88 @@ export class HUD {
 
   updatePlayerCount(count) {
     this.playerCount.textContent = `Players: ${count}`;
+  }
+
+  updateCoins(coins, gained) {
+    this.coins = coins;
+    if (this.coinsDisplay) this.coinsDisplay.textContent = coins;
+    if (this.shopCoins) this.shopCoins.textContent = coins;
+    
+    if (gained) {
+      this.showCoinGain(gained);
+    }
+  }
+
+  showCoinGain(amount) {
+    const popup = document.createElement('div');
+    popup.className = 'coin-popup';
+    popup.textContent = `+${amount}`;
+    document.getElementById('hud').appendChild(popup);
+    setTimeout(() => popup.remove(), 1500);
+  }
+
+  setShopData(items, inventory) {
+    this.shopData = items;
+    this.inventory = inventory || [];
+  }
+
+  updateInventory(inventory) {
+    this.inventory = inventory;
+    this.renderShopItems();
+  }
+
+  showShopHint(show) {
+    if (this.shopHint) {
+      this.shopHint.classList.toggle('hidden', !show);
+    }
+  }
+
+  toggleShop(show) {
+    if (this.shopUI) {
+      this.shopUI.classList.toggle('active', show);
+      if (show) {
+        this.renderShopItems();
+      }
+    }
+  }
+
+  isShopOpen() {
+    return this.shopUI?.classList.contains('active');
+  }
+
+  renderShopItems() {
+    if (!this.shopItems) return;
+    
+    this.shopItems.innerHTML = '';
+    
+    this.shopData.forEach(item => {
+      const owned = this.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
+      const canAfford = this.coins >= item.price;
+      
+      const div = document.createElement('div');
+      div.className = `shop-item ${item.rarity}`;
+      if (owned) div.classList.add('owned');
+      
+      div.innerHTML = `
+        <div class="item-name ${item.rarity}">${item.name}</div>
+        <div class="item-rarity ${item.rarity}">${item.rarity.toUpperCase()}</div>
+        <div class="item-price">${item.price}</div>
+      `;
+      
+      if (!owned && canAfford) {
+        div.addEventListener('click', () => {
+          if (this.onBuyCallback) {
+            this.onBuyCallback(item.id);
+          }
+        });
+      }
+      
+      this.shopItems.appendChild(div);
+    });
+  }
+
+  onBuy(callback) {
+    this.onBuyCallback = callback;
   }
 }
 

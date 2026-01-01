@@ -25,6 +25,31 @@ export const WEAPONS = {
   }
 };
 
+export const WEAPON_RARITIES = {
+  common: { multiplier: 1.0, color: 0x888888 },
+  rare: { multiplier: 1.25, color: 0x4488ff },
+  legendary: { multiplier: 1.5, color: 0xffaa00 }
+};
+
+export const SHOP_ITEMS = [
+  { id: 'pistol_rare', type: 'pistol', rarity: 'rare', price: 100, name: 'Pistol Rare', category: 'weapon' },
+  { id: 'pistol_legendary', type: 'pistol', rarity: 'legendary', price: 300, name: 'Pistol Legendary', category: 'weapon' },
+  { id: 'smg_rare', type: 'smg', rarity: 'rare', price: 150, name: 'SMG Rare', category: 'weapon' },
+  { id: 'smg_legendary', type: 'smg', rarity: 'legendary', price: 400, name: 'SMG Legendary', category: 'weapon' },
+  { id: 'sniper_rare', type: 'sniper', rarity: 'rare', price: 250, name: 'Sniper Rare', category: 'weapon' },
+  { id: 'sniper_legendary', type: 'sniper', rarity: 'legendary', price: 600, name: 'Sniper Legendary', category: 'weapon' },
+  { id: 'ammo_pistol', type: 'pistol', price: 15, name: 'Pistol Ammo x24', amount: 24, category: 'ammo' },
+  { id: 'ammo_smg', type: 'smg', price: 20, name: 'SMG Ammo x60', amount: 60, category: 'ammo' },
+  { id: 'ammo_sniper', type: 'sniper', price: 25, name: 'Sniper Ammo x10', amount: 10, category: 'ammo' }
+];
+
+export const SHOP_ZONE = { x: 0, y: 2, z: -120, radius: 10 };
+
+export const TELEPORTERS = [
+  { id: 'to_shop', x: 0, y: 0.5, z: -35, radius: 2, destX: 0, destY: 4, destZ: -120 },
+  { id: 'from_shop', x: 0, y: 2.5, z: -110, radius: 2, destX: 0, destY: 2, destZ: -30 }
+];
+
 export const SPAWN_POINTS = [
   { x: 0, y: 2, z: 0 },
   { x: 30, y: 2, z: 30 },

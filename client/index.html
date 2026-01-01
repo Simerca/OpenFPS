@@ -730,6 +730,207 @@
       20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
       100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
     }
+    
+    #coins-display {
+      position: absolute;
+      top: 60px;
+      left: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 18px;
+      color: #ffcc00;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 8px 16px;
+      border: 1px solid #ffcc0044;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    #coins-icon::before {
+      content: '';
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      background: radial-gradient(circle at 30% 30%, #ffee66, #cc9900);
+      border-radius: 50%;
+      box-shadow: 0 0 8px #ffcc00;
+    }
+    
+    .coin-popup {
+      position: absolute;
+      top: 90px;
+      left: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #ffcc00;
+      text-shadow: 0 0 8px #ffcc00;
+      animation: coinFloat 1.5s ease-out forwards;
+    }
+    
+    @keyframes coinFloat {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-20px); }
+    }
+    
+    #shop-hint {
+      position: absolute;
+      bottom: 200px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #44ffaa;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 10px 20px;
+      border: 1px solid #44ffaa44;
+      animation: shopHintPulse 2s infinite;
+    }
+    
+    @keyframes shopHintPulse {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    
+    #shop-ui {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 600px;
+      max-height: 80vh;
+      background: rgba(5, 15, 10, 0.95);
+      border: 2px solid #44ffaa;
+      padding: 0;
+      display: none;
+      pointer-events: auto;
+      z-index: 200;
+    }
+    
+    #shop-ui.active {
+      display: block;
+    }
+    
+    .shop-header {
+      background: linear-gradient(90deg, #44ffaa22, transparent);
+      padding: 16px 24px;
+      border-bottom: 1px solid #44ffaa44;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .shop-header h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #44ffaa;
+      letter-spacing: 6px;
+      margin: 0;
+    }
+    
+    #shop-coins {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 18px;
+      color: #ffcc00;
+    }
+    
+    #shop-coins::before {
+      content: '';
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      background: radial-gradient(circle at 30% 30%, #ffee66, #cc9900);
+      border-radius: 50%;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    
+    #shop-items {
+      padding: 20px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    
+    .shop-item {
+      background: rgba(20, 30, 25, 0.8);
+      border: 1px solid #334;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .shop-item:hover {
+      background: rgba(40, 60, 50, 0.8);
+      border-color: #44ffaa;
+    }
+    
+    .shop-item.owned {
+      opacity: 0.5;
+      cursor: default;
+    }
+    
+    .shop-item.owned::after {
+      content: 'OWNED';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-15deg);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #44ffaa;
+      letter-spacing: 2px;
+    }
+    
+    .shop-item.common { border-left: 3px solid #888888; }
+    .shop-item.rare { border-left: 3px solid #4488ff; }
+    .shop-item.legendary { 
+      border-left: 3px solid #ffaa00;
+      background: linear-gradient(135deg, rgba(255, 170, 0, 0.1), transparent);
+    }
+    
+    .item-name {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    
+    .item-name.common { color: #aaa; }
+    .item-name.rare { color: #4488ff; }
+    .item-name.legendary { 
+      color: #ffaa00;
+      text-shadow: 0 0 10px #ffaa00;
+    }
+    
+    .item-rarity {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    
+    .item-rarity.common { color: #666; }
+    .item-rarity.rare { color: #4488ff; }
+    .item-rarity.legendary { color: #ffaa00; }
+    
+    .item-price {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #ffcc00;
+    }
+    
+    .shop-hint {
+      text-align: center;
+      padding: 12px;
+      font-size: 12px;
+      color: #556;
+      border-top: 1px solid #44ffaa22;
+    }
   </style>
 </head>
 <body>
@@ -759,6 +960,22 @@
           <div class="bar-fill" style="width: 0%"></div>
         </div>
       </div>
+      
+      <div id="coins-display">
+        <span id="coins-icon"></span>
+        <span id="coins-value">0</span>
+      </div>
+      
+      <div id="shop-ui">
+        <div class="shop-header">
+          <h2>ARMORY</h2>
+          <span id="shop-coins">0</span>
+        </div>
+        <div id="shop-items"></div>
+        <div class="shop-hint">Press E to close</div>
+      </div>
+      
+      <div id="shop-hint" class="hidden">Press E to open shop</div>
       
       <div id="weapon-display">
         <div id="weapon-name">Pistol</div>

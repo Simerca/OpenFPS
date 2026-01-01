@@ -53,6 +53,9 @@ export class Player {
       e.preventDefault();
       this.onTabDown?.();
     }
+    if (e.code === 'KeyE') {
+      this.onInteract?.();
+    }
   }
 
   onKeyUp(e) {

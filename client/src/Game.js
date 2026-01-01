@@ -22,6 +22,14 @@ export class Game {
     this.playerLevel = 1;
     this.playerXp = 0;
     this.playerMaxHealth = 100;
+    this.playerCoins = 0;
+    this.inventory = [
+      { type: 'pistol', rarity: 'common' },
+      { type: 'smg', rarity: 'common' },
+      { type: 'sniper', rarity: 'common' }
+    ];
+    this.inShopZone = false;
+    this.shopOpen = false;
   }
 
   init() {
@@ -129,6 +137,11 @@ export class Game {
     this.player.weaponSystem = this.weaponSystem;
     this.player.onTabDown = () => this.hud.showScoreboard();
     this.player.onTabUp = () => this.hud.hideScoreboard();
+    this.player.onInteract = () => this.toggleShop();
+    
+    this.hud.onBuy((itemId) => {
+      this.network.sendBuyWeapon(itemId);
+    });
     
     this.isRunning = true;
   }
@@ -165,6 +178,22 @@ export class Game {
     
     this.world.setJumpZones(data.jumpZones);
     this.weaponSystem.setWeaponsData(data.weapons);
+    
+    if (data.shopZone) {
+      this.world.setShopZone(data.shopZone);
+    }
+    
+    if (data.teleporters) {
+      this.world.setTeleporters(data.teleporters);
+    }
+    
+    if (data.shopItems) {
+      const playerData = data.players[data.id];
+      this.inventory = playerData?.inventory || [{ type: 'pistol', rarity: 'common' }];
+      this.playerCoins = playerData?.coins || 0;
+      this.hud.setShopData(data.shopItems, this.inventory);
+      this.hud.updateCoins(this.playerCoins);
+    }
     
     Object.values(data.players).forEach(p => {
       if (p.id !== data.id) {
@@ -428,10 +457,77 @@ export class Game {
     this.hud.updateScoreboard(data);
   }
 
+  onCoinGain(data) {
+    this.playerCoins = data.coins;
+    this.hud.updateCoins(data.coins, data.gained);
+  }
+
+  onPurchaseSuccess(data) {
+    this.playerCoins = data.coins;
+    this.inventory = data.inventory;
+    this.hud.updateCoins(data.coins);
+    this.hud.updateInventory(data.inventory);
+    this.weaponSystem.setInventory(data.inventory);
+  }
+
+  onShopError(data) {
+    console.log('Shop error:', data.message);
+  }
+
+  toggleShop() {
+    if (!this.inShopZone) return;
+    
+    this.shopOpen = !this.shopOpen;
+    this.hud.toggleShop(this.shopOpen);
+    
+    if (this.shopOpen) {
+      document.exitPointerLock();
+    } else {
+      document.body.requestPointerLock();
+    }
+  }
+
+  teleportPlayer(teleporter) {
+    this.player.position.set(teleporter.destX, teleporter.destY, teleporter.destZ);
+    this.player.velocity.set(0, 0, 0);
+    this.world.triggerTeleportCooldown();
+    this.createTeleportEffect();
+  }
+
+  createTeleportEffect() {
+    const flash = document.createElement('div');
+    flash.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(68, 255, 170, 0.6) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 999;
+      animation: tpFlash 0.4s ease-out forwards;
+    `;
+    
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes tpFlash {
+        0% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+    `;
+    document.head.appendChild(style);
+    document.body.appendChild(flash);
+    
+    setTimeout(() => {
+      flash.remove();
+      style.remove();
+    }, 400);
+  }
+
   onRemoteWeaponSwitch(data) {
     const mesh = this.remotePlayers.get(data.playerId);
     if (mesh) {
-      this.updateRemoteWeaponModel(mesh, data.weapon);
+      this.updateRemoteWeaponModel(mesh, data.weapon, data.rarity);
     }
   }
 
@@ -530,7 +626,7 @@ export class Game {
     return sprite;
   }
 
-  updateRemoteWeaponModel(mesh, weaponType) {
+  updateRemoteWeaponModel(mesh, weaponType, rarity = 'common') {
     const weaponGroup = mesh.userData.weaponGroup;
     if (!weaponGroup) return;
     
@@ -540,9 +636,31 @@ export class Game {
       sniper: { x: 0.8, y: 0.8, z: 2.5 }
     };
     
+    const rarityColors = {
+      common: 0x333344,
+      rare: 0x4488ff,
+      legendary: 0xffaa00
+    };
+    
     const scale = scales[weaponType] || scales.pistol;
     weaponGroup.scale.set(scale.x, scale.y, scale.z);
     mesh.userData.weapon = weaponType;
+    
+    weaponGroup.children.forEach(child => {
+      if (child.isMesh && child.material) {
+        const color = rarityColors[rarity] || rarityColors.common;
+        if (rarity === 'legendary') {
+          child.material.emissive = new THREE.Color(color);
+          child.material.emissiveIntensity = 0.4;
+        } else if (rarity === 'rare') {
+          child.material.emissive = new THREE.Color(color);
+          child.material.emissiveIntensity = 0.2;
+        } else {
+          child.material.emissive = new THREE.Color(0x000000);
+          child.material.emissiveIntensity = 0;
+        }
+      }
+    });
   }
 
   updateRemotePlayer(playerId, data) {
@@ -656,6 +774,23 @@ export class Game {
       const forward = new THREE.Vector3(0, 0, -1);
       forward.applyQuaternion(this.camera.quaternion);
       this.weaponSystem?.updateListenerPosition(this.player.position, forward);
+      
+      const wasInShop = this.inShopZone;
+      this.inShopZone = this.world.isInShopZone(this.player.position);
+      
+      if (this.inShopZone !== wasInShop) {
+        this.hud.showShopHint(this.inShopZone && !this.shopOpen);
+        if (!this.inShopZone && this.shopOpen) {
+          this.shopOpen = false;
+          this.hud.toggleShop(false);
+          document.body.requestPointerLock();
+        }
+      }
+      
+      const teleporter = this.world.checkTeleporter(this.player.position);
+      if (teleporter) {
+        this.teleportPlayer(teleporter);
+      }
     }
     
     this.world?.update(delta);

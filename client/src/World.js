@@ -6,6 +6,11 @@ export class World {
     this.colliders = [];
     this.jumpZones = [];
     this.jumpPadMeshes = [];
+    this.shopZone = null;
+    this.shopMeshes = [];
+    this.teleporters = [];
+    this.teleporterMeshes = [];
+    this.teleportCooldown = 0;
     
     this.buildWorld();
   }
@@ -236,12 +241,242 @@ export class World {
     });
   }
 
+  setShopZone(zone) {
+    this.shopZone = zone;
+    
+    const groundGeom = new THREE.BoxGeometry(30, 1, 30);
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: 0x2a3a3a,
+      metalness: 0.3,
+      roughness: 0.7
+    });
+    const shopGround = new THREE.Mesh(groundGeom, groundMat);
+    shopGround.position.set(zone.x, zone.y - 0.5, zone.z);
+    shopGround.receiveShadow = true;
+    this.scene.add(shopGround);
+    this.colliders.push({ mesh: shopGround, box: new THREE.Box3().setFromObject(shopGround) });
+    
+    const floorGeom = new THREE.CylinderGeometry(zone.radius, zone.radius, 0.2, 32);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x44ffaa,
+      emissive: 0x22aa66,
+      emissiveIntensity: 0.5,
+      metalness: 0.6,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.8
+    });
+    const floor = new THREE.Mesh(floorGeom, floorMat);
+    floor.position.set(zone.x, zone.y + 0.1, zone.z);
+    this.scene.add(floor);
+    this.shopMeshes.push(floor);
+    
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: 0x336655,
+      emissive: 0x22aa66,
+      emissiveIntensity: 0.3,
+      metalness: 0.7,
+      roughness: 0.3
+    });
+    
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      const px = zone.x + Math.cos(angle) * (zone.radius - 1);
+      const pz = zone.z + Math.sin(angle) * (zone.radius - 1);
+      
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 6, 0.8), pillarMat);
+      pillar.position.set(px, zone.y + 3, pz);
+      pillar.castShadow = true;
+      this.scene.add(pillar);
+      this.shopMeshes.push(pillar);
+    }
+    
+    const roofGeom = new THREE.ConeGeometry(zone.radius + 2, 4, 6);
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: 0x44aa77,
+      emissive: 0x22aa66,
+      emissiveIntensity: 0.2,
+      metalness: 0.5,
+      roughness: 0.5,
+      transparent: true,
+      opacity: 0.8
+    });
+    const roof = new THREE.Mesh(roofGeom, roofMat);
+    roof.position.set(zone.x, zone.y + 8, zone.z);
+    this.scene.add(roof);
+    this.shopMeshes.push(roof);
+    
+    const shopLight = new THREE.PointLight(0x44ffaa, 15, 30);
+    shopLight.position.set(zone.x, zone.y + 5, zone.z);
+    this.scene.add(shopLight);
+    
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.font = 'bold 64px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#44ffaa';
+    ctx.fillText('ARMORY', 256, 85);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    const signMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sign = new THREE.Sprite(signMat);
+    sign.scale.set(8, 2, 1);
+    sign.position.set(zone.x, zone.y + 10, zone.z);
+    this.scene.add(sign);
+    this.shopMeshes.push(sign);
+    
+    const borderMat = new THREE.MeshStandardMaterial({
+      color: 0x225544,
+      emissive: 0x113322,
+      emissiveIntensity: 0.2
+    });
+    const borderGeom = new THREE.BoxGeometry(32, 2, 1);
+    const borders = [
+      { x: zone.x, z: zone.z - 15.5 },
+      { x: zone.x, z: zone.z + 15.5 }
+    ];
+    borders.forEach(b => {
+      const border = new THREE.Mesh(borderGeom, borderMat);
+      border.position.set(b.x, zone.y + 1, b.z);
+      this.scene.add(border);
+    });
+    const sideBorderGeom = new THREE.BoxGeometry(1, 2, 30);
+    const sideBorders = [
+      { x: zone.x - 15.5, z: zone.z },
+      { x: zone.x + 15.5, z: zone.z }
+    ];
+    sideBorders.forEach(b => {
+      const border = new THREE.Mesh(sideBorderGeom, borderMat);
+      border.position.set(b.x, zone.y + 1, b.z);
+      this.scene.add(border);
+    });
+  }
+
+  setTeleporters(teleporters) {
+    this.teleporters = teleporters;
+    
+    teleporters.forEach(tp => {
+      const isToShop = tp.id === 'to_shop';
+      const color = isToShop ? 0x44ffaa : 0xff6644;
+      
+      const padGeom = new THREE.CylinderGeometry(tp.radius, tp.radius, 0.3, 16);
+      const padMat = new THREE.MeshStandardMaterial({
+        color: color,
+        emissive: color,
+        emissiveIntensity: 0.8,
+        metalness: 0.7,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.9
+      });
+      const pad = new THREE.Mesh(padGeom, padMat);
+      pad.position.set(tp.x, tp.y, tp.z);
+      this.scene.add(pad);
+      this.teleporterMeshes.push(pad);
+      
+      const ringGeom = new THREE.RingGeometry(tp.radius - 0.3, tp.radius, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: color,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.6
+      });
+      const ring = new THREE.Mesh(ringGeom, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(tp.x, tp.y + 0.2, tp.z);
+      this.scene.add(ring);
+      this.teleporterMeshes.push(ring);
+      
+      const portalGeom = new THREE.CylinderGeometry(tp.radius * 0.8, tp.radius * 0.8, 3, 16, 1, true);
+      const portalMat = new THREE.MeshBasicMaterial({
+        color: color,
+        transparent: true,
+        opacity: 0.15,
+        side: THREE.DoubleSide
+      });
+      const portal = new THREE.Mesh(portalGeom, portalMat);
+      portal.position.set(tp.x, tp.y + 1.5, tp.z);
+      this.scene.add(portal);
+      this.teleporterMeshes.push(portal);
+      
+      const light = new THREE.PointLight(color, 5, 10);
+      light.position.set(tp.x, tp.y + 2, tp.z);
+      this.scene.add(light);
+      
+      const labelText = isToShop ? 'SHOP' : 'ARENA';
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.font = 'bold 24px Orbitron';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isToShop ? '#44ffaa' : '#ff6644';
+      ctx.fillText(labelText, 64, 40);
+      
+      const labelTex = new THREE.CanvasTexture(canvas);
+      const labelMat = new THREE.SpriteMaterial({ map: labelTex, transparent: true });
+      const label = new THREE.Sprite(labelMat);
+      label.scale.set(2, 1, 1);
+      label.position.set(tp.x, tp.y + 3.5, tp.z);
+      this.scene.add(label);
+      this.teleporterMeshes.push(label);
+    });
+  }
+
+  checkTeleporter(position) {
+    if (this.teleportCooldown > 0) return null;
+    
+    for (const tp of this.teleporters) {
+      const dx = position.x - tp.x;
+      const dz = position.z - tp.z;
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      
+      if (dist < tp.radius && Math.abs(position.y - tp.y - 1) < 2) {
+        return tp;
+      }
+    }
+    return null;
+  }
+
+  triggerTeleportCooldown() {
+    this.teleportCooldown = 1.5;
+  }
+
+  isInShopZone(position) {
+    if (!this.shopZone) return false;
+    const dx = position.x - this.shopZone.x;
+    const dz = position.z - this.shopZone.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    const yCheck = Math.abs(position.y - this.shopZone.y - 1) < 3;
+    return dist < this.shopZone.radius && yCheck;
+  }
+
   update(delta) {
     this.jumpPadMeshes.forEach((mesh, i) => {
       if (mesh.geometry.type === 'CylinderGeometry') {
         mesh.rotation.y += delta * 0.5;
       }
     });
+    
+    this.shopMeshes.forEach(mesh => {
+      if (mesh.geometry?.type === 'CylinderGeometry') {
+        mesh.rotation.y += delta * 0.3;
+      }
+    });
+    
+    this.teleporterMeshes.forEach(mesh => {
+      if (mesh.geometry?.type === 'CylinderGeometry' && mesh.geometry?.parameters?.openEnded) {
+        mesh.rotation.y += delta * 2;
+      }
+    });
+    
+    if (this.teleportCooldown > 0) {
+      this.teleportCooldown -= delta;
+    }
   }
 
   checkCollision(position, height) {

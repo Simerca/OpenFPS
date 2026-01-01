@@ -1,7 +1,7 @@
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { GameState } from './GameState.js';
-import { WEAPONS, SPAWN_POINTS, JUMP_ZONES } from './constants.js';
+import { WEAPONS, SPAWN_POINTS, JUMP_ZONES, SHOP_ZONE, SHOP_ITEMS, WEAPON_RARITIES, TELEPORTERS } from './constants.js';
 
 const PORT = 3001;
 const TICK_RATE = 60;
@@ -151,6 +151,7 @@ io.on('connection', (socket) => {
     velocity: { x: 0, y: 0, z: 0 },
     health: 100,
     weapon: 'pistol',
+    weaponRarity: 'common',
     isAlive: true,
     lastShot: 0,
     kills: 0,
@@ -158,7 +159,13 @@ io.on('connection', (socket) => {
     headshots: 0,
     xp: 0,
     level: 1,
-    maxHealth: 100
+    maxHealth: 100,
+    coins: 0,
+    inventory: [
+      { type: 'pistol', rarity: 'common' },
+      { type: 'smg', rarity: 'common' },
+      { type: 'sniper', rarity: 'common' }
+    ]
   };
   
   gameState.addPlayer(player);
@@ -169,6 +176,9 @@ io.on('connection', (socket) => {
     weapons: WEAPONS,
     spawnPoints: SPAWN_POINTS,
     jumpZones: JUMP_ZONES,
+    shopZone: SHOP_ZONE,
+    shopItems: SHOP_ITEMS,
+    teleporters: TELEPORTERS,
     scoreboard: getScoreboard(),
     monsters: Object.fromEntries(monsters)
   });
@@ -184,11 +194,49 @@ io.on('connection', (socket) => {
     player.velocity = data.velocity;
   });
   
-  socket.on('switchWeapon', (weaponType) => {
+  socket.on('switchWeapon', (data) => {
     const player = gameState.getPlayer(socket.id);
-    if (!player || !WEAPONS[weaponType]) return;
+    if (!player) return;
+    
+    const weaponType = typeof data === 'string' ? data : data.type;
+    const rarity = typeof data === 'string' ? 'common' : (data.rarity || 'common');
+    
+    if (!WEAPONS[weaponType]) return;
+    
+    const hasWeapon = player.inventory.some(w => w.type === weaponType && w.rarity === rarity);
+    if (!hasWeapon && !(weaponType === 'pistol' && rarity === 'common')) return;
+    
     player.weapon = weaponType;
-    io.emit('weaponSwitch', { playerId: socket.id, weapon: weaponType });
+    player.weaponRarity = rarity;
+    io.emit('weaponSwitch', { playerId: socket.id, weapon: weaponType, rarity: rarity });
+  });
+
+  socket.on('buyWeapon', (itemId) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player) return;
+    
+    const item = SHOP_ITEMS.find(i => i.id === itemId);
+    if (!item) return;
+    
+    if (player.coins < item.price) {
+      socket.emit('shopError', { message: 'Not enough coins' });
+      return;
+    }
+    
+    const alreadyOwned = player.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
+    if (alreadyOwned) {
+      socket.emit('shopError', { message: 'Already owned' });
+      return;
+    }
+    
+    player.coins -= item.price;
+    player.inventory.push({ type: item.type, rarity: item.rarity });
+    
+    socket.emit('purchaseSuccess', { 
+      itemId: itemId,
+      coins: player.coins,
+      inventory: player.inventory
+    });
   });
   
   socket.on('shootMonster', (data) => {
@@ -206,6 +254,9 @@ io.on('connection', (socket) => {
     if (monster.health <= 0) {
       player.xp += monster.xpReward;
       
+      const coinReward = 10 + Math.floor(Math.random() * 10);
+      player.coins += coinReward;
+      
       const xpForLevel = player.level * 100;
       if (player.xp >= xpForLevel) {
         player.xp -= xpForLevel;
@@ -221,6 +272,7 @@ io.on('connection', (socket) => {
       }
       
       socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
+      socket.emit('coinGain', { coins: player.coins, gained: coinReward });
       io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
       
       setTimeout(() => respawnMonster(monster), 10000);

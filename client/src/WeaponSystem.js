@@ -67,6 +67,19 @@ export class WeaponSystem {
     this.weaponBasePos = { x: 0.25, y: -0.2, z: -0.5 };
     this.weaponBaseRot = { x: 0, y: 0, z: 0 };
     
+    this.currentRarity = 'common';
+    this.inventory = [
+      { type: 'pistol', rarity: 'common' },
+      { type: 'smg', rarity: 'common' },
+      { type: 'sniper', rarity: 'common' }
+    ];
+    this.rarityColors = {
+      common: 0x888888,
+      rare: 0x4488ff,
+      legendary: 0xffaa00
+    };
+    this.holoTime = 0;
+    
     this.createWeaponModel();
     this.updateAmmoHUD();
   }
@@ -151,18 +164,22 @@ export class WeaponSystem {
     this.weaponGroup = new THREE.Group();
     
     const bodyGeom = new THREE.BoxGeometry(0.08, 0.12, 0.4);
-    const bodyMat = new THREE.MeshStandardMaterial({
+    this.weaponMat = new THREE.MeshStandardMaterial({
       color: 0x333344,
       metalness: 0.8,
       roughness: 0.3
     });
-    this.weaponBody = new THREE.Mesh(bodyGeom, bodyMat);
+    this.weaponBody = new THREE.Mesh(bodyGeom, this.weaponMat);
     this.weaponGroup.add(this.weaponBody);
     
     const barrelGeom = new THREE.BoxGeometry(0.04, 0.04, 0.3);
-    const barrel = new THREE.Mesh(barrelGeom, bodyMat);
-    barrel.position.z = -0.35;
-    this.weaponGroup.add(barrel);
+    this.barrel = new THREE.Mesh(barrelGeom, this.weaponMat);
+    this.barrel.position.z = -0.35;
+    this.weaponGroup.add(this.barrel);
+    
+    this.rarityGlow = new THREE.PointLight(0x888888, 0, 2);
+    this.rarityGlow.position.set(0, 0, -0.2);
+    this.weaponGroup.add(this.rarityGlow);
     
     this.weaponGroup.position.set(0.25, -0.2, -0.5);
     this.camera.add(this.weaponGroup);
@@ -173,15 +190,54 @@ export class WeaponSystem {
     this.weapons = weapons;
   }
 
+  setInventory(inventory) {
+    this.inventory = inventory;
+  }
+
+  getBestRarity(weaponType) {
+    const owned = this.inventory.filter(w => w.type === weaponType);
+    if (owned.some(w => w.rarity === 'legendary')) return 'legendary';
+    if (owned.some(w => w.rarity === 'rare')) return 'rare';
+    return 'common';
+  }
+
   switchWeapon(type) {
     if (!this.weapons[type] || this.isReloading) return;
     
+    const hasWeapon = this.inventory.some(w => w.type === type);
+    if (!hasWeapon && type !== 'pistol') return;
+    
     this.stopAiming();
     this.currentWeapon = type;
-    this.network.sendWeaponSwitch(type);
+    this.currentRarity = this.getBestRarity(type);
+    this.network.sendWeaponSwitch({ type: type, rarity: this.currentRarity });
     this.updateHUD();
     this.updateWeaponModel();
     this.updateAmmoHUD();
+    this.updateRarityVisuals();
+  }
+
+  updateRarityVisuals() {
+    const color = this.rarityColors[this.currentRarity];
+    
+    if (this.currentRarity === 'common') {
+      this.weaponMat.color.setHex(0x333344);
+      this.weaponMat.emissive.setHex(0x000000);
+      this.weaponMat.emissiveIntensity = 0;
+      this.rarityGlow.intensity = 0;
+    } else if (this.currentRarity === 'rare') {
+      this.weaponMat.color.setHex(0x334466);
+      this.weaponMat.emissive.setHex(color);
+      this.weaponMat.emissiveIntensity = 0.2;
+      this.rarityGlow.color.setHex(color);
+      this.rarityGlow.intensity = 1;
+    } else if (this.currentRarity === 'legendary') {
+      this.weaponMat.color.setHex(0x443322);
+      this.weaponMat.emissive.setHex(color);
+      this.weaponMat.emissiveIntensity = 0.4;
+      this.rarityGlow.color.setHex(color);
+      this.rarityGlow.intensity = 2;
+    }
   }
 
   reload() {
@@ -226,11 +282,13 @@ export class WeaponSystem {
       sniper: { current: 5, reserve: 20 }
     };
     this.currentWeapon = 'pistol';
+    this.currentRarity = this.getBestRarity('pistol');
     this.isReloading = false;
     this.reloadIndicator?.classList.remove('active');
     this.updateAmmoHUD();
     this.updateHUD();
     this.updateWeaponModel();
+    this.updateRarityVisuals();
   }
 
   updateWeaponModel() {
@@ -246,7 +304,23 @@ export class WeaponSystem {
 
   updateHUD() {
     const weapon = this.weapons[this.currentWeapon];
-    document.getElementById('weapon-name').textContent = weapon.name;
+    const nameEl = document.getElementById('weapon-name');
+    
+    let displayName = weapon.name;
+    if (this.currentRarity === 'rare') displayName += ' [R]';
+    if (this.currentRarity === 'legendary') displayName += ' [L]';
+    
+    nameEl.textContent = displayName;
+    
+    nameEl.style.color = '#fff';
+    nameEl.style.textShadow = '0 0 15px #00ffcc';
+    if (this.currentRarity === 'rare') {
+      nameEl.style.color = '#4488ff';
+      nameEl.style.textShadow = '0 0 15px #4488ff';
+    } else if (this.currentRarity === 'legendary') {
+      nameEl.style.color = '#ffaa00';
+      nameEl.style.textShadow = '0 0 20px #ffaa00';
+    }
     
     document.querySelectorAll('.weapon-key').forEach((el, i) => {
       el.classList.toggle('active', 
@@ -292,6 +366,23 @@ export class WeaponSystem {
     this.updateMuzzleFlashes(delta);
     this.updateWeaponSway(delta);
     this.updateImpacts(delta);
+    this.updateLegendaryEffect(delta);
+  }
+
+  updateLegendaryEffect(delta) {
+    if (this.currentRarity !== 'legendary') return;
+    
+    this.holoTime += delta * 2;
+    
+    const hue = (this.holoTime * 0.1) % 1;
+    const color = new THREE.Color();
+    color.setHSL(hue, 0.8, 0.5);
+    
+    this.weaponMat.emissive.copy(color);
+    this.rarityGlow.color.copy(color);
+    
+    const pulse = 0.3 + Math.sin(this.holoTime * 3) * 0.15;
+    this.weaponMat.emissiveIntensity = pulse;
   }
 
   updateAiming(delta) {

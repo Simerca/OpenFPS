@@ -106,6 +106,18 @@ export class Network {
         this.game.onScoreUpdate(data);
       });
 
+      this.socket.on('coinGain', (data) => {
+        this.game.onCoinGain(data);
+      });
+
+      this.socket.on('purchaseSuccess', (data) => {
+        this.game.onPurchaseSuccess(data);
+      });
+
+      this.socket.on('shopError', (data) => {
+        this.game.onShopError(data);
+      });
+
       this.socket.on('disconnect', () => {
         console.log('Disconnected from server');
         this.connected = false;
@@ -134,6 +146,12 @@ export class Network {
   sendShootMonster(monsterId) {
     if (this.connected) {
       this.socket.emit('shootMonster', { monsterId });
+    }
+  }
+
+  sendBuyWeapon(itemId) {
+    if (this.connected) {
+      this.socket.emit('buyWeapon', itemId);
     }
   }
 }
