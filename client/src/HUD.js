@@ -147,31 +147,81 @@ export class HUD {
   }
 
 
-  showDamageIndicator() {
-    const indicator = document.createElement('div');
-    indicator.style.cssText = `
+  showDamageIndicator(angle = null) {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = `
       position: fixed;
       top: 0;
       left: 0;
       width: 100%;
       height: 100%;
       pointer-events: none;
-      background: radial-gradient(transparent 30%, rgba(255, 0, 0, 0.3) 100%);
+      background: radial-gradient(transparent 30%, rgba(255, 0, 0, 0.2) 100%);
       animation: damageFlash 0.3s ease-out forwards;
       z-index: 99;
     `;
     
-    const style = document.createElement('style');
-    style.textContent = `
-      @keyframes damageFlash {
-        0% { opacity: 1; }
-        100% { opacity: 0; }
-      }
-    `;
-    document.head.appendChild(style);
+    if (angle !== null) {
+      const indicator = document.createElement('div');
+      const size = 80;
+      const distance = Math.min(window.innerWidth, window.innerHeight) * 0.35;
+      
+      const centerX = window.innerWidth / 2;
+      const centerY = window.innerHeight / 2;
+      const x = centerX + Math.sin(angle) * distance - size / 2;
+      const y = centerY - Math.cos(angle) * distance - size / 2;
+      
+      indicator.style.cssText = `
+        position: fixed;
+        left: ${x}px;
+        top: ${y}px;
+        width: ${size}px;
+        height: ${size}px;
+        pointer-events: none;
+        z-index: 100;
+        animation: damageArrowFade 0.8s ease-out forwards;
+      `;
+      
+      const arrow = document.createElement('div');
+      arrow.style.cssText = `
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        position: relative;
+        transform: rotate(${angle * (180 / Math.PI)}deg);
+      `;
+      
+      arrow.innerHTML = `
+        <svg viewBox="0 0 100 100" style="width:100%;height:100%;filter:drop-shadow(0 0 8px rgba(255,0,0,0.8));">
+          <polygon points="50,10 20,70 50,55 80,70" fill="rgba(255,50,50,0.9)" stroke="rgba(255,100,100,1)" stroke-width="2"/>
+        </svg>
+      `;
+      
+      indicator.appendChild(arrow);
+      document.body.appendChild(indicator);
+      
+      setTimeout(() => indicator.remove(), 800);
+    }
     
-    document.body.appendChild(indicator);
-    setTimeout(() => indicator.remove(), 300);
+    const style = document.createElement('style');
+    style.id = 'damage-indicator-style';
+    if (!document.getElementById('damage-indicator-style')) {
+      style.textContent = `
+        @keyframes damageFlash {
+          0% { opacity: 1; }
+          100% { opacity: 0; }
+        }
+        @keyframes damageArrowFade {
+          0% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.8; transform: scale(1.1); }
+          100% { opacity: 0; transform: scale(0.8); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+    
+    document.body.appendChild(overlay);
+    setTimeout(() => overlay.remove(), 300);
   }
 
   addKillFeed(killerName, victimName, isHeadshot = false) {

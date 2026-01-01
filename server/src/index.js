@@ -419,6 +419,7 @@ function updateMonsters() {
             damage: 10,
             health: nearestPlayer.health,
             attackerId: monster.id,
+            attackerPosition: monster.position,
             isHeadshot: false
           });
           
@@ -724,6 +725,7 @@ function updateBoss() {
           health: nearestPlayer.health,
           maxHealth: nearestPlayer.maxHealth,
           attackerId: worldBoss.id,
+          attackerPosition: worldBoss.position,
           isHeadshot: false
         });
         
@@ -877,6 +879,7 @@ function applyFireballDamage(player, damage) {
     health: player.health,
     maxHealth: player.maxHealth,
     attackerId: 'world_boss',
+    attackerPosition: worldBoss ? worldBoss.position : { x: 0, y: 0, z: 0 },
     isHeadshot: false
   });
   
@@ -955,6 +958,7 @@ io.on('connection', (socket) => {
     player.position = data.position;
     player.rotation = data.rotation;
     player.velocity = data.velocity;
+    player.isCrouching = data.isCrouching || false;
   });
   
   socket.on('switchWeapon', (data) => {
@@ -1134,6 +1138,7 @@ io.on('connection', (socket) => {
           health: target.health,
           maxHealth: target.maxHealth,
           attackerId: socket.id,
+          attackerPosition: player.position,
           isHeadshot: data.isHeadshot
         });
         

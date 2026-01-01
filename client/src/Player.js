@@ -20,6 +20,9 @@ export class Player {
     this.gravity = -30;
     this.isGrounded = false;
     this.playerHeight = 1.8;
+    this.crouchHeight = 1.0;
+    this.isCrouching = false;
+    this.currentHeight = this.playerHeight;
     
     this.keys = { forward: false, back: false, left: false, right: false, space: false };
     this.weaponSystem = null;
@@ -45,6 +48,10 @@ export class Player {
       e.preventDefault();
       this.keys.space = true;
     }
+    if (e.code === 'KeyC') {
+      this.isCrouching = true;
+      this.onCrouchChange?.(true);
+    }
     
     if (e.code === 'Digit1') this.weaponSystem?.switchWeapon('pistol');
     if (e.code === 'Digit2') this.weaponSystem?.switchWeapon('smg');
@@ -68,6 +75,10 @@ export class Player {
     if (e.code === 'KeyA' || e.code === 'KeyQ') this.keys.left = false;
     if (e.code === 'KeyD') this.keys.right = false;
     if (e.code === 'Space') this.keys.space = false;
+    if (e.code === 'KeyC') {
+      this.isCrouching = false;
+      this.onCrouchChange?.(false);
+    }
     if (e.code === 'Tab') {
       e.preventDefault();
       this.onTabUp?.();
@@ -127,8 +138,9 @@ export class Player {
       moveDir.normalize();
     }
     
-    this.velocity.x = moveDir.x * this.moveSpeed;
-    this.velocity.z = moveDir.z * this.moveSpeed;
+    const speed = this.isCrouching ? this.moveSpeed * 0.4 : this.moveSpeed;
+    this.velocity.x = moveDir.x * speed;
+    this.velocity.z = moveDir.z * speed;
     
     if (this.keys.space && this.isGrounded) {
       this.velocity.y = this.jumpForce;
@@ -166,8 +178,11 @@ export class Player {
   }
 
   updateCamera() {
+    const targetHeight = this.isCrouching ? this.crouchHeight : this.playerHeight;
+    this.currentHeight += (targetHeight - this.currentHeight) * 0.2;
+    
     this.camera.position.copy(this.position);
-    this.camera.position.y += 0.4;
+    this.camera.position.y += (this.currentHeight - this.playerHeight) + 0.4;
     
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.yaw;

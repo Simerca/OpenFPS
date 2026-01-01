@@ -1418,10 +1418,15 @@ export class Game {
       
       mesh.userData.isMoving = distMoved > 0.01;
       mesh.userData.lastPos.copy(mesh.position);
+      mesh.userData.isCrouching = data.isCrouching || false;
       
-      newPos.y -= 1.0;
+      const crouchOffset = data.isCrouching ? 0.5 : 0;
+      newPos.y -= 1.0 + crouchOffset;
       mesh.position.lerp(newPos, 0.3);
       mesh.rotation.y = data.rotation.y + Math.PI;
+      
+      const targetScaleY = data.isCrouching ? 0.6 : 1;
+      mesh.scale.y += (targetScaleY - mesh.scale.y) * 0.2;
       
       if (data.weapon && data.weapon !== mesh.userData.weapon) {
         this.updateRemoteWeaponModel(mesh, data.weapon, data.weaponRarity || mesh.userData.weaponRarity);
@@ -2258,7 +2263,15 @@ export class Game {
     if (data.targetId === this.player.id) {
       this.player.health = data.health;
       this.hud.updateHealth(data.health);
-      this.hud.showDamageIndicator();
+      
+      let angle = null;
+      if (data.attackerPosition) {
+        const dx = data.attackerPosition.x - this.player.position.x;
+        const dz = data.attackerPosition.z - this.player.position.z;
+        const worldAngle = Math.atan2(dx, dz);
+        angle = worldAngle - this.player.yaw;
+      }
+      this.hud.showDamageIndicator(angle);
     }
     
     if (data.attackerId === this.player.id) {
@@ -2432,7 +2445,8 @@ export class Game {
           this.network.sendPlayerUpdate({
             position: this.player.position,
             rotation: { x: this.camera.rotation.x, y: this.player.yaw },
-            velocity: this.player.velocity
+            velocity: this.player.velocity,
+            isCrouching: this.player.isCrouching
           });
         }
         

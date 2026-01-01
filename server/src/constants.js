@@ -60,15 +60,17 @@ export const SPAWN_POINTS = [
 ];
 
 export const JUMP_ZONES = [
-  { x: 15, y: 0.5, z: 15, radius: 3, force: 25 },
-  { x: -15, y: 0.5, z: -15, radius: 3, force: 25 },
-  { x: 15, y: 0.5, z: -15, radius: 3, force: 20 },
-  { x: -15, y: 0.5, z: 15, radius: 3, force: 20 },
-  { x: 50, y: 0.5, z: 50, radius: 3, force: 28 },
-  { x: -50, y: 0.5, z: -50, radius: 3, force: 28 },
-  { x: 50, y: 0.5, z: -50, radius: 3, force: 25 },
-  { x: -50, y: 0.5, z: 50, radius: 3, force: 25 },
-  { x: 0, y: 0.5, z: 50, radius: 3, force: 22 },
-  { x: 0, y: 0.5, z: -50, radius: 3, force: 22 }
+  { x: 12, y: 0.5, z: 0, radius: 3, force: 25 },
+  { x: -12, y: 0.5, z: 0, radius: 3, force: 25 },
+  { x: 0, y: 0.5, z: 12, radius: 3, force: 20 },
+  { x: 0, y: 0.5, z: -12, radius: 3, force: 20 },
+  { x: 35, y: 0.5, z: 35, radius: 3, force: 28 },
+  { x: -35, y: 0.5, z: -35, radius: 3, force: 28 },
+  { x: 35, y: 0.5, z: -35, radius: 3, force: 25 },
+  { x: -35, y: 0.5, z: 35, radius: 3, force: 25 },
+  { x: 60, y: 0.5, z: 25, radius: 3, force: 22 },
+  { x: -60, y: 0.5, z: -25, radius: 3, force: 22 },
+  { x: 25, y: 0.5, z: 60, radius: 3, force: 22 },
+  { x: -25, y: 0.5, z: -60, radius: 3, force: 22 }
 ];
 
