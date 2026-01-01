@@ -1073,6 +1073,191 @@
       color: #556;
       border-top: 1px solid #44ffaa22;
     }
+    
+    #boss-health-container {
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 400px;
+      display: none;
+      z-index: 100;
+    }
+    
+    .boss-name {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: #ff3300;
+      text-shadow: 0 0 10px #ff0000, 0 0 20px #ff0000;
+      margin-bottom: 8px;
+      letter-spacing: 4px;
+      animation: boss-pulse 1s infinite;
+    }
+    
+    @keyframes boss-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    
+    .boss-health-bar {
+      width: 100%;
+      height: 24px;
+      background: #220000;
+      border: 2px solid #ff3300;
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 0 15px #ff000088;
+    }
+    
+    .boss-health-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #ff4400 0%, #aa0000 100%);
+      transition: width 0.3s;
+    }
+    
+    .boss-health-text {
+      text-align: center;
+      font-size: 14px;
+      color: #ffcccc;
+      margin-top: 4px;
+    }
+    
+    #boss-timer {
+      position: fixed;
+      top: 120px;
+      right: 20px;
+      background: linear-gradient(180deg, #1a1a2e 0%, #0a0a15 100%);
+      border: 2px solid #44ffaa;
+      border-radius: 8px;
+      padding: 12px 20px;
+      z-index: 80;
+    }
+    
+    #boss-timer.warning {
+      border-color: #ff3300;
+      animation: timer-flash 0.5s infinite;
+    }
+    
+    @keyframes timer-flash {
+      0%, 100% { border-color: #ff3300; box-shadow: 0 0 10px #ff330088; }
+      50% { border-color: #ff6600; box-shadow: 0 0 20px #ff660088; }
+    }
+    
+    .timer-label {
+      font-size: 10px;
+      color: #888;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+    
+    .timer-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #44ffaa;
+      text-align: center;
+      text-shadow: 0 0 8px #44ffaa88;
+    }
+    
+    #boss-timer.warning .timer-value {
+      color: #ff3300;
+      text-shadow: 0 0 8px #ff330088;
+    }
+    
+    #boss-alert {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 36px;
+      font-weight: bold;
+      color: #ff3300;
+      text-shadow: 0 0 20px #ff0000, 0 0 40px #ff0000, 0 0 60px #ff0000;
+      letter-spacing: 4px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 200;
+      transition: opacity 0.3s;
+    }
+    
+    #boss-alert.show {
+      opacity: 1;
+      animation: boss-alert-anim 0.5s ease-out;
+    }
+    
+    @keyframes boss-alert-anim {
+      0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+      50% { transform: translate(-50%, -50%) scale(1.2); }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+    
+    #admin-messages {
+      position: fixed;
+      top: 180px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 150;
+      pointer-events: none;
+    }
+    
+    .admin-msg {
+      background: linear-gradient(180deg, #1a1a2e 0%, #0a0a15 100%);
+      border: 2px solid #44ffaa;
+      border-radius: 6px;
+      padding: 12px 20px;
+      font-size: 16px;
+      color: #fff;
+      text-align: center;
+      animation: admin-msg-in 0.3s ease-out;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+    
+    .admin-msg-warning {
+      border-color: #ffaa00;
+    }
+    
+    .admin-msg-alert {
+      border-color: #ff3366;
+      animation: admin-msg-in 0.3s ease-out, admin-alert-pulse 0.5s infinite;
+    }
+    
+    .admin-tag {
+      background: #44ffaa;
+      color: #0a0a15;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: bold;
+      margin-right: 10px;
+    }
+    
+    .admin-msg-warning .admin-tag {
+      background: #ffaa00;
+    }
+    
+    .admin-msg-alert .admin-tag {
+      background: #ff3366;
+    }
+    
+    .admin-msg.fade-out {
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: all 0.5s;
+    }
+    
+    @keyframes admin-msg-in {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes admin-alert-pulse {
+      0%, 100% { box-shadow: 0 0 10px #ff336688; }
+      50% { box-shadow: 0 0 25px #ff3366aa; }
+    }
   </style>
 </head>
 <body>

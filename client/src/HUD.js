@@ -326,5 +326,98 @@ export class HUD {
   onBuy(callback) {
     this.onBuyCallback = callback;
   }
+
+  showBossHealth(health, maxHealth) {
+    let container = document.getElementById('boss-health-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'boss-health-container';
+      container.innerHTML = `
+        <div class="boss-name">WORLD BOSS</div>
+        <div class="boss-health-bar">
+          <div class="boss-health-fill"></div>
+        </div>
+        <div class="boss-health-text"></div>
+      `;
+      document.getElementById('hud').appendChild(container);
+    }
+    
+    container.style.display = 'block';
+    const fill = container.querySelector('.boss-health-fill');
+    const text = container.querySelector('.boss-health-text');
+    const percent = Math.max(0, (health / maxHealth) * 100);
+    fill.style.width = `${percent}%`;
+    text.textContent = `${Math.ceil(health)} / ${maxHealth}`;
+  }
+
+  hideBossHealth() {
+    const container = document.getElementById('boss-health-container');
+    if (container) container.style.display = 'none';
+  }
+
+  updateBossTimer(seconds) {
+    let timerEl = document.getElementById('boss-timer');
+    
+    if (seconds === null) {
+      if (timerEl) timerEl.style.display = 'none';
+      return;
+    }
+    
+    if (!timerEl) {
+      timerEl = document.createElement('div');
+      timerEl.id = 'boss-timer';
+      document.getElementById('hud').appendChild(timerEl);
+    }
+    
+    timerEl.style.display = 'block';
+    
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    timerEl.innerHTML = `
+      <div class="timer-label">BOSS SPAWN</div>
+      <div class="timer-value">${mins}:${secs.toString().padStart(2, '0')}</div>
+    `;
+    
+    if (seconds <= 30) {
+      timerEl.classList.add('warning');
+    } else {
+      timerEl.classList.remove('warning');
+    }
+  }
+
+  showBossAlert(message) {
+    let alertEl = document.getElementById('boss-alert');
+    if (!alertEl) {
+      alertEl = document.createElement('div');
+      alertEl.id = 'boss-alert';
+      document.getElementById('hud').appendChild(alertEl);
+    }
+    
+    alertEl.textContent = message;
+    alertEl.classList.add('show');
+    
+    setTimeout(() => {
+      alertEl.classList.remove('show');
+    }, 3000);
+  }
+
+  showAdminMessage(message, type = 'info') {
+    let container = document.getElementById('admin-messages');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'admin-messages';
+      document.getElementById('hud').appendChild(container);
+    }
+    
+    const msgEl = document.createElement('div');
+    msgEl.className = `admin-msg admin-msg-${type}`;
+    msgEl.innerHTML = `<span class="admin-tag">ADMIN</span> ${message}`;
+    container.appendChild(msgEl);
+    
+    setTimeout(() => {
+      msgEl.classList.add('fade-out');
+      setTimeout(() => msgEl.remove(), 500);
+    }, 8000);
+  }
 }
 

@@ -372,6 +372,10 @@ export class Game {
       const maxHp = data.maxHealth || monster.userData.maxHealth || 50;
       const hpPercent = Math.max(0, (data.health / maxHp) * 100);
       this.hud.showHitmarker(false, hpPercent);
+      
+      if (data.damage) {
+        this.showDamageText(monster.position.clone().add(new THREE.Vector3(0, 1.5, 0)), data.damage, false);
+      }
     }
   }
 
@@ -620,6 +624,10 @@ export class Game {
   onBossHit(data) {
     this.hud.showBossHealth(data.health, data.maxHealth);
     this.hud.showHitmarker(false, (data.health / data.maxHealth) * 100);
+    
+    if (data.damage && this.bossMesh) {
+      this.showDamageText(this.bossMesh.position.clone().add(new THREE.Vector3(0, 4, 0)), data.damage, false);
+    }
   }
 
   onBossDeath(data) {
@@ -681,6 +689,73 @@ export class Game {
     } else if (data.timeLeft === 10) {
       this.hud.showBossAlert('BOSS INCOMING IN 10 SECONDS!');
     }
+  }
+
+  onAdminMessage(data) {
+    this.hud.showAdminMessage(data.message, data.type);
+  }
+
+  showDamageText(position, damage, isHeadshot) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    
+    ctx.font = isHeadshot ? 'bold 48px Arial' : 'bold 36px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 4;
+    ctx.strokeText(damage.toString(), 64, 32);
+    
+    ctx.fillStyle = isHeadshot ? '#ffcc00' : '#ff4444';
+    ctx.fillText(damage.toString(), 64, 32);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.needsUpdate = true;
+    
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false
+    });
+    
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(isHeadshot ? 1.5 : 1, isHeadshot ? 0.75 : 0.5, 1);
+    sprite.position.copy(position);
+    sprite.position.x += (Math.random() - 0.5) * 0.5;
+    sprite.position.z += (Math.random() - 0.5) * 0.5;
+    
+    this.scene.add(sprite);
+    
+    const startTime = performance.now();
+    const velocity = new THREE.Vector3(
+      (Math.random() - 0.5) * 2,
+      3 + Math.random() * 2,
+      (Math.random() - 0.5) * 2
+    );
+    
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      
+      if (elapsed > 1.2) {
+        this.scene.remove(sprite);
+        texture.dispose();
+        material.dispose();
+        return;
+      }
+      
+      velocity.y -= 8 * 0.016;
+      sprite.position.addScaledVector(velocity, 0.016);
+      
+      material.opacity = 1 - (elapsed / 1.2);
+      sprite.scale.multiplyScalar(1.01);
+      
+      requestAnimationFrame(animate);
+    };
+    
+    animate();
   }
 
   onXpGain(data) {
@@ -941,6 +1016,11 @@ export class Game {
       const maxHp = data.maxHealth || 100;
       const hpPercent = Math.max(0, (data.health / maxHp) * 100);
       this.hud.showHitmarker(data.isHeadshot, hpPercent);
+      
+      const targetMesh = this.remotePlayers.get(data.targetId);
+      if (targetMesh && data.damage) {
+        this.showDamageText(targetMesh.position.clone().add(new THREE.Vector3(0, 2, 0)), data.damage, data.isHeadshot);
+      }
     }
     
     const mesh = this.remotePlayers.get(data.targetId);

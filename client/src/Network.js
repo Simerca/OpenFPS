@@ -58,6 +58,14 @@ export class Network {
             this.game.updateMonster(id, data);
           });
         }
+        
+        this.game.updateBoss(state.worldBoss);
+        
+        if (state.bossTimer !== null && state.bossTimer !== undefined) {
+          this.game.hud.updateBossTimer(state.bossTimer);
+        } else if (state.worldBoss) {
+          this.game.hud.updateBossTimer(null);
+        }
       });
 
       this.socket.on('monsterHit', (data) => {
@@ -86,6 +94,10 @@ export class Network {
 
       this.socket.on('bossWarning', (data) => {
         this.game.onBossWarning(data);
+      });
+
+      this.socket.on('adminMessage', (data) => {
+        this.game.onAdminMessage(data);
       });
 
       this.socket.on('xpGain', (data) => {

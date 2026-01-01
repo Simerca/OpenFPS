@@ -100,6 +100,13 @@ export class World {
       { pos: [-20, 1.5, 0], size: [1, 3, 10] },
       { pos: [0, 1.5, 20], size: [10, 3, 1] },
       { pos: [0, 1.5, -20], size: [10, 3, 1] },
+      { pos: [45, 2.5, 45], size: [1, 5, 8] },
+      { pos: [-45, 2.5, 45], size: [1, 5, 8] },
+      { pos: [45, 2.5, -45], size: [1, 5, 8] },
+      { pos: [-45, 2.5, -45], size: [1, 5, 8] },
+      { pos: [55, 1.5, 0], size: [1, 3, 12] },
+      { pos: [-55, 1.5, 0], size: [1, 3, 12] },
+      { pos: [0, 1.5, 55], size: [12, 3, 1] },
     ];
     
     walls.forEach(w => {
@@ -162,6 +169,12 @@ export class World {
       { pos: [-6, 2.5, 0], rot: [0, 0, 0.4], size: [8, 0.5, 4] },
       { pos: [0, 2.5, 6], rot: [0.4, 0, 0], size: [4, 0.5, 8] },
       { pos: [0, 2.5, -6], rot: [-0.4, 0, 0], size: [4, 0.5, 8] },
+      { pos: [50, 1.5, 44], rot: [0.3, 0, 0], size: [6, 0.5, 6] },
+      { pos: [-50, 1.5, 44], rot: [0.3, 0, 0], size: [6, 0.5, 6] },
+      { pos: [50, 1.5, -44], rot: [-0.3, 0, 0], size: [6, 0.5, 6] },
+      { pos: [-50, 1.5, -44], rot: [-0.3, 0, 0], size: [6, 0.5, 6] },
+      { pos: [66, 2.5, 0], rot: [0, 0, -0.35], size: [6, 0.5, 4] },
+      { pos: [-66, 2.5, 0], rot: [0, 0, 0.35], size: [6, 0.5, 4] },
     ];
     
     ramps.forEach(r => {
@@ -186,7 +199,9 @@ export class World {
     
     const decorPositions = [
       [15, 0.25, 15], [-15, 0.25, 15], [15, 0.25, -15], [-15, 0.25, -15],
-      [35, 0.25, 0], [-35, 0.25, 0], [0, 0.25, 35], [0, 0.25, -35]
+      [35, 0.25, 0], [-35, 0.25, 0], [0, 0.25, 35], [0, 0.25, -35],
+      [55, 0.25, 55], [-55, 0.25, 55], [55, 0.25, -55], [-55, 0.25, -55],
+      [70, 0.25, 0], [-70, 0.25, 0], [0, 0.25, 70], [0, 0.25, -55]
     ];
     
     decorPositions.forEach(pos => {
@@ -206,6 +221,10 @@ export class World {
       { pos: [-30, 10, 30], color: 0x88aaff, intensity: 10, distance: 40 },
       { pos: [30, 10, -30], color: 0xffaa88, intensity: 10, distance: 40 },
       { pos: [-30, 10, -30], color: 0xffaa88, intensity: 10, distance: 40 },
+      { pos: [60, 12, 60], color: 0x88ffaa, intensity: 12, distance: 50 },
+      { pos: [-60, 12, 60], color: 0xffaa88, intensity: 12, distance: 50 },
+      { pos: [60, 12, -60], color: 0xffaa88, intensity: 12, distance: 50 },
+      { pos: [-60, 12, -60], color: 0x88ffaa, intensity: 12, distance: 50 },
     ];
     
     areaLights.forEach(l => {

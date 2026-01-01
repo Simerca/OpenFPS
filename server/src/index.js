@@ -4,9 +4,324 @@ import { GameState } from './GameState.js';
 import { WEAPONS, SPAWN_POINTS, JUMP_ZONES, SHOP_ZONE, SHOP_ITEMS, WEAPON_RARITIES, TELEPORTERS } from './constants.js';
 
 const PORT = 3001;
+const ADMIN_KEY = process.env.ADMIN_KEY || 'mmofps-admin-2026';
 const TICK_RATE = 60;
 
-const httpServer = createServer();
+const httpServer = createServer((req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key');
+  
+  if (req.method === 'OPTIONS') {
+    res.writeHead(200);
+    res.end();
+    return;
+  }
+  
+  const adminKey = req.headers['x-admin-key'];
+  
+  if (url.pathname === '/admin/spawn-boss' && req.method === 'POST') {
+    if (adminKey !== ADMIN_KEY) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+    
+    if (worldBoss && worldBoss.health > 0) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Boss already active' }));
+      return;
+    }
+    
+    forceSpawnBoss();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, message: 'World Boss spawned' }));
+    return;
+  }
+  
+  if (url.pathname === '/admin/kill-boss' && req.method === 'POST') {
+    if (adminKey !== ADMIN_KEY) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+    
+    if (!worldBoss) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'No boss active' }));
+      return;
+    }
+    
+    io.emit('bossDeath', { killerId: 'admin', killerName: 'ADMIN' });
+    worldBoss = null;
+    bossSpawnTimer = BOSS_SPAWN_INTERVAL;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: true, message: 'Boss killed' }));
+    return;
+  }
+  
+  if (url.pathname === '/admin/message' && req.method === 'POST') {
+    if (adminKey !== ADMIN_KEY) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+    
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const { message, type } = JSON.parse(body);
+        if (!message) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Message required' }));
+          return;
+        }
+        
+        io.emit('adminMessage', { message, type: type || 'info' });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'Message sent' }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON' }));
+      }
+    });
+    return;
+  }
+  
+  if (url.pathname === '/admin/status' && req.method === 'GET') {
+    if (adminKey !== ADMIN_KEY) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+    
+    const players = gameState.getPlayers();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      players: Object.keys(players).length,
+      monsters: monsters.size,
+      bossActive: !!worldBoss,
+      bossHealth: worldBoss?.health || 0,
+      bossTimer: bossSpawnTimer
+    }));
+    return;
+  }
+  
+  if (url.pathname === '/admin') {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(getAdminPanel());
+    return;
+  }
+  
+  res.writeHead(404, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: 'Not found' }));
+});
+
+function forceSpawnBoss() {
+  spawnWorldBoss();
+  bossSpawnTimer = BOSS_SPAWN_INTERVAL;
+}
+
+function getAdminPanel() {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <title>MMOFPS Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { 
+      font-family: 'Courier New', monospace; 
+      background: #0a0a15; 
+      color: #44ffaa; 
+      padding: 30px;
+      min-height: 100vh;
+    }
+    h1 { 
+      color: #ff3366; 
+      margin-bottom: 30px; 
+      text-shadow: 0 0 10px #ff336688;
+      font-size: 28px;
+    }
+    .panel { 
+      background: #1a1a2e; 
+      border: 2px solid #44ffaa44; 
+      border-radius: 8px; 
+      padding: 20px; 
+      margin-bottom: 20px;
+    }
+    .panel h2 { 
+      color: #44ffaa; 
+      margin-bottom: 15px; 
+      font-size: 16px;
+      letter-spacing: 2px;
+    }
+    button { 
+      background: linear-gradient(180deg, #44ffaa 0%, #22aa77 100%);
+      color: #0a0a15;
+      border: none;
+      padding: 12px 24px;
+      margin: 5px;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: inherit;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+    button:hover { 
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px #44ffaa44;
+    }
+    button.danger { 
+      background: linear-gradient(180deg, #ff4466 0%, #aa2244 100%);
+    }
+    input, textarea { 
+      background: #0a0a15;
+      border: 1px solid #44ffaa44;
+      color: #44ffaa;
+      padding: 10px;
+      margin: 5px;
+      width: calc(100% - 10px);
+      font-family: inherit;
+      border-radius: 4px;
+    }
+    textarea { height: 80px; resize: vertical; }
+    .status { 
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+    }
+    .stat { 
+      background: #0a0a15;
+      padding: 15px;
+      border-radius: 4px;
+      border: 1px solid #44ffaa22;
+    }
+    .stat-value { 
+      font-size: 24px;
+      color: #fff;
+      margin-top: 5px;
+    }
+    .stat-label { 
+      font-size: 11px;
+      color: #888;
+      letter-spacing: 1px;
+    }
+    #log { 
+      background: #0a0a15;
+      padding: 10px;
+      height: 150px;
+      overflow-y: auto;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid #44ffaa22;
+    }
+    .log-entry { margin: 3px 0; }
+    .log-success { color: #44ffaa; }
+    .log-error { color: #ff4466; }
+    select {
+      background: #0a0a15;
+      border: 1px solid #44ffaa44;
+      color: #44ffaa;
+      padding: 10px;
+      margin: 5px;
+      font-family: inherit;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>MMOFPS ADMIN PANEL</h1>
+  
+  <div class="panel">
+    <h2>SERVER STATUS</h2>
+    <div class="status" id="status">
+      <div class="stat"><div class="stat-label">PLAYERS</div><div class="stat-value" id="s-players">-</div></div>
+      <div class="stat"><div class="stat-label">MONSTERS</div><div class="stat-value" id="s-monsters">-</div></div>
+      <div class="stat"><div class="stat-label">BOSS ACTIVE</div><div class="stat-value" id="s-boss">-</div></div>
+      <div class="stat"><div class="stat-label">BOSS HP</div><div class="stat-value" id="s-hp">-</div></div>
+      <div class="stat"><div class="stat-label">BOSS TIMER</div><div class="stat-value" id="s-timer">-</div></div>
+    </div>
+  </div>
+  
+  <div class="panel">
+    <h2>BOSS CONTROL</h2>
+    <button onclick="spawnBoss()">SPAWN BOSS</button>
+    <button class="danger" onclick="killBoss()">KILL BOSS</button>
+  </div>
+  
+  <div class="panel">
+    <h2>ADMIN MESSAGE</h2>
+    <select id="msg-type">
+      <option value="info">INFO</option>
+      <option value="warning">WARNING</option>
+      <option value="alert">ALERT</option>
+    </select>
+    <textarea id="msg-text" placeholder="Enter message..."></textarea>
+    <button onclick="sendMessage()">SEND MESSAGE</button>
+  </div>
+  
+  <div class="panel">
+    <h2>LOG</h2>
+    <div id="log"></div>
+  </div>
+  
+  <script>
+    const KEY = localStorage.getItem('adminKey') || prompt('Admin Key:');
+    localStorage.setItem('adminKey', KEY);
+    
+    function log(msg, type = 'info') {
+      const el = document.getElementById('log');
+      el.innerHTML = '<div class="log-entry log-' + type + '">[' + new Date().toLocaleTimeString() + '] ' + msg + '</div>' + el.innerHTML;
+    }
+    
+    async function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: { 'X-Admin-Key': KEY, 'Content-Type': 'application/json' } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch('/admin' + path, opts);
+      return res.json();
+    }
+    
+    async function refreshStatus() {
+      try {
+        const s = await api('/status');
+        document.getElementById('s-players').textContent = s.players;
+        document.getElementById('s-monsters').textContent = s.monsters;
+        document.getElementById('s-boss').textContent = s.bossActive ? 'YES' : 'NO';
+        document.getElementById('s-hp').textContent = s.bossHealth;
+        document.getElementById('s-timer').textContent = s.bossTimer + 's';
+      } catch (e) { log('Failed to fetch status', 'error'); }
+    }
+    
+    async function spawnBoss() {
+      const r = await api('/spawn-boss', 'POST');
+      log(r.message || r.error, r.success ? 'success' : 'error');
+      refreshStatus();
+    }
+    
+    async function killBoss() {
+      const r = await api('/kill-boss', 'POST');
+      log(r.message || r.error, r.success ? 'success' : 'error');
+      refreshStatus();
+    }
+    
+    async function sendMessage() {
+      const message = document.getElementById('msg-text').value;
+      const type = document.getElementById('msg-type').value;
+      if (!message) return;
+      const r = await api('/message', 'POST', { message, type });
+      log(r.message || r.error, r.success ? 'success' : 'error');
+      document.getElementById('msg-text').value = '';
+    }
+    
+    refreshStatus();
+    setInterval(refreshStatus, 2000);
+  </script>
+</body>
+</html>`;
+}
 const io = new Server(httpServer, {
   cors: {
     origin: '*',
@@ -27,7 +342,11 @@ function spawnMonsters() {
   const spawnPositions = [
     { x: 35, z: 35 }, { x: -35, z: 35 }, { x: 35, z: -35 }, { x: -35, z: -35 },
     { x: 0, z: 40 }, { x: 0, z: -40 }, { x: 40, z: 0 }, { x: -40, z: 0 },
-    { x: 20, z: 20 }, { x: -20, z: 20 }, { x: 20, z: -20 }, { x: -20, z: -20 }
+    { x: 20, z: 20 }, { x: -20, z: 20 }, { x: 20, z: -20 }, { x: -20, z: -20 },
+    { x: 55, z: 55 }, { x: -55, z: 55 }, { x: 55, z: -55 }, { x: -55, z: -55 },
+    { x: 0, z: 60 }, { x: 0, z: -60 }, { x: 60, z: 0 }, { x: -60, z: 0 },
+    { x: 65, z: 30 }, { x: -65, z: 30 }, { x: 65, z: -30 }, { x: -65, z: -30 },
+    { x: 30, z: 65 }, { x: -30, z: 65 }, { x: 30, z: -65 }, { x: -30, z: -65 }
   ];
   
   spawnPositions.forEach(pos => {
@@ -408,9 +727,10 @@ io.on('connection', (socket) => {
     
     const weapon = WEAPONS[player.weapon];
     const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
-    monster.health -= Math.floor(weapon.damage * rarityMult);
+    const damage = Math.floor(weapon.damage * rarityMult);
+    monster.health -= damage;
     
-    io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage: weapon.damage });
+    io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage });
     
     if (monster.health <= 0) {
       player.xp += monster.xpReward;

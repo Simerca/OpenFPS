@@ -615,17 +615,29 @@ export class WeaponSystem {
       }
     });
     
+    const bossTargets = [];
+    if (this.network.game.bossMesh && this.network.game.bossMesh.visible) {
+      this.network.game.bossMesh.children.forEach(child => {
+        if (child.isMesh) bossTargets.push(child);
+      });
+    }
+    
     const playerIntersects = this.raycaster.intersectObjects(hitTargets, false);
     const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, false);
+    const bossIntersects = this.raycaster.intersectObjects(bossTargets, false);
     
     let hitPlayerId = null;
     let hitMonsterId = null;
+    let hitBoss = false;
     let isHeadshot = false;
     
     const playerDist = playerIntersects.length > 0 ? playerIntersects[0].distance : Infinity;
     const monsterDist = monsterIntersects.length > 0 ? monsterIntersects[0].distance : Infinity;
+    const bossDist = bossIntersects.length > 0 ? bossIntersects[0].distance : Infinity;
     
-    if (playerDist < monsterDist && playerIntersects.length > 0) {
+    const minDist = Math.min(playerDist, monsterDist, bossDist);
+    
+    if (minDist === playerDist && playerIntersects.length > 0) {
       const hitObject = playerIntersects[0].object;
       
       if (hitObject.geometry?.parameters?.width === 0.5) {
@@ -634,6 +646,8 @@ export class WeaponSystem {
       } else if (hitObject.userData?.id) {
         hitPlayerId = hitObject.userData.id;
       }
+    } else if (minDist === bossDist && bossIntersects.length > 0) {
+      hitBoss = true;
     } else if (monsterIntersects.length > 0) {
       let hitObj = monsterIntersects[0].object;
       while (hitObj.parent && !hitObj.userData?.id) {
@@ -653,6 +667,13 @@ export class WeaponSystem {
       const hit = worldIntersects[0];
       if (hit.face) {
         this.createImpact(hit.point, hit.face.normal);
+      }
+    }
+    
+    if (hitBoss) {
+      this.network.sendShootBoss();
+      if (bossIntersects.length > 0) {
+        this.createHitEffect(bossIntersects[0].point, 0xff4400);
       }
     }
     
