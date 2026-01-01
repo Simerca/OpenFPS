@@ -505,6 +505,184 @@ export class Game {
     }
   }
 
+  onBossSpawn(data) {
+    this.worldBoss = data;
+    this.createBossMesh(data);
+    this.hud.showBossHealth(data.health, data.maxHealth);
+    this.hud.showBossAlert('WORLD BOSS SPAWNED!');
+  }
+
+  createBossMesh(bossData) {
+    if (this.bossMesh) {
+      this.scene.remove(this.bossMesh);
+    }
+    
+    const group = new THREE.Group();
+    
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x880022,
+      emissive: 0x440011,
+      emissiveIntensity: 0.5,
+      metalness: 0.4,
+      roughness: 0.6
+    });
+    
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 5), bodyMat);
+    body.position.y = 2.5;
+    body.castShadow = true;
+    group.add(body);
+    
+    const head = new THREE.Mesh(new THREE.BoxGeometry(2, 1.5, 2), bodyMat);
+    head.position.set(0, 3.5, 2.5);
+    head.castShadow = true;
+    group.add(head);
+    
+    const hornMat = new THREE.MeshStandardMaterial({
+      color: 0xffcc00,
+      emissive: 0xffaa00,
+      emissiveIntensity: 0.8,
+      metalness: 0.7
+    });
+    
+    const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 6), hornMat);
+    horn1.position.set(0.6, 4.5, 2.5);
+    horn1.rotation.z = -0.3;
+    group.add(horn1);
+    
+    const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.5, 6), hornMat);
+    horn2.position.set(-0.6, 4.5, 2.5);
+    horn2.rotation.z = 0.3;
+    group.add(horn2);
+    
+    const legGeom = new THREE.BoxGeometry(0.8, 2, 0.8);
+    const legPositions = [
+      { x: 1.2, z: 1.5 }, { x: -1.2, z: 1.5 },
+      { x: 1.2, z: -1.5 }, { x: -1.2, z: -1.5 }
+    ];
+    
+    const legs = [];
+    legPositions.forEach(pos => {
+      const leg = new THREE.Mesh(legGeom, bodyMat);
+      leg.position.set(pos.x, 1, pos.z);
+      leg.castShadow = true;
+      group.add(leg);
+      legs.push(leg);
+    });
+    
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.2), eyeMat);
+    eye1.position.set(0.5, 3.7, 3.5);
+    group.add(eye1);
+    const eye2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.2), eyeMat);
+    eye2.position.set(-0.5, 3.7, 3.5);
+    group.add(eye2);
+    
+    const aura = new THREE.PointLight(0xff3300, 10, 15);
+    aura.position.y = 3;
+    group.add(aura);
+    
+    group.position.set(bossData.position.x, bossData.position.y, bossData.position.z);
+    group.userData = { legs: legs, animTime: 0 };
+    
+    this.scene.add(group);
+    this.bossMesh = group;
+  }
+
+  updateBoss(data) {
+    if (!data) {
+      if (this.bossMesh) {
+        this.bossMesh.visible = false;
+      }
+      this.worldBoss = null;
+      return;
+    }
+    
+    this.worldBoss = data;
+    
+    if (!this.bossMesh) {
+      this.createBossMesh(data);
+    }
+    
+    this.bossMesh.visible = true;
+    this.bossMesh.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.2);
+    this.bossMesh.rotation.y = data.rotation;
+    
+    this.bossMesh.userData.animTime += 0.12;
+    const legs = this.bossMesh.userData.legs;
+    if (legs && data.state === 'chase') {
+      legs[0].position.y = 1 + Math.sin(this.bossMesh.userData.animTime) * 0.15;
+      legs[1].position.y = 1 + Math.sin(this.bossMesh.userData.animTime + Math.PI) * 0.15;
+      legs[2].position.y = 1 + Math.sin(this.bossMesh.userData.animTime + Math.PI) * 0.15;
+      legs[3].position.y = 1 + Math.sin(this.bossMesh.userData.animTime) * 0.15;
+    }
+  }
+
+  onBossHit(data) {
+    this.hud.showBossHealth(data.health, data.maxHealth);
+    this.hud.showHitmarker(false, (data.health / data.maxHealth) * 100);
+  }
+
+  onBossDeath(data) {
+    this.worldBoss = null;
+    if (this.bossMesh) {
+      this.playBossDeathAnimation();
+    }
+    this.hud.hideBossHealth();
+    this.hud.showBossAlert(`BOSS DEFEATED BY ${data.killerName}!`);
+  }
+
+  playBossDeathAnimation() {
+    const boss = this.bossMesh;
+    const startTime = performance.now();
+    
+    for (let i = 0; i < 30; i++) {
+      setTimeout(() => {
+        const particle = new THREE.Mesh(
+          new THREE.BoxGeometry(0.3, 0.3, 0.3),
+          new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xff3300 : 0xffcc00, transparent: true })
+        );
+        particle.position.copy(boss.position);
+        particle.position.y += 2;
+        particle.position.x += (Math.random() - 0.5) * 3;
+        particle.position.z += (Math.random() - 0.5) * 3;
+        
+        const vel = new THREE.Vector3((Math.random() - 0.5) * 8, 5 + Math.random() * 5, (Math.random() - 0.5) * 8);
+        this.scene.add(particle);
+        
+        const animStart = performance.now();
+        const anim = () => {
+          const t = (performance.now() - animStart) / 1000;
+          if (t > 2) {
+            this.scene.remove(particle);
+            return;
+          }
+          vel.y -= 15 * 0.016;
+          particle.position.addScaledVector(vel, 0.016);
+          particle.material.opacity = 1 - t * 0.5;
+          particle.rotation.x += 0.1;
+          particle.rotation.y += 0.1;
+          requestAnimationFrame(anim);
+        };
+        anim();
+      }, i * 50);
+    }
+    
+    setTimeout(() => {
+      this.scene.remove(boss);
+      this.bossMesh = null;
+    }, 1500);
+  }
+
+  onBossWarning(data) {
+    this.bossTimer = data.timeLeft;
+    this.hud.updateBossTimer(data.timeLeft);
+    if (data.timeLeft === 30) {
+      this.hud.showBossAlert('BOSS INCOMING IN 30 SECONDS!');
+    } else if (data.timeLeft === 10) {
+      this.hud.showBossAlert('BOSS INCOMING IN 10 SECONDS!');
+    }
+  }
+
   onXpGain(data) {
     this.playerXp = data.xp;
     this.playerLevel = data.level;
