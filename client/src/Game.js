@@ -842,10 +842,15 @@ export class Game {
 
   onBossHit(data) {
     this.hud.showBossHealth(data.health, data.maxHealth);
-    this.hud.showHitmarker(false, (data.health / data.maxHealth) * 100);
+    this.hud.showHitmarker(data.isWeakSpot, (data.health / data.maxHealth) * 100);
     
     if (data.damage && this.bossMesh) {
-      this.showDamageText(this.bossMesh.position.clone().add(new THREE.Vector3(0, 4, 0)), data.damage, false);
+      this.showDamageText(
+        this.bossMesh.position.clone().add(new THREE.Vector3(0, 5, 0)), 
+        data.damage, 
+        false, 
+        data.isWeakSpot
+      );
     }
   }
 
@@ -947,7 +952,7 @@ export class Game {
     this.hud.showAdminMessage(data.message, data.type);
   }
 
-  showDamageText(position, damage, isHeadshot) {
+  showDamageText(position, damage, isHeadshot, isCritical = false) {
     const sprite = this.getDamageText();
     if (!sprite) return;
     
@@ -957,29 +962,50 @@ export class Game {
     const ctx = canvas.getContext('2d');
     
     ctx.clearRect(0, 0, 128, 64);
-    ctx.font = isHeadshot ? 'bold 48px Arial' : 'bold 36px Arial';
+    
+    let fontSize = 36;
+    let color = '#ff4444';
+    let scale = 1;
+    
+    if (isCritical) {
+      fontSize = 52;
+      color = '#ff0000';
+      scale = 1.8;
+    } else if (isHeadshot) {
+      fontSize = 48;
+      color = '#ffcc00';
+      scale = 1.5;
+    }
+    
+    ctx.font = `bold ${fontSize}px Arial`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     
     ctx.strokeStyle = '#000';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = isCritical ? 5 : 4;
     ctx.strokeText(damage.toString(), 64, 32);
     
-    ctx.fillStyle = isHeadshot ? '#ffcc00' : '#ff4444';
+    ctx.fillStyle = color;
     ctx.fillText(damage.toString(), 64, 32);
+    
+    if (isCritical) {
+      ctx.font = 'bold 14px Arial';
+      ctx.fillStyle = '#ffaa00';
+      ctx.fillText('CRITICAL!', 64, 56);
+    }
     
     sprite.material.map.image = canvas;
     sprite.material.map.needsUpdate = true;
     sprite.material.opacity = 1;
     
-    sprite.scale.set(isHeadshot ? 1.5 : 1, isHeadshot ? 0.75 : 0.5, 1);
+    sprite.scale.set(scale, scale * 0.5, 1);
     sprite.position.copy(position);
     sprite.position.x += (Math.random() - 0.5) * 0.5;
     sprite.position.z += (Math.random() - 0.5) * 0.5;
     
     sprite.userData.velocity.set(
       (Math.random() - 0.5) * 2,
-      3 + Math.random() * 2,
+      isCritical ? 4 : 3 + Math.random() * 2,
       (Math.random() - 0.5) * 2
     );
     sprite.userData.life = 0;

@@ -1015,16 +1015,18 @@ io.on('connection', (socket) => {
     }
   });
   
-  socket.on('shootBoss', () => {
+  socket.on('shootBoss', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive || !worldBoss || worldBoss.health <= 0) return;
     
     const weapon = WEAPONS[player.weapon];
     const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
-    const damage = Math.floor(weapon.damage * rarityMult);
+    const isWeakSpot = data?.isWeakSpot || false;
+    const weakSpotMult = isWeakSpot ? 2 : 1;
+    const damage = Math.floor(weapon.damage * rarityMult * weakSpotMult);
     worldBoss.health -= damage;
     
-    io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage });
+    io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot });
     
     if (worldBoss.health <= 0) {
       const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
