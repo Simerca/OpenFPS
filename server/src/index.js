@@ -900,14 +900,14 @@ io.on('connection', (socket) => {
   const playerName = socket.handshake.query.name || `Player${Math.floor(Math.random() * 1000)}`;
   console.log(`Player connected: ${playerName} (${socket.id})`);
   
-  const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+  const initialSpawn = { x: (Math.random() - 0.5) * 10, y: 3.5, z: -120 + (Math.random() - 0.5) * 10 };
   const colorIndex = colorCounter++;
   
   const player = {
     id: socket.id,
     name: playerName,
     colorIndex: colorIndex,
-    position: { ...spawnPoint },
+    position: { ...initialSpawn },
     rotation: { x: 0, y: 0 },
     velocity: { x: 0, y: 0, z: 0 },
     health: 100,

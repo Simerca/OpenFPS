@@ -4,6 +4,7 @@ import { Player } from './Player.js';
 import { World } from './World.js';
 import { WeaponSystem } from './WeaponSystem.js';
 import { HUD } from './HUD.js';
+import { VoiceChat } from './VoiceChat.js';
 
 export class Game {
   constructor() {
@@ -120,6 +121,7 @@ export class Game {
     
     this.world = new World(this.scene);
     this.hud = new HUD();
+    this.voiceChat = new VoiceChat(this);
     
     this.setupStartScreen();
     this.animate();
@@ -228,6 +230,8 @@ export class Game {
     this.player.onTabUp = () => this.hud.hideScoreboard();
     this.player.onInteract = () => this.toggleShop();
     this.player.onCastSpell = () => this.castSpell();
+    
+    this.voiceChat.init(this.playerName, 'arena-1');
     
     this.spellCooldown = 0;
     this.spellCooldownMax = 8;
@@ -1258,6 +1262,11 @@ export class Game {
     nameSprite.position.y = 2.1;
     group.add(nameSprite);
     
+    const voiceIndicator = this.createVoiceIndicator();
+    voiceIndicator.position.set(0.5, 2.1, 0);
+    voiceIndicator.visible = false;
+    group.add(voiceIndicator);
+    
     group.userData = { 
       id: playerData.id, 
       name: playerData.name || 'Player',
@@ -1266,6 +1275,7 @@ export class Game {
       weaponRarity: playerData.weaponRarity || 'common',
       weaponGroup: weaponGroup,
       nameSprite: nameSprite,
+      voiceIndicator: voiceIndicator,
       color: color,
       rightArmPivot: rightArmPivot,
       leftArmPivot: leftArmPivot,
@@ -1309,6 +1319,36 @@ export class Game {
     
     const sprite = new THREE.Sprite(material);
     sprite.scale.set(2, 0.5, 1);
+    
+    return sprite;
+  }
+  
+  createVoiceIndicator() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    
+    ctx.fillStyle = '#22cc66';
+    ctx.beginPath();
+    ctx.arc(32, 32, 20, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🎤', 32, 32);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false
+    });
+    
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(0.4, 0.4, 1);
     
     return sprite;
   }
@@ -1393,6 +1433,7 @@ export class Game {
   }
 
   animateRemotePlayers(delta) {
+    if (!this.remotePlayers) return;
     this.remotePlayers.forEach(player => {
       if (!player.userData) return;
       
@@ -1702,6 +1743,7 @@ export class Game {
   }
 
   updateAOEZones(delta) {
+    if (!this.activeAOEZones) return;
     for (let i = this.activeAOEZones.length - 1; i >= 0; i--) {
       const zone = this.activeAOEZones[i];
       const elapsed = performance.now() - zone.userData.startTime;
@@ -2431,13 +2473,23 @@ export class Game {
     this.updateAOEZones(delta);
     this.updateSpellCooldown(delta);
     this.updateVisibility();
+    this.updateVoiceChat();
     this.renderer.render(this.scene, this.camera);
   }
 
   updateSpellCooldown(delta) {
+    if (!this.hud || this.spellCooldown === undefined) return;
     if (this.spellCooldown > 0) {
       this.spellCooldown -= delta;
       this.hud.updateSpellCooldown(Math.max(0, this.spellCooldown), this.spellCooldownMax);
+    }
+  }
+  
+  updateVoiceChat() {
+    if (!this.voiceChat || !this.player) return;
+    this.voiceChatUpdateTimer = (this.voiceChatUpdateTimer || 0) + 1;
+    if (this.voiceChatUpdateTimer % 30 === 0) {
+      this.voiceChat.updateProximity(this.player.position, this.remotePlayers);
     }
   }
 
