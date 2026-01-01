@@ -344,6 +344,7 @@ export class Game {
       if (this.musicTracks[0].paused && !this.isBossMusicPlaying) {
         this.playNextTrack();
       }
+      this.initSpatialAudio();
     }, { once: true });
   }
 
@@ -1999,9 +2000,13 @@ export class Game {
 
   onBossFireball(data) {
     const delay = data.delay || 0;
+    const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
+    
+    this.playSpatialFireballLaunch(origin);
+    
     setTimeout(() => {
       this.createBossFireball(
-        new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z),
+        origin,
         new THREE.Vector3(data.target.x, data.target.y, data.target.z),
         data.type
       );
