@@ -36,33 +36,113 @@ export class Game {
     ];
     this.inShopZone = false;
     this.shopOpen = false;
-    
+
     this.musicTracks = [];
     this.currentTrackIndex = 0;
     this.bossMusic = null;
     this.isBossMusicPlaying = false;
     this.musicVolume = 0.3;
-    
+
     this.impactSounds = {
       bullet: new Audio('/src/Sound/bullet-impact.mp3'),
       fireball: new Audio('/src/Sound/fireball-impact.mp3'),
       punch: new Audio('/src/Sound/punch-impact.mp3')
     };
     Object.values(this.impactSounds).forEach(s => s.volume = 0.5);
-    
+
     this.fireballLaunchBuffer = null;
     this.audioContext = null;
-    
+
     this.isBurning = false;
     this.burnTimer = 0;
     this.burnDamageTimer = 0;
     this.burnParticles = [];
-    
+
     this.particlePool = [];
     this.activeParticles = [];
     this.damageTextPool = [];
     this.activeDamageTexts = [];
     this.initParticlePool();
+    this.initSharedResources();
+  }
+
+  initSharedResources() {
+    // Shared monster geometries
+    this.monsterGeometries = {
+      torso: new THREE.BoxGeometry(0.8, 0.5, 1.4),
+      spine: [
+        new THREE.BoxGeometry(0.15, 0.3, 0.15),
+        new THREE.BoxGeometry(0.12, 0.25, 0.12),
+        new THREE.BoxGeometry(0.1, 0.2, 0.1)
+      ],
+      skull: new THREE.BoxGeometry(0.5, 0.4, 0.5),
+      jaw: new THREE.BoxGeometry(0.4, 0.15, 0.55),
+      tooth: new THREE.ConeGeometry(0.03, 0.12, 4),
+      eye: new THREE.SphereGeometry(0.08, 8, 8),
+      eyeGlow: new THREE.SphereGeometry(0.15, 8, 8),
+      limbUpper: new THREE.BoxGeometry(0.12, 0.6, 0.12),
+      limbLower: new THREE.BoxGeometry(0.1, 0.8, 0.1),
+      legUpper: new THREE.BoxGeometry(0.15, 0.5, 0.15),
+      legLower: new THREE.BoxGeometry(0.12, 0.45, 0.12),
+      claw: new THREE.ConeGeometry(0.03, 0.2, 4)
+    };
+
+    // Shared monster materials (reduced emissive and metalness for performance)
+    this.monsterMaterials = {
+      body: new THREE.MeshStandardMaterial({
+        color: 0x1a0a1a,
+        emissive: 0x110011,
+        emissiveIntensity: 0.2,
+        metalness: 0.2,
+        roughness: 0.8
+      }),
+      bone: new THREE.MeshStandardMaterial({
+        color: 0x2a1a2a,
+        emissive: 0x050005,
+        emissiveIntensity: 0.1,
+        metalness: 0.1,
+        roughness: 0.9
+      }),
+      teeth: new THREE.MeshBasicMaterial({ color: 0xccccaa }),
+      eye: new THREE.MeshBasicMaterial({ color: 0xff0000 }),
+      eyeGlow: new THREE.MeshBasicMaterial({
+        color: 0xff0000,
+        transparent: true,
+        opacity: 0.5
+      })
+    };
+
+    // Shared health pickup geometries
+    this.pickupGeometries = {
+      vertBar: new THREE.BoxGeometry(0.3, 1.2, 0.3),
+      horizBar: new THREE.BoxGeometry(1.2, 0.3, 0.3),
+      glow: new THREE.SphereGeometry(0.8, 8, 8), // Reduced resolution
+      particle: new THREE.SphereGeometry(0.05, 4, 4) // Reduced resolution
+    };
+
+    // Shared health pickup materials
+    this.pickupMaterials = {
+      cross: new THREE.MeshStandardMaterial({
+        color: 0x00ff44,
+        emissive: 0x00ff22,
+        emissiveIntensity: 0.8,
+        metalness: 0.1,
+        roughness: 0.9
+      }),
+      glow: new THREE.MeshBasicMaterial({
+        color: 0x00ff44,
+        transparent: true,
+        opacity: 0.2
+      }),
+      particle: new THREE.MeshBasicMaterial({
+        color: 0x00ff88,
+        transparent: true,
+        opacity: 0.8
+      })
+    };
+
+    this.monsterPool = [];
+    this.healthPickupPool = [];
   }
 
   initParticlePool() {
@@ -76,7 +156,7 @@ export class Game {
       mesh.userData.maxLife = 1;
       this.particlePool.push(mesh);
     }
-    
+
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 64;
@@ -108,29 +188,29 @@ export class Game {
   updateParticles(delta) {
     for (const p of this.particlePool) {
       if (!p.visible) continue;
-      
+
       p.userData.life += delta;
       if (p.userData.life >= p.userData.maxLife) {
         p.visible = false;
         this.scene.remove(p);
         continue;
       }
-      
+
       p.userData.velocity.y -= 15 * delta;
       p.position.addScaledVector(p.userData.velocity, delta);
       p.material.opacity = 1 - (p.userData.life / p.userData.maxLife);
     }
-    
+
     for (const t of this.damageTextPool) {
       if (!t.visible) continue;
-      
+
       t.userData.life += delta;
       if (t.userData.life >= 1.2) {
         t.visible = false;
         this.scene.remove(t);
         continue;
       }
-      
+
       t.userData.velocity.y -= 8 * delta;
       t.position.addScaledVector(t.userData.velocity, delta);
       t.material.opacity = 1 - (t.userData.life / 1.2);
@@ -141,17 +221,17 @@ export class Game {
     this.setupRenderer();
     this.setupScene();
     this.setupLighting();
-    
+
     this.world = new World(this.scene);
     this.hud = new HUD();
     this.voiceChat = new VoiceChat(this);
-    
+
     this.setupStartScreen();
     this.animate();
   }
 
   setupRenderer() {
-    this.renderer = new THREE.WebGLRenderer({ 
+    this.renderer = new THREE.WebGLRenderer({
       antialias: false,
       powerPreference: 'high-performance'
     });
@@ -163,7 +243,7 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     document.getElementById('game-container').appendChild(this.renderer.domElement);
-    
+
     setInterval(() => {
       this.renderer.shadowMap.needsUpdate = true;
     }, 100);
@@ -179,7 +259,7 @@ export class Game {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x1a1a2e);
     this.scene.fog = new THREE.Fog(0x1a1a2e, 80, 250);
-    
+
     this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     this.camera.position.set(0, 2, 0);
   }
@@ -216,12 +296,12 @@ export class Game {
   setupStartScreen() {
     const startBtn = document.getElementById('start-btn');
     const usernameInput = document.getElementById('username');
-    
+
     const savedName = localStorage.getItem('mmofps_username');
     if (savedName) {
       usernameInput.value = savedName;
     }
-    
+
     startBtn.addEventListener('click', () => this.startGame());
     usernameInput.addEventListener('keydown', (e) => {
       if (e.code === 'Enter') this.startGame();
@@ -237,15 +317,15 @@ export class Game {
 
   async startGame() {
     this.playerName = this.getUsername();
-    
+
     document.getElementById('start-screen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
-    
+
     await this.lockPointer();
-    
+
     this.network = new Network(this);
     await this.network.connect(this.playerName);
-    
+
     this.player = new Player(this.camera, this.scene, this.world);
     this.weaponSystem = new WeaponSystem(this.scene, this.camera, this.network);
     this.player.weaponSystem = this.weaponSystem;
@@ -253,20 +333,20 @@ export class Game {
     this.player.onTabUp = () => this.hud.hideScoreboard();
     this.player.onInteract = () => this.toggleShop();
     this.player.onCastSpell = () => this.castSpell();
-    
+
     this.voiceChat.init(this.playerName, 'arena-1');
-    
+
     this.spellCooldown = 0;
     this.spellCooldownMax = 8;
     this.activeAOEZones = [];
-    
+
     this.hud.onBuy((itemId) => {
       this.network.sendBuyItem(itemId);
     });
-    
+
     this.setupSettings();
     this.setupMusic();
-    
+
     this.isRunning = true;
   }
 
@@ -277,11 +357,11 @@ export class Game {
     const sensitivity = document.getElementById('sensitivity');
     const colorOptions = document.querySelectorAll('.color-option');
     const crosshair = document.getElementById('crosshair');
-    
+
     const savedSize = localStorage.getItem('crosshair_size') || '16';
     const savedColor = localStorage.getItem('crosshair_color') || '#00ffcc';
     const savedSens = localStorage.getItem('sensitivity') || '5';
-    
+
     crosshairSize.value = savedSize;
     sensitivity.value = savedSens;
     crosshair.style.setProperty('--crosshair-size', savedSize + 'px');
@@ -289,15 +369,15 @@ export class Game {
     crosshair.style.width = savedSize + 'px';
     crosshair.style.height = savedSize + 'px';
     this.player.sensitivity = parseInt(savedSens) * 0.0004;
-    
+
     colorOptions.forEach(opt => {
       opt.classList.toggle('active', opt.dataset.color === savedColor);
     });
-    
+
     settingsBtn.addEventListener('click', () => {
       settingsPanel.classList.toggle('active');
     });
-    
+
     crosshairSize.addEventListener('input', (e) => {
       const size = e.target.value;
       crosshair.style.setProperty('--crosshair-size', size + 'px');
@@ -305,13 +385,13 @@ export class Game {
       crosshair.style.height = size + 'px';
       localStorage.setItem('crosshair_size', size);
     });
-    
+
     sensitivity.addEventListener('input', (e) => {
       const sens = e.target.value;
       this.player.sensitivity = parseInt(sens) * 0.0004;
       localStorage.setItem('sensitivity', sens);
     });
-    
+
     colorOptions.forEach(opt => {
       opt.addEventListener('click', () => {
         const color = opt.dataset.color;
@@ -328,11 +408,11 @@ export class Game {
       new Audio('/src/Sound/music-1.mp3'),
       new Audio('/src/Sound/music-2.mp3')
     ];
-    
+
     this.bossMusic = new Audio('/src/Sound/music-3.mp3');
     this.bossMusic.loop = true;
     this.bossMusic.volume = this.musicVolume;
-    
+
     this.musicTracks.forEach((track, index) => {
       track.volume = this.musicVolume;
       track.addEventListener('ended', () => {
@@ -341,7 +421,7 @@ export class Game {
         }
       });
     });
-    
+
     document.addEventListener('click', () => {
       if (this.musicTracks[0].paused && !this.isBossMusicPlaying) {
         this.playNextTrack();
@@ -352,34 +432,34 @@ export class Game {
 
   playNextTrack() {
     if (this.isBossMusicPlaying) return;
-    
+
     this.musicTracks.forEach(t => {
       t.pause();
       t.currentTime = 0;
     });
-    
+
     const track = this.musicTracks[this.currentTrackIndex];
-    track.play().catch(() => {});
-    
+    track.play().catch(() => { });
+
     this.currentTrackIndex = (this.currentTrackIndex + 1) % this.musicTracks.length;
   }
 
   playBossMusic() {
     this.isBossMusicPlaying = true;
-    
+
     this.musicTracks.forEach(t => {
       t.pause();
     });
-    
+
     this.bossMusic.currentTime = 0;
-    this.bossMusic.play().catch(() => {});
+    this.bossMusic.play().catch(() => { });
   }
 
   stopBossMusic() {
     this.isBossMusicPlaying = false;
     this.bossMusic.pause();
     this.bossMusic.currentTime = 0;
-    
+
     this.playNextTrack();
   }
 
@@ -391,42 +471,42 @@ export class Game {
 
   initSpatialAudio() {
     if (this.audioContext) return;
-    
+
     this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
-    
+
     fetch('/src/Sound/fireball-launch.mp3')
       .then(res => res.arrayBuffer())
       .then(buffer => this.audioContext.decodeAudioData(buffer))
       .then(decoded => {
         this.fireballLaunchBuffer = decoded;
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   playSpatialFireballLaunch(position) {
     if (!this.audioContext || !this.fireballLaunchBuffer) return;
-    
+
     const source = this.audioContext.createBufferSource();
     source.buffer = this.fireballLaunchBuffer;
-    
+
     const panner = this.audioContext.createPanner();
     panner.panningModel = 'HRTF';
     panner.distanceModel = 'inverse';
     panner.refDistance = 5;
     panner.maxDistance = 100;
     panner.rolloffFactor = 1;
-    
+
     panner.positionX.setValueAtTime(position.x, this.audioContext.currentTime);
     panner.positionY.setValueAtTime(position.y, this.audioContext.currentTime);
     panner.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
-    
+
     const gain = this.audioContext.createGain();
     gain.gain.value = 0.6;
-    
+
     source.connect(panner);
     panner.connect(gain);
     gain.connect(this.audioContext.destination);
-    
+
     source.start(0);
   }
 
@@ -434,14 +514,14 @@ export class Game {
     this.isBurning = true;
     this.burnTimer = 3;
     this.burnDamageTimer = 0;
-    
+
     this.hud.showBurnEffect(true);
-    
+
     this.burnParticles.forEach(p => {
       if (p.parent) p.parent.remove(p);
     });
     this.burnParticles = [];
-    
+
     for (let i = 0; i < 12; i++) {
       const flame = new THREE.Mesh(
         new THREE.ConeGeometry(0.03, 0.12, 4),
@@ -469,10 +549,10 @@ export class Game {
 
   updateBurning(delta) {
     if (!this.isBurning) return;
-    
+
     this.burnTimer -= delta;
     this.burnDamageTimer += delta;
-    
+
     if (this.burnDamageTimer >= 1) {
       this.burnDamageTimer = 0;
       if (this.player.isAlive) {
@@ -481,7 +561,7 @@ export class Game {
         this.network.sendBurnDamage(5);
       }
     }
-    
+
     const time = performance.now() * 0.001;
     this.burnParticles.forEach(p => {
       const d = p.userData;
@@ -489,7 +569,7 @@ export class Game {
       p.scale.y = 0.8 + Math.sin(time * d.speed * 2 + d.offset) * 0.3;
       p.material.opacity = 0.5 + Math.sin(time * d.speed + d.offset) * 0.3;
     });
-    
+
     if (this.burnTimer <= 0) {
       this.stopBurning();
     }
@@ -498,7 +578,7 @@ export class Game {
   stopBurning() {
     this.isBurning = false;
     this.hud.showBurnEffect(false);
-    
+
     this.burnParticles.forEach(p => {
       if (p.parent) p.parent.remove(p);
     });
@@ -511,7 +591,7 @@ export class Game {
     } catch (e) {
       console.log('Pointer lock failed');
     }
-    
+
     document.addEventListener('pointerlockchange', () => {
       if (!document.pointerLockElement && this.isRunning) {
         this.pauseGame();
@@ -534,18 +614,18 @@ export class Game {
       data.players[data.id]?.position.y || 2,
       data.players[data.id]?.position.z || 0
     ));
-    
+
     this.world.setJumpZones(data.jumpZones);
     this.weaponSystem.setWeaponsData(data.weapons);
-    
+
     if (data.shopZone) {
       this.world.setShopZone(data.shopZone);
     }
-    
+
     if (data.teleporters) {
       this.world.setTeleporters(data.teleporters);
     }
-    
+
     if (data.shopItems) {
       const playerData = data.players[data.id];
       this.inventory = playerData?.inventory || [{ type: 'pistol', rarity: 'common' }];
@@ -553,119 +633,91 @@ export class Game {
       this.hud.setShopData(data.shopItems, this.inventory);
       this.hud.updateCoins(this.playerCoins);
     }
-    
+
     Object.values(data.players).forEach(p => {
       if (p.id !== data.id) {
         this.addRemotePlayer(p);
       }
     });
-    
+
     this.hud.updatePlayerCount(Object.keys(data.players).length);
     this.hud.updateScoreboard(data.scoreboard);
-    
+
     if (data.monsters) {
       Object.values(data.monsters).forEach(m => this.addMonster(m));
     }
-    
+
     if (data.healthPickups) {
       console.log('Health pickups received:', data.healthPickups);
       Object.values(data.healthPickups).forEach(p => this.createHealthPickup(p));
     }
-    
+
     if (data.worldBoss) {
       this.onBossSpawn(data.worldBoss);
     }
-    
+
     if (data.bossTimer) {
       this.bossTimer = data.bossTimer;
       this.hud.updateBossTimer(data.bossTimer);
     }
   }
 
-  addMonster(monsterData) {
-    if (this.monsters.has(monsterData.id)) return;
-    
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x1a0a1a,
-      emissive: 0x330033,
-      emissiveIntensity: 0.4,
-      metalness: 0.4,
-      roughness: 0.6
-    });
-    
-    const boneMat = new THREE.MeshStandardMaterial({
-      color: 0x2a1a2a,
-      emissive: 0x220022,
-      emissiveIntensity: 0.2,
-      metalness: 0.3,
-      roughness: 0.7
-    });
-    
+  createMonsterMesh(id) {
     const group = new THREE.Group();
-    
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 1.4), bodyMat);
+
+    const torso = new THREE.Mesh(this.monsterGeometries.torso, this.monsterMaterials.body);
     torso.position.y = 0.8;
     torso.castShadow = true;
     group.add(torso);
-    
-    const spine1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.15), boneMat);
+
+    const spine1 = new THREE.Mesh(this.monsterGeometries.spine[0], this.monsterMaterials.bone);
     spine1.position.set(0, 1.1, 0);
     spine1.rotation.x = 0.2;
     group.add(spine1);
-    const spine2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.12), boneMat);
+    const spine2 = new THREE.Mesh(this.monsterGeometries.spine[1], this.monsterMaterials.bone);
     spine2.position.set(0, 1.15, -0.3);
     spine2.rotation.x = 0.3;
     group.add(spine2);
-    const spine3 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.1), boneMat);
+    const spine3 = new THREE.Mesh(this.monsterGeometries.spine[2], this.monsterMaterials.bone);
     spine3.position.set(0, 1.1, -0.55);
     spine3.rotation.x = 0.4;
     group.add(spine3);
-    
+
     const headGroup = new THREE.Group();
-    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), bodyMat);
+    const skull = new THREE.Mesh(this.monsterGeometries.skull, this.monsterMaterials.body);
     headGroup.add(skull);
-    
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.55), bodyMat);
+
+    const jaw = new THREE.Mesh(this.monsterGeometries.jaw, this.monsterMaterials.body);
     jaw.position.set(0, -0.2, 0.05);
     headGroup.add(jaw);
-    
-    const teethMat = new THREE.MeshBasicMaterial({ color: 0xccccaa });
+
     for (let i = 0; i < 6; i++) {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 4), teethMat);
+      const tooth = new THREE.Mesh(this.monsterGeometries.tooth, this.monsterMaterials.teeth);
       tooth.position.set(-0.12 + i * 0.05, -0.1, 0.25);
       tooth.rotation.x = Math.PI;
       headGroup.add(tooth);
     }
-    
+
     headGroup.position.set(0, 0.85, 0.9);
     headGroup.rotation.x = -0.1;
     group.add(headGroup);
-    
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const eyeGlowMat = new THREE.MeshBasicMaterial({ 
-      color: 0xff0000, 
-      transparent: true, 
-      opacity: 0.5 
-    });
-    
-    const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+
+    const eye1 = new THREE.Mesh(this.monsterGeometries.eye, this.monsterMaterials.eye);
     eye1.position.set(0.12, 0.1, 0.22);
     headGroup.add(eye1);
-    const eyeGlow1 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), eyeGlowMat);
+    const eyeGlow1 = new THREE.Mesh(this.monsterGeometries.eyeGlow, this.monsterMaterials.eyeGlow);
     eyeGlow1.position.copy(eye1.position);
     headGroup.add(eyeGlow1);
-    
-    const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+
+    const eye2 = new THREE.Mesh(this.monsterGeometries.eye, this.monsterMaterials.eye);
     eye2.position.set(-0.12, 0.1, 0.22);
     headGroup.add(eye2);
-    const eyeGlow2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), eyeGlowMat);
+    const eyeGlow2 = new THREE.Mesh(this.monsterGeometries.eyeGlow, this.monsterMaterials.eyeGlow);
     eyeGlow2.position.copy(eye2.position);
     headGroup.add(eyeGlow2);
-    
-    const eyeLight = new THREE.PointLight(0xff0000, 0.5, 3);
-    eyeLight.position.set(0, 0.1, 0.3);
-    headGroup.add(eyeLight);
-    
+
+    // REMOVED PointLight from monster head for optimization
+
     const legs = [];
     const armJoints = [];
     const legPositions = [
@@ -674,74 +726,95 @@ export class Game {
       { x: 0.4, z: -0.5, isArm: false },
       { x: -0.4, z: -0.5, isArm: false }
     ];
-    
+
     legPositions.forEach((pos, index) => {
       const limbGroup = new THREE.Group();
-      
+
       if (pos.isArm) {
-        const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.12), boneMat);
+        const upperArm = new THREE.Mesh(this.monsterGeometries.limbUpper, this.monsterMaterials.bone);
         upperArm.position.y = -0.3;
         limbGroup.add(upperArm);
-        
+
         const elbowJoint = new THREE.Group();
         elbowJoint.position.y = -0.6;
-        
-        const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), boneMat);
+
+        const lowerArm = new THREE.Mesh(this.monsterGeometries.limbLower, this.monsterMaterials.bone);
         lowerArm.position.y = -0.4;
         elbowJoint.add(lowerArm);
-        
+
         const clawGroup = new THREE.Group();
         clawGroup.position.y = -0.85;
-        
+
         for (let c = 0; c < 3; c++) {
-          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.2, 4), teethMat);
+          const claw = new THREE.Mesh(this.monsterGeometries.claw, this.monsterMaterials.teeth);
           claw.position.set(-0.05 + c * 0.05, -0.1, 0);
           claw.rotation.x = Math.PI + 0.3;
           clawGroup.add(claw);
         }
         elbowJoint.add(clawGroup);
-        
+
         limbGroup.add(elbowJoint);
         armJoints.push({ limb: limbGroup, elbow: elbowJoint, index });
       } else {
-        const upperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.15), boneMat);
+        const upperLeg = new THREE.Mesh(this.monsterGeometries.legUpper, this.monsterMaterials.bone);
         upperLeg.position.y = -0.25;
         limbGroup.add(upperLeg);
-        
+
         const knee = new THREE.Group();
         knee.position.y = -0.5;
-        
-        const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.12), boneMat);
+
+        const lowerLeg = new THREE.Mesh(this.monsterGeometries.legLower, this.monsterMaterials.bone);
         lowerLeg.position.y = -0.22;
         knee.add(lowerLeg);
-        
+
         limbGroup.add(knee);
         armJoints.push({ limb: limbGroup, elbow: knee, index });
       }
-      
+
       limbGroup.position.set(pos.x, 0.8, pos.z);
       group.add(limbGroup);
       legs.push(limbGroup);
     });
-    
-    group.position.set(monsterData.position.x, monsterData.position.y, monsterData.position.z);
-    group.rotation.y = monsterData.rotation || 0;
-    
+
     group.userData = {
-      id: monsterData.id,
-      health: monsterData.health,
-      maxHealth: monsterData.maxHealth,
       legs: legs,
       armJoints: armJoints,
       headGroup: headGroup,
-      eyeGlows: [eyeGlow1, eyeGlow2],
-      eyeLight: eyeLight,
-      animTime: Math.random() * Math.PI * 2,
-      twitchTime: 0,
-      lastTwitch: 0
+      eyeGlows: [eyeGlow1, eyeGlow2]
     };
-    
-    this.scene.add(group);
+
+    return group;
+  }
+
+  addMonster(monsterData) {
+    if (this.monsters.has(monsterData.id)) return;
+
+    let group;
+    // Object Pooling: Try to get from pool
+    const pooled = this.monsterPool.find(m => !m.userData.isActive);
+    if (pooled) {
+      group = pooled;
+    } else {
+      group = this.createMonsterMesh(monsterData.id);
+      this.monsterPool.push(group);
+    }
+
+    group.visible = true;
+    group.userData.isActive = true;
+    group.userData.id = monsterData.id;
+    group.userData.health = monsterData.health;
+    group.userData.maxHealth = monsterData.maxHealth;
+    group.userData.animTime = Math.random() * Math.PI * 2;
+    group.userData.twitchTime = 0;
+    group.userData.lastTwitch = 0;
+
+    group.position.set(monsterData.position.x, monsterData.position.y, monsterData.position.z);
+    group.rotation.y = monsterData.rotation || 0;
+
+    if (!group.parent) {
+      this.scene.add(group);
+    }
+
     this.monsters.set(monsterData.id, group);
   }
 
@@ -751,65 +824,64 @@ export class Game {
       this.addMonster(data);
       return;
     }
-    
+
     if (data.health <= 0) {
       monster.visible = false;
       return;
     }
-    
+
     monster.visible = true;
     monster.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.3);
     monster.rotation.y = data.rotation;
     monster.userData.health = data.health;
-    
+
+    // Throttle animation updates for performance
     monster.userData.animTime += 0.2;
     const t = monster.userData.animTime;
-    
-    monster.userData.twitchTime += 0.016;
-    if (monster.userData.twitchTime - monster.userData.lastTwitch > 0.5 + Math.random() * 1.5) {
-      monster.userData.lastTwitch = monster.userData.twitchTime;
+
+    // Simplified twitch calculation
+    const twitchInterval = 1.5;
+    monster.userData.twitchTime = (monster.userData.twitchTime || 0) + 0.016;
+    if (monster.userData.twitchTime > twitchInterval) {
+      monster.userData.twitchTime = 0;
       monster.userData.twitchOffset = (Math.random() - 0.5) * 0.3;
     }
     const twitch = monster.userData.twitchOffset || 0;
-    
+
+    // Simplified limb animation
     const armJoints = monster.userData.armJoints;
     if (armJoints) {
+      const sinT15 = Math.sin(t * 1.5);
+      const sinT2 = Math.sin(t * 2);
+      
       armJoints.forEach((joint, i) => {
-        const phase = i * Math.PI * 0.5;
         const isArm = i < 2;
-        
         if (isArm) {
-          joint.limb.rotation.x = Math.sin(t * 1.5 + phase) * 0.4 + 0.3;
-          joint.limb.rotation.z = (i === 0 ? 1 : -1) * (0.3 + Math.sin(t * 2) * 0.15);
-          joint.elbow.rotation.x = Math.sin(t * 2 + phase) * 0.5 - 0.8 + twitch;
+          joint.limb.rotation.x = sinT15 * 0.4 + 0.3;
+          joint.limb.rotation.z = (i === 0 ? 1 : -1) * (0.3 + sinT2 * 0.15);
+          joint.elbow.rotation.x = sinT2 * 0.5 - 0.8 + twitch;
         } else {
-          joint.limb.rotation.x = Math.sin(t * 1.8 + phase) * 0.35;
-          joint.elbow.rotation.x = Math.sin(t * 2.2 + phase + Math.PI) * 0.4 - 0.3;
+          joint.limb.rotation.x = sinT15 * 0.35;
+          joint.elbow.rotation.x = sinT2 * 0.4 - 0.3;
         }
       });
     }
-    
+
+    // Simplified head animation
     const headGroup = monster.userData.headGroup;
     if (headGroup) {
       headGroup.rotation.x = -0.1 + Math.sin(t * 3) * 0.08 + twitch * 0.5;
       headGroup.rotation.y = Math.sin(t * 1.2) * 0.15;
-      headGroup.rotation.z = Math.sin(t * 2.5) * 0.05;
     }
-    
+
+    // Simplified eye glow - just opacity, no scale change
     const eyeGlows = monster.userData.eyeGlows;
     if (eyeGlows) {
       const pulse = 0.3 + Math.sin(t * 8) * 0.2;
-      eyeGlows.forEach(glow => {
-        glow.material.opacity = pulse;
-        glow.scale.setScalar(1 + Math.sin(t * 6) * 0.2);
-      });
+      eyeGlows[0].material.opacity = pulse;
+      eyeGlows[1].material.opacity = pulse;
     }
-    
-    const eyeLight = monster.userData.eyeLight;
-    if (eyeLight) {
-      eyeLight.intensity = 0.3 + Math.sin(t * 8) * 0.2;
-    }
-    
+
     monster.position.y = data.position.y + Math.sin(t * 4) * 0.03;
   }
 
@@ -820,7 +892,7 @@ export class Game {
       const maxHp = data.maxHealth || monster.userData.maxHealth || 50;
       const hpPercent = Math.max(0, (data.health / maxHp) * 100);
       this.hud.showHitmarker(false, hpPercent);
-      
+
       if (data.damage) {
         this.showDamageText(monster.position.clone().add(new THREE.Vector3(0, 1.5, 0)), data.damage, false);
       }
@@ -839,25 +911,25 @@ export class Game {
     const duration = 800;
     const startY = monster.position.y;
     const startRotX = monster.rotation.x;
-    
+
     this.createMonsterDeathParticles(monster.position.clone());
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      
+
       monster.rotation.x = startRotX + eased * (Math.PI / 2);
       monster.position.y = startY - eased * 0.5;
       monster.scale.setScalar(1 - eased * 0.3);
-      
+
       monster.traverse(child => {
         if (child.material) {
           child.material.opacity = 1 - eased;
           child.material.transparent = true;
         }
       });
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -872,15 +944,16 @@ export class Game {
         });
       }
     };
-    
+
     animate();
   }
 
   createMonsterDeathParticles(position) {
-    for (let i = 0; i < 8; i++) {
+    // Reduced from 8 to 5 particles
+    for (let i = 0; i < 5; i++) {
       const p = this.getParticle();
       if (!p) continue;
-      
+
       p.material.color.setHex(Math.random() > 0.5 ? 0x442244 : 0x220022);
       p.material.opacity = 1;
       p.position.copy(position);
@@ -888,14 +961,14 @@ export class Game {
       p.position.x += (Math.random() - 0.5) * 0.6;
       p.position.z += (Math.random() - 0.5) * 0.6;
       p.scale.setScalar(1.5 + Math.random());
-      
+
       p.userData.velocity.set(
         (Math.random() - 0.5) * 5,
         3 + Math.random() * 3,
         (Math.random() - 0.5) * 5
       );
       p.userData.life = 0;
-      p.userData.maxLife = 1;
+      p.userData.maxLife = 0.8;
       p.visible = true;
       this.scene.add(p);
     }
@@ -910,105 +983,100 @@ export class Game {
     }
   }
 
-  createHealthPickup(pickupData) {
-    if (!this.scene) {
-      console.warn('Scene not ready for health pickup');
-      return;
-    }
-    
+  createHealthPickupMesh(pickupData) {
     const group = new THREE.Group();
-    group.userData = { 
-      id: pickupData.id, 
-      healAmount: pickupData.healAmount,
-      isActive: pickupData.isActive !== false
-    };
-    
-    const crossMat = new THREE.MeshStandardMaterial({
-      color: 0x00ff44,
-      emissive: 0x00ff22,
-      emissiveIntensity: 0.8,
-      metalness: 0.3,
-      roughness: 0.4
-    });
-    
-    const vertBar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), crossMat);
+
+    const vertBar = new THREE.Mesh(this.pickupGeometries.vertBar, this.pickupMaterials.cross);
     group.add(vertBar);
-    
-    const horizBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.3), crossMat);
+
+    const horizBar = new THREE.Mesh(this.pickupGeometries.horizBar, this.pickupMaterials.cross);
     group.add(horizBar);
-    
-    const glowMat = new THREE.MeshBasicMaterial({
-      color: 0x00ff44,
-      transparent: true,
-      opacity: 0.3
-    });
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), glowMat);
+
+    const glow = new THREE.Mesh(this.pickupGeometries.glow, this.pickupMaterials.glow);
     group.add(glow);
-    
-    const light = new THREE.PointLight(0x00ff44, 2, 8);
-    light.position.y = 0.5;
-    group.add(light);
-    
+
+    // Reduced to 2 particles for performance
     const particles = [];
-    const particleGeom = new THREE.SphereGeometry(0.05, 6, 6);
-    const particleMat = new THREE.MeshBasicMaterial({
-      color: 0x00ff88,
-      transparent: true,
-      opacity: 0.8
-    });
-    
-    for (let i = 0; i < 8; i++) {
-      const particle = new THREE.Mesh(particleGeom, particleMat.clone());
+    for (let i = 0; i < 2; i++) {
+      const particle = new THREE.Mesh(this.pickupGeometries.particle, this.pickupMaterials.particle.clone());
       particle.userData = {
-        angle: (i / 8) * Math.PI * 2,
+        angle: (i / 2) * Math.PI * 2,
         speed: 1 + Math.random() * 0.5,
-        radius: 0.6 + Math.random() * 0.3,
+        radius: 0.6,
         yOffset: Math.random() * 0.5
       };
       group.add(particle);
       particles.push(particle);
     }
-    
-    group.userData.particles = particles;
-    group.userData.glow = glow;
-    group.userData.light = light;
-    group.userData.time = Math.random() * Math.PI * 2;
-    
-    group.position.set(pickupData.x, pickupData.y, pickupData.z);
+
+    group.userData = {
+      particles: particles,
+      glow: glow,
+      time: Math.random() * Math.PI * 2
+    };
+
+    return group;
+  }
+
+  createHealthPickup(pickupData) {
+    if (!this.scene) {
+      console.warn('Scene not ready for health pickup');
+      return;
+    }
+
+    if (this.healthPickups.has(pickupData.id)) return;
+
+    let group;
+    const pooled = this.healthPickupPool.find(p => !p.userData.isActive);
+    if (pooled) {
+      group = pooled;
+    } else {
+      group = this.createHealthPickupMesh(pickupData);
+      this.healthPickupPool.push(group);
+    }
+
     group.visible = true;
+    group.userData.isActive = true;
+    group.userData.id = pickupData.id;
+    group.userData.healAmount = pickupData.healAmount;
     group.userData.baseY = pickupData.y;
-    
-    this.scene.add(group);
+    group.position.set(pickupData.x, pickupData.y, pickupData.z);
+
+    if (!group.parent) {
+      this.scene.add(group);
+    }
+
     this.healthPickups.set(pickupData.id, group);
-    console.log('Health pickup created:', pickupData.id, 'at', pickupData.x, pickupData.y, pickupData.z);
+    console.log('Health pickup activated:', pickupData.id, 'at', pickupData.x, pickupData.y, pickupData.z);
   }
 
   updateHealthPickups(delta) {
     if (!this.healthPickups) return;
-    
+
     this.healthPickups.forEach(pickup => {
       if (!pickup.visible) return;
-      
+
       if (pickup.userData.baseY === undefined) {
         pickup.userData.baseY = pickup.position.y;
       }
-      
+
       pickup.userData.time += delta * 2;
       const t = pickup.userData.time;
-      
+
       pickup.rotation.y += delta * 1.5;
       pickup.position.y = pickup.userData.baseY + Math.sin(t) * 0.15;
-      
-      pickup.userData.glow.scale.setScalar(1 + Math.sin(t * 2) * 0.1);
-      pickup.userData.light.intensity = 2 + Math.sin(t * 3) * 0.5;
-      
+
+      // Simplified glow animation
+      const glowScale = 1 + Math.sin(t * 2) * 0.1;
+      pickup.userData.glow.scale.setScalar(glowScale);
+
+      // Simplified particle animation
       pickup.userData.particles.forEach(particle => {
         const p = particle.userData;
         const angle = p.angle + t * p.speed;
         particle.position.x = Math.cos(angle) * p.radius;
         particle.position.z = Math.sin(angle) * p.radius;
-        particle.position.y = p.yOffset + Math.sin(t * 2 + p.angle) * 0.2;
-        particle.material.opacity = 0.5 + Math.sin(t * 3 + p.angle) * 0.3;
+        particle.position.y = p.yOffset + Math.sin(t * 2) * 0.2;
       });
     });
   }
@@ -1023,6 +1091,7 @@ export class Game {
     const pickup = this.healthPickups.get(data.pickupId);
     if (pickup) {
       pickup.visible = false;
+      pickup.userData.isActive = false;
       this.createPickupCollectEffect(pickup.position.clone());
     }
   }
@@ -1031,42 +1100,31 @@ export class Game {
     const pickup = this.healthPickups.get(data.pickupId);
     if (pickup) {
       pickup.visible = true;
+      pickup.userData.isActive = true;
       this.createPickupSpawnEffect(pickup.position.clone());
     }
   }
 
   createPickupCollectEffect(position) {
-    for (let i = 0; i < 12; i++) {
-      const particle = new THREE.Mesh(
-        new THREE.SphereGeometry(0.08, 6, 6),
-        new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 1 })
-      );
-      particle.position.copy(position);
+    // Reduced particle count for performance
+    for (let i = 0; i < 6; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
       
-      const velocity = new THREE.Vector3(
+      p.material.color.setHex(0x00ff44);
+      p.material.opacity = 1;
+      p.position.copy(position);
+      p.scale.setScalar(1.5);
+
+      p.userData.velocity.set(
         (Math.random() - 0.5) * 4,
         Math.random() * 3 + 2,
         (Math.random() - 0.5) * 4
       );
-      
-      this.scene.add(particle);
-      
-      const startTime = performance.now();
-      const animate = () => {
-        const elapsed = (performance.now() - startTime) / 1000;
-        if (elapsed > 1) {
-          this.scene.remove(particle);
-          return;
-        }
-        
-        velocity.y -= 10 * (1/60);
-        particle.position.addScaledVector(velocity, 1/60);
-        particle.material.opacity = 1 - elapsed;
-        particle.scale.setScalar(1 - elapsed * 0.5);
-        
-        requestAnimationFrame(animate);
-      };
-      animate();
+      p.userData.life = 0;
+      p.userData.maxLife = 0.8;
+      p.visible = true;
+      this.scene.add(p);
     }
   }
 
@@ -1078,7 +1136,7 @@ export class Game {
     ring.position.copy(position);
     ring.rotation.x = -Math.PI / 2;
     this.scene.add(ring);
-    
+
     const startTime = performance.now();
     const animate = () => {
       const elapsed = (performance.now() - startTime) / 1000;
@@ -1086,11 +1144,11 @@ export class Game {
         this.scene.remove(ring);
         return;
       }
-      
+
       const scale = 1 + elapsed * 4;
       ring.scale.setScalar(scale);
       ring.material.opacity = 1 - elapsed * 2;
-      
+
       requestAnimationFrame(animate);
     };
     animate();
@@ -1108,9 +1166,9 @@ export class Game {
     if (this.bossMesh) {
       this.scene.remove(this.bossMesh);
     }
-    
+
     const group = new THREE.Group();
-    
+
     const stoneMat = new THREE.MeshStandardMaterial({
       color: 0x4a3a4a,
       emissive: 0x1a0a1a,
@@ -1118,34 +1176,34 @@ export class Game {
       metalness: 0.3,
       roughness: 0.8
     });
-    
+
     const lavaMat = new THREE.MeshBasicMaterial({
       color: 0xff6600,
       transparent: true,
       opacity: 0.95
     });
-    
+
     const lavaGlowMat = new THREE.MeshBasicMaterial({
       color: 0xffaa00,
       transparent: true,
       opacity: 0.8
     });
-    
+
     const torso = new THREE.Mesh(new THREE.BoxGeometry(5, 4, 3), stoneMat);
     torso.position.y = 6;
     torso.castShadow = true;
     group.add(torso);
-    
+
     const chestCore = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2, 0.5), lavaMat);
     chestCore.position.set(0, 6, 1.6);
     chestCore.userData.isWeakSpot = true;
     chestCore.userData.isBossWeakSpot = true;
     group.add(chestCore);
-    
+
     const chestGlow = new THREE.PointLight(0xff6600, 8, 8);
     chestGlow.position.set(0, 6, 2);
     group.add(chestGlow);
-    
+
     for (let i = 0; i < 6; i++) {
       const crack = new THREE.Mesh(
         new THREE.BoxGeometry(0.15, 0.8 + Math.random() * 0.5, 0.3),
@@ -1159,22 +1217,22 @@ export class Game {
       crack.rotation.z = (Math.random() - 0.5) * 0.5;
       group.add(crack);
     }
-    
+
     const head = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2, 2), stoneMat);
     head.position.set(0, 9, 0.5);
     head.castShadow = true;
     group.add(head);
-    
+
     const browLeft = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.8), stoneMat);
     browLeft.position.set(-0.7, 9.8, 1.2);
     browLeft.rotation.z = -0.3;
     group.add(browLeft);
-    
+
     const browRight = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.8), stoneMat);
     browRight.position.set(0.7, 9.8, 1.2);
     browRight.rotation.z = 0.3;
     group.add(browRight);
-    
+
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
     const eye1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), eyeMat);
     eye1.position.set(-0.6, 9.2, 1.1);
@@ -1182,24 +1240,24 @@ export class Game {
     const eye2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.3), eyeMat);
     eye2.position.set(0.6, 9.2, 1.1);
     group.add(eye2);
-    
+
     const eyeLight = new THREE.PointLight(0xffaa00, 3, 4);
     eyeLight.position.set(0, 9.2, 1.5);
     group.add(eyeLight);
-    
+
     const arms = [];
     [-1, 1].forEach(side => {
       const armGroup = new THREE.Group();
-      
+
       const shoulder = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), stoneMat);
       shoulder.position.set(side * 3.5, 7, 0);
       armGroup.add(shoulder);
-      
+
       const upperArm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3, 1.8), stoneMat);
       upperArm.position.set(side * 4, 4.5, 0);
       upperArm.castShadow = true;
       armGroup.add(upperArm);
-      
+
       for (let i = 0; i < 3; i++) {
         const armCrack = new THREE.Mesh(
           new THREE.BoxGeometry(0.12, 0.6 + Math.random() * 0.4, 0.2),
@@ -1212,51 +1270,51 @@ export class Game {
         );
         armGroup.add(armCrack);
       }
-      
+
       const forearm = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 2), stoneMat);
       forearm.position.set(side * 4.5, 1.5, 0);
       forearm.castShadow = true;
       armGroup.add(forearm);
-      
+
       const fist = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 2.2), stoneMat);
       fist.position.set(side * 4.5, -0.5, 0);
       fist.castShadow = true;
       armGroup.add(fist);
-      
+
       const fistGlow = new THREE.Mesh(
         new THREE.BoxGeometry(1.8, 0.8, 1.8),
         lavaMat
       );
       fistGlow.position.set(side * 4.5, -1.3, 0);
       armGroup.add(fistGlow);
-      
+
       const fistLight = new THREE.PointLight(0xff4400, 5, 6);
       fistLight.position.set(side * 4.5, -1, 0);
       armGroup.add(fistLight);
-      
+
       group.add(armGroup);
       arms.push(armGroup);
     });
-    
+
     const legs = [];
     const legPositions = [
       { x: -2, z: 0.8 }, { x: 2, z: 0.8 },
       { x: -2, z: -0.8 }, { x: 2, z: -0.8 }
     ];
-    
+
     legPositions.forEach((pos, idx) => {
       const legGroup = new THREE.Group();
-      
+
       const upperLeg = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.5, 1.5), stoneMat);
       upperLeg.position.set(pos.x, 3, pos.z);
       upperLeg.castShadow = true;
       legGroup.add(upperLeg);
-      
+
       const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2, 1.3), stoneMat);
       lowerLeg.position.set(pos.x, 1, pos.z);
       lowerLeg.castShadow = true;
       legGroup.add(lowerLeg);
-      
+
       for (let i = 0; i < 2; i++) {
         const legCrack = new THREE.Mesh(
           new THREE.BoxGeometry(0.1, 0.5 + Math.random() * 0.3, 0.15),
@@ -1269,44 +1327,44 @@ export class Game {
         );
         legGroup.add(legCrack);
       }
-      
+
       const foot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.6), stoneMat);
       foot.position.set(pos.x, 0.2, pos.z);
       foot.castShadow = true;
       legGroup.add(foot);
-      
+
       const footLava = new THREE.Mesh(
         new THREE.BoxGeometry(1.4, 0.6, 1.4),
         lavaMat
       );
       footLava.position.set(pos.x, -0.3, pos.z);
       legGroup.add(footLava);
-      
+
       const footLight = new THREE.PointLight(0xff4400, 4, 5);
       footLight.position.set(pos.x, 0, pos.z);
       legGroup.add(footLight);
-      
+
       group.add(legGroup);
       legs.push({ group: legGroup, baseY: 0, pos: pos });
     });
-    
+
     const aura = new THREE.PointLight(0xff3300, 12, 20);
     aura.position.y = 5;
     group.add(aura);
-    
+
     group.scale.set(0.7, 0.7, 0.7);
     group.position.set(bossData.position.x, bossData.position.y, bossData.position.z);
-    group.userData = { 
-      legs: legs, 
+    group.userData = {
+      legs: legs,
       arms: arms,
-      animTime: 0, 
-      aura: aura, 
-      body: torso, 
+      animTime: 0,
+      aura: aura,
+      body: torso,
       head: head,
       chestGlow: chestGlow,
       eyeLight: eyeLight
     };
-    
+
     this.scene.add(group);
     this.bossMesh = group;
   }
@@ -1319,22 +1377,22 @@ export class Game {
       this.worldBoss = null;
       return;
     }
-    
+
     this.worldBoss = data;
-    
+
     if (!this.bossMesh) {
       this.createBossMesh(data);
     }
-    
+
     this.bossMesh.visible = true;
     this.bossMesh.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.2);
     this.bossMesh.rotation.y = data.rotation;
-    
+
     this.bossMesh.userData.animTime += 0.12;
     const legs = this.bossMesh.userData.legs;
     const arms = this.bossMesh.userData.arms;
     const ud = this.bossMesh.userData;
-    
+
     if (data.state === 'chase') {
       if (legs) {
         const walkSpeed = 0.15;
@@ -1343,36 +1401,36 @@ export class Game {
         legs[2].group.position.y = Math.sin(ud.animTime + Math.PI) * walkSpeed;
         legs[3].group.position.y = Math.sin(ud.animTime) * walkSpeed;
       }
-      
+
       if (arms) {
         arms[0].rotation.x = Math.sin(ud.animTime) * 0.2;
         arms[1].rotation.x = Math.sin(ud.animTime + Math.PI) * 0.2;
       }
-      
+
       if (ud.body) {
         ud.body.position.y = 6 + Math.sin(ud.animTime * 2) * 0.15;
       }
-      
+
     } else if (data.state === 'idle') {
       const breathe = Math.sin(ud.animTime * 0.5) * 0.08;
-      
+
       if (ud.body) {
         ud.body.scale.y = 1 + breathe * 0.5;
         ud.body.position.y = 6 + breathe;
       }
-      
+
       if (legs) {
         legs.forEach((leg, i) => {
           leg.group.position.y = Math.sin(ud.animTime * 0.3 + i) * 0.03;
         });
       }
-      
+
       if (arms) {
         arms[0].rotation.z = Math.sin(ud.animTime * 0.4) * 0.05;
         arms[1].rotation.z = -Math.sin(ud.animTime * 0.4) * 0.05;
       }
     }
-    
+
     if (ud.aura) {
       ud.aura.intensity = 10 + Math.sin(ud.animTime * 3) * 5;
     }
@@ -1387,12 +1445,12 @@ export class Game {
   onBossHit(data) {
     this.hud.showBossHealth(data.health, data.maxHealth);
     this.hud.showHitmarker(data.isWeakSpot, (data.health / data.maxHealth) * 100);
-    
+
     if (data.damage && this.bossMesh) {
       this.showDamageText(
-        this.bossMesh.position.clone().add(new THREE.Vector3(0, 5, 0)), 
-        data.damage, 
-        false, 
+        this.bossMesh.position.clone().add(new THREE.Vector3(0, 5, 0)),
+        data.damage,
+        false,
         data.isWeakSpot
       );
     }
@@ -1411,14 +1469,15 @@ export class Game {
   playBossDeathAnimation() {
     const boss = this.bossMesh;
     if (!boss) return;
-    
+
     const bossPos = boss.position.clone();
-    
-    for (let i = 0; i < 25; i++) {
+
+    // Reduced from 25 to 12 particles
+    for (let i = 0; i < 12; i++) {
       setTimeout(() => {
         const p = this.getParticle();
         if (!p) return;
-        
+
         p.material.color.setHex(Math.random() > 0.3 ? 0xff4400 : 0xffaa00);
         p.material.opacity = 1;
         p.position.copy(bossPos);
@@ -1426,24 +1485,25 @@ export class Game {
         p.position.x += (Math.random() - 0.5) * 6;
         p.position.z += (Math.random() - 0.5) * 4;
         p.scale.setScalar(4 + Math.random() * 3);
-        
+
         p.userData.velocity.set(
           (Math.random() - 0.5) * 10,
           5 + Math.random() * 6,
           (Math.random() - 0.5) * 10
         );
         p.userData.life = 0;
-        p.userData.maxLife = 2;
+        p.userData.maxLife = 1.5;
         p.visible = true;
         this.scene.add(p);
-      }, i * 60);
+      }, i * 80);
     }
-    
-    for (let i = 0; i < 15; i++) {
+
+    // Reduced from 15 to 8 particles
+    for (let i = 0; i < 8; i++) {
       setTimeout(() => {
         const p = this.getParticle();
         if (!p) return;
-        
+
         p.material.color.setHex(0x4a3a4a);
         p.material.opacity = 0.9;
         p.position.copy(bossPos);
@@ -1451,23 +1511,23 @@ export class Game {
         p.position.x += (Math.random() - 0.5) * 5;
         p.position.z += (Math.random() - 0.5) * 4;
         p.scale.setScalar(3 + Math.random() * 2);
-        
+
         p.userData.velocity.set(
           (Math.random() - 0.5) * 8,
           3 + Math.random() * 4,
           (Math.random() - 0.5) * 8
         );
         p.userData.life = 0;
-        p.userData.maxLife = 1.5;
+        p.userData.maxLife = 1;
         p.visible = true;
         this.scene.add(p);
-      }, i * 100 + 200);
+      }, i * 120 + 200);
     }
-    
+
     const startTime = performance.now();
     const animateDeath = () => {
       const elapsed = (performance.now() - startTime) / 1000;
-      
+
       if (elapsed < 1.5) {
         boss.position.y -= 0.03;
         boss.rotation.x += 0.02;
@@ -1499,29 +1559,29 @@ export class Game {
 
   onServerAlert(data) {
     this.hud.showServerAlert(data);
-    
+
     if (data.type === 'monsterkill' && this.weaponSystem.sounds.monsterkill) {
       this.weaponSystem.sounds.monsterkill.currentTime = 0;
-      this.weaponSystem.sounds.monsterkill.play().catch(() => {});
+      this.weaponSystem.sounds.monsterkill.play().catch(() => { });
     }
   }
 
   showDamageText(position, damage, isHeadshot, isCritical = false) {
     const sprite = this.getDamageText();
     if (!sprite) return;
-    
+
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
-    
+
     ctx.clearRect(0, 0, 128, 64);
-    
+
     let fontSize = 36;
     let color = '#ff4444';
     let scale = 1;
     let label = null;
-    
+
     if (isCritical && isHeadshot) {
       fontSize = 52;
       color = '#ff0000';
@@ -1537,33 +1597,33 @@ export class Game {
       color = '#ffcc00';
       scale = 1.5;
     }
-    
+
     ctx.font = `bold ${fontSize}px Arial`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    
+
     ctx.strokeStyle = '#000';
     ctx.lineWidth = isCritical ? 5 : 4;
     ctx.strokeText(damage.toString(), 64, 32);
-    
+
     ctx.fillStyle = color;
     ctx.fillText(damage.toString(), 64, 32);
-    
+
     if (label) {
       ctx.font = 'bold 14px Arial';
       ctx.fillStyle = isHeadshot ? '#ff6666' : '#ffaa00';
       ctx.fillText(label, 64, 56);
     }
-    
+
     sprite.material.map.image = canvas;
     sprite.material.map.needsUpdate = true;
     sprite.material.opacity = 1;
-    
+
     sprite.scale.set(scale, scale * 0.5, 1);
     sprite.position.copy(position);
     sprite.position.x += (Math.random() - 0.5) * 0.5;
     sprite.position.z += (Math.random() - 0.5) * 0.5;
-    
+
     sprite.userData.velocity.set(
       (Math.random() - 0.5) * 2,
       isCritical ? 4 : 3 + Math.random() * 2,
@@ -1571,7 +1631,7 @@ export class Game {
     );
     sprite.userData.life = 0;
     sprite.visible = true;
-    
+
     this.scene.add(sprite);
   }
 
@@ -1602,7 +1662,7 @@ export class Game {
   onPurchaseSuccess(data) {
     this.playerCoins = data.coins;
     this.hud.updateCoins(data.coins);
-    
+
     if (data.category === 'weapon') {
       this.inventory = data.inventory;
       this.hud.updateInventory(data.inventory);
@@ -1618,11 +1678,11 @@ export class Game {
 
   toggleShop() {
     if (!this.inShopZone) return;
-    
+
     this.shopOpen = !this.shopOpen;
     this.player.isShopOpen = this.shopOpen;
     this.hud.toggleShop(this.shopOpen);
-    
+
     if (this.shopOpen) {
       document.exitPointerLock();
     } else {
@@ -1650,7 +1710,7 @@ export class Game {
       z-index: 999;
       animation: tpFlash 0.4s ease-out forwards;
     `;
-    
+
     const style = document.createElement('style');
     style.textContent = `
       @keyframes tpFlash {
@@ -1660,7 +1720,7 @@ export class Game {
     `;
     document.head.appendChild(style);
     document.body.appendChild(flash);
-    
+
     setTimeout(() => {
       flash.remove();
       style.remove();
@@ -1686,7 +1746,7 @@ export class Game {
   addRemotePlayer(playerData) {
     const colorIndex = playerData.colorIndex || 0;
     const color = this.getPlayerColor(colorIndex);
-    
+
     const bodyMat = new THREE.MeshStandardMaterial({
       color: color,
       emissive: color,
@@ -1694,27 +1754,27 @@ export class Game {
       metalness: 0.3,
       roughness: 0.7
     });
-    
+
     const skinMat = new THREE.MeshStandardMaterial({
       color: 0xddaa88,
       metalness: 0.1,
       roughness: 0.8
     });
-    
+
     const group = new THREE.Group();
     group.position.set(playerData.position.x, playerData.position.y - 1.0, playerData.position.z);
-    
+
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.3), bodyMat);
     torso.position.y = 1.15;
     torso.castShadow = true;
     group.add(torso);
-    
+
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 0.35), skinMat);
     head.position.y = 1.7;
     head.castShadow = true;
     head.userData.isHead = true;
     group.add(head);
-    
+
     const helmetMat = new THREE.MeshStandardMaterial({
       color: color,
       emissive: color,
@@ -1725,14 +1785,14 @@ export class Game {
     const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.38), helmetMat);
     helmet.position.y = 1.8;
     group.add(helmet);
-    
+
     const visor = new THREE.Mesh(
       new THREE.BoxGeometry(0.36, 0.12, 0.1),
       new THREE.MeshStandardMaterial({ color: 0x222244, metalness: 0.9, roughness: 0.1 })
     );
     visor.position.set(0, 1.72, 0.16);
     group.add(visor);
-    
+
     const rightArmPivot = new THREE.Group();
     rightArmPivot.position.set(0.35, 1.35, 0);
     rightArmPivot.rotation.set(-1.2, 0, 0.2);
@@ -1747,7 +1807,7 @@ export class Game {
     rightForearmPivot.add(rightForearm);
     rightArmPivot.add(rightForearmPivot);
     group.add(rightArmPivot);
-    
+
     const leftArmPivot = new THREE.Group();
     leftArmPivot.position.set(-0.35, 1.35, 0);
     const leftUpperArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), bodyMat);
@@ -1760,7 +1820,7 @@ export class Game {
     leftForearmPivot.add(leftForearm);
     leftArmPivot.add(leftForearmPivot);
     group.add(leftArmPivot);
-    
+
     const rightLegPivot = new THREE.Group();
     rightLegPivot.position.set(0.12, 0.8, 0);
     const rightUpperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.4, 0.18), bodyMat);
@@ -1773,7 +1833,7 @@ export class Game {
     rightLowerLegPivot.add(rightLowerLeg);
     rightLegPivot.add(rightLowerLegPivot);
     group.add(rightLegPivot);
-    
+
     const leftLegPivot = new THREE.Group();
     leftLegPivot.position.set(-0.12, 0.8, 0);
     const leftUpperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.4, 0.18), bodyMat);
@@ -1786,13 +1846,13 @@ export class Game {
     leftLowerLegPivot.add(leftLowerLeg);
     leftLegPivot.add(leftLowerLegPivot);
     group.add(leftLegPivot);
-    
+
     const weaponMat = new THREE.MeshStandardMaterial({
       color: 0x333344,
       metalness: 0.8,
       roughness: 0.3
     });
-    
+
     const weaponGroup = new THREE.Group();
     const weaponBody = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.35), weaponMat);
     const weaponBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.2, 8), weaponMat);
@@ -1806,27 +1866,27 @@ export class Game {
     weaponGroup.add(weaponBarrel);
     weaponGroup.add(weaponGrip);
     weaponGroup.add(weaponStock);
-    
+
     const weaponGlow = new THREE.PointLight(0xffaa00, 0, 2);
     weaponGlow.position.set(0, 0, -0.2);
     weaponGroup.add(weaponGlow);
     weaponGroup.userData.glow = weaponGlow;
-    
+
     rightForearm.add(weaponGroup);
     weaponGroup.position.set(0.05, -0.12, 0.1);
     weaponGroup.rotation.set(1.6, Math.PI, 0);
-    
+
     const nameSprite = this.createNameSprite(playerData.name || 'Player', color);
     nameSprite.position.y = 2.1;
     group.add(nameSprite);
-    
+
     const voiceIndicator = this.createVoiceIndicator();
     voiceIndicator.position.set(0.5, 2.1, 0);
     voiceIndicator.visible = false;
     group.add(voiceIndicator);
-    
-    group.userData = { 
-      id: playerData.id, 
+
+    group.userData = {
+      id: playerData.id,
       name: playerData.name || 'Player',
       health: playerData.health,
       weapon: playerData.weapon || 'pistol',
@@ -1847,9 +1907,9 @@ export class Game {
       lastPos: group.position.clone(),
       isMoving: false
     };
-    
+
     this.updateRemoteWeaponModel(group, playerData.weapon || 'pistol', playerData.weaponRarity || 'common');
-    
+
     this.scene.add(group);
     this.remotePlayers.set(playerData.id, group);
   }
@@ -1859,81 +1919,81 @@ export class Game {
     canvas.width = 256;
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
-    
+
     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     ctx.fillRect(0, 16, 256, 32);
-    
+
     ctx.font = 'bold 28px Rajdhani';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
     ctx.fillText(name, 128, 42);
-    
-    const texture = new THREE.CanvasTexture(canvas);
-    const material = new THREE.SpriteMaterial({ 
-      map: texture, 
-      transparent: true,
-      depthTest: false
-    });
-    
-    const sprite = new THREE.Sprite(material);
-    sprite.scale.set(2, 0.5, 1);
-    
-    return sprite;
-  }
-  
-  createVoiceIndicator() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    
-    ctx.fillStyle = '#22cc66';
-    ctx.beginPath();
-    ctx.arc(32, 32, 20, 0, Math.PI * 2);
-    ctx.fill();
-    
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('🎤', 32, 32);
-    
+
     const texture = new THREE.CanvasTexture(canvas);
     const material = new THREE.SpriteMaterial({
       map: texture,
       transparent: true,
       depthTest: false
     });
-    
+
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(2, 0.5, 1);
+
+    return sprite;
+  }
+
+  createVoiceIndicator() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#22cc66';
+    ctx.beginPath();
+    ctx.arc(32, 32, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🎤', 32, 32);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false
+    });
+
     const sprite = new THREE.Sprite(material);
     sprite.scale.set(0.4, 0.4, 1);
-    
+
     return sprite;
   }
 
   updateRemoteWeaponModel(mesh, weaponType, rarity = 'common') {
     const weaponGroup = mesh.userData.weaponGroup;
     if (!weaponGroup) return;
-    
+
     const scales = {
       pistol: { x: 0.7, y: 0.7, z: 0.6 },
       smg: { x: 1, y: 0.9, z: 1.2 },
       sniper: { x: 0.9, y: 0.9, z: 2 }
     };
-    
+
     const rarityColors = {
       common: 0x444455,
       rare: 0x4488ff,
       legendary: 0xffaa00
     };
-    
+
     const scale = scales[weaponType] || scales.pistol;
     weaponGroup.scale.set(scale.x, scale.y, scale.z);
     mesh.userData.weapon = weaponType;
     mesh.userData.weaponRarity = rarity;
-    
+
     const color = rarityColors[rarity] || rarityColors.common;
-    
+
     weaponGroup.children.forEach(child => {
       if (child.isMesh && child.material) {
         if (rarity === 'legendary') {
@@ -1951,7 +2011,7 @@ export class Game {
         }
       }
     });
-    
+
     const glow = weaponGroup.userData.glow;
     if (glow) {
       if (rarity === 'legendary') {
@@ -1973,19 +2033,19 @@ export class Game {
       const dx = newPos.x - mesh.userData.lastPos.x;
       const dz = newPos.z - mesh.userData.lastPos.z;
       const distMoved = Math.sqrt(dx * dx + dz * dz);
-      
+
       mesh.userData.isMoving = distMoved > 0.01;
       mesh.userData.lastPos.copy(mesh.position);
       mesh.userData.isCrouching = data.isCrouching || false;
-      
+
       const crouchOffset = data.isCrouching ? 0.5 : 0;
       newPos.y -= 1.0 + crouchOffset;
       mesh.position.lerp(newPos, 0.3);
       mesh.rotation.y = data.rotation.y + Math.PI;
-      
+
       const targetScaleY = data.isCrouching ? 0.6 : 1;
       mesh.scale.y += (targetScaleY - mesh.scale.y) * 0.2;
-      
+
       if (data.weapon && data.weapon !== mesh.userData.weapon) {
         this.updateRemoteWeaponModel(mesh, data.weapon, data.weaponRarity || mesh.userData.weaponRarity);
       }
@@ -1999,46 +2059,46 @@ export class Game {
     if (!this.remotePlayers) return;
     this.remotePlayers.forEach(player => {
       if (!player.userData) return;
-      
+
       const ud = player.userData;
-      
+
       if (ud.isMoving) {
         ud.animTime += delta * 10;
       } else {
         ud.animTime += delta * 0.5;
       }
-      
+
       const walkCycle = Math.sin(ud.animTime);
       const walkAmp = ud.isMoving ? 0.6 : 0.05;
-      
+
       if (ud.rightLegPivot) {
         ud.rightLegPivot.rotation.x = walkCycle * walkAmp;
         ud.leftLegPivot.rotation.x = -walkCycle * walkAmp;
       }
-      
+
       if (ud.rightLowerLegPivot) {
         const kneeAngle = Math.max(0, -walkCycle) * walkAmp * 0.8;
         ud.rightLowerLegPivot.rotation.x = kneeAngle;
         ud.leftLowerLegPivot.rotation.x = Math.max(0, walkCycle) * walkAmp * 0.8;
       }
-      
+
       if (ud.leftArmPivot) {
         ud.leftArmPivot.rotation.x = walkCycle * walkAmp * 0.5;
       }
-      
+
       if (ud.rightArmPivot) {
         ud.rightArmPivot.rotation.x = -1.2;
         ud.rightArmPivot.rotation.z = 0.2;
         ud.rightForearmPivot.rotation.x = -0.4;
       }
-      
+
       if (ud.weaponRarity === 'legendary' && ud.weaponGroup?.userData?.glow) {
         const pulse = 2 + Math.sin(ud.animTime * 3) * 1.5;
         ud.weaponGroup.userData.glow.intensity = pulse;
-        
+
         const hue = (ud.animTime * 0.1) % 1;
         ud.weaponGroup.userData.glow.color.setHSL(hue, 1, 0.5);
-        
+
         ud.weaponGroup.children.forEach(child => {
           if (child.isMesh && child.material?.emissive) {
             child.material.emissive.setHSL(hue, 0.8, 0.4);
@@ -2051,9 +2111,9 @@ export class Game {
   castSpell() {
     if (!this.player.isAlive || this.spellCooldown > 0) return;
     if (this.weaponSystem.isCastingSpell || this.weaponSystem.isReloading) return;
-    
+
     this.spellCooldown = this.spellCooldownMax;
-    
+
     this.weaponSystem.startSpellCast((handWorldPos) => {
       this.fireSpellFromHand(handWorldPos);
     });
@@ -2061,14 +2121,14 @@ export class Game {
 
   fireSpellFromHand(handWorldPos) {
     const origin = handWorldPos.clone();
-    
+
     const direction = new THREE.Vector3(0, 0, -1);
     direction.applyQuaternion(this.camera.quaternion);
-    
+
     const raycaster = new THREE.Raycaster(origin, direction, 0, 60);
-    
+
     const targets = [];
-    
+
     this.scene.children.forEach(obj => {
       if (obj.isMesh && obj !== this.weaponSystem?.weaponGroup && obj !== this.weaponSystem?.spellHandGroup) {
         targets.push(obj);
@@ -2079,7 +2139,7 @@ export class Game {
         });
       }
     });
-    
+
     this.monsters.forEach(monster => {
       if (monster.visible) {
         monster.traverse(child => {
@@ -2087,7 +2147,7 @@ export class Game {
         });
       }
     });
-    
+
     this.remotePlayers.forEach(player => {
       if (player.visible) {
         player.traverse(child => {
@@ -2095,39 +2155,39 @@ export class Game {
         });
       }
     });
-    
+
     if (this.bossMesh && this.bossMesh.visible) {
       this.bossMesh.traverse(child => {
         if (child.isMesh) targets.push(child);
       });
     }
-    
+
     const intersects = raycaster.intersectObjects(targets, false);
-    
+
     let targetPoint = new THREE.Vector3();
-    
+
     if (intersects.length > 0) {
       targetPoint.copy(intersects[0].point);
     } else {
       const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
       raycaster.ray.intersectPlane(groundPlane, targetPoint);
-      
+
       if (!targetPoint.x) {
         targetPoint.copy(origin).addScaledVector(direction, 40);
         targetPoint.y = 0;
       }
     }
-    
+
     this.createSpellProjectile(origin, targetPoint);
-    this.network.sendSpell({ 
+    this.network.sendSpell({
       origin: { x: origin.x, y: origin.y, z: origin.z },
-      target: { x: targetPoint.x, y: targetPoint.y, z: targetPoint.z } 
+      target: { x: targetPoint.x, y: targetPoint.y, z: targetPoint.z }
     });
   }
 
   createSpellProjectile(origin, target) {
     const projectile = new THREE.Group();
-    
+
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0x4488ff,
       transparent: true,
@@ -2135,7 +2195,7 @@ export class Game {
     });
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), coreMat);
     projectile.add(core);
-    
+
     const glowMat = new THREE.MeshBasicMaterial({
       color: 0x88aaff,
       transparent: true,
@@ -2143,10 +2203,10 @@ export class Game {
     });
     const glow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), glowMat);
     projectile.add(glow);
-    
+
     const light = new THREE.PointLight(0x4488ff, 5, 10);
     projectile.add(light);
-    
+
     const electricParticles = [];
     for (let i = 0; i < 12; i++) {
       const spark = new THREE.Mesh(
@@ -2164,22 +2224,22 @@ export class Game {
       projectile.add(spark);
       electricParticles.push(spark);
     }
-    
+
     projectile.position.copy(origin);
     this.scene.add(projectile);
-    
+
     const direction = target.clone().sub(origin).normalize();
     const distance = origin.distanceTo(target);
     const speed = 40;
     const duration = distance / speed;
     const startTime = performance.now();
-    
+
     const animate = () => {
       const elapsed = (performance.now() - startTime) / 1000;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       projectile.position.lerpVectors(origin, target, progress);
-      
+
       electricParticles.forEach((spark, i) => {
         const t = elapsed * spark.userData.speed + i;
         spark.position.x = Math.sin(t * 3) * spark.userData.offset.x;
@@ -2187,10 +2247,10 @@ export class Game {
         spark.position.z = Math.sin(t * 2) * spark.userData.offset.z;
         spark.material.opacity = 0.5 + Math.sin(t * 10) * 0.3;
       });
-      
+
       glow.scale.setScalar(1 + Math.sin(elapsed * 15) * 0.2);
       light.intensity = 4 + Math.sin(elapsed * 20) * 2;
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2198,7 +2258,7 @@ export class Game {
         this.createAOEZone(target);
       }
     };
-    
+
     animate();
   }
 
@@ -2206,7 +2266,7 @@ export class Game {
     const zone = new THREE.Group();
     zone.position.copy(position);
     zone.position.y = 0.05;
-    
+
     const sphereMat = new THREE.MeshBasicMaterial({
       color: 0x4488ff,
       transparent: true,
@@ -2216,14 +2276,14 @@ export class Game {
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(5, 24, 24), sphereMat);
     sphere.position.y = 2.5;
     zone.add(sphere);
-    
+
     const sphereWire = new THREE.Mesh(
       new THREE.SphereGeometry(5.05, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0x88aaff, transparent: true, opacity: 0.3, wireframe: true })
     );
     sphereWire.position.y = 2.5;
     zone.add(sphereWire);
-    
+
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x4488ff,
       transparent: true,
@@ -2233,14 +2293,14 @@ export class Game {
     const ring = new THREE.Mesh(new THREE.RingGeometry(4.5, 5, 32), ringMat);
     ring.rotation.x = -Math.PI / 2;
     zone.add(ring);
-    
+
     const innerRing = new THREE.Mesh(
       new THREE.RingGeometry(2, 2.3, 32),
       new THREE.MeshBasicMaterial({ color: 0x88aaff, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
     );
     innerRing.rotation.x = -Math.PI / 2;
     zone.add(innerRing);
-    
+
     const groundMat = new THREE.MeshBasicMaterial({
       color: 0x2244aa,
       transparent: true,
@@ -2251,7 +2311,7 @@ export class Game {
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
     zone.add(ground);
-    
+
     const runeGeom = new THREE.PlaneGeometry(8, 8);
     const runeCanvas = document.createElement('canvas');
     runeCanvas.width = 256;
@@ -2272,7 +2332,7 @@ export class Game {
     ctx.beginPath();
     ctx.arc(128, 128, 60, 0, Math.PI * 2);
     ctx.stroke();
-    
+
     const runeTexture = new THREE.CanvasTexture(runeCanvas);
     const runeMat = new THREE.MeshBasicMaterial({
       map: runeTexture,
@@ -2284,7 +2344,7 @@ export class Game {
     rune.rotation.x = -Math.PI / 2;
     rune.position.y = 0.01;
     zone.add(rune);
-    
+
     const sparks = [];
     for (let i = 0; i < 20; i++) {
       const spark = new THREE.Mesh(
@@ -2298,17 +2358,17 @@ export class Game {
       zone.add(spark);
       sparks.push(spark);
     }
-    
+
     const light = new THREE.PointLight(0x4488ff, 8, 12);
     light.position.y = 1;
     zone.add(light);
-    
+
     zone.userData = {
       ring, innerRing, rune, sparks, light, ground, sphere, sphereWire,
       startTime: performance.now(),
       duration: 5000
     };
-    
+
     this.scene.add(zone);
     this.activeAOEZones.push(zone);
   }
@@ -2319,31 +2379,33 @@ export class Game {
       const zone = this.activeAOEZones[i];
       const elapsed = performance.now() - zone.userData.startTime;
       const progress = elapsed / zone.userData.duration;
-      
+
       if (progress >= 1) {
         this.scene.remove(zone);
         this.activeAOEZones.splice(i, 1);
         continue;
       }
-      
+
       const time = elapsed / 1000;
-      
+
       zone.userData.ring.rotation.z = time * 0.5;
       zone.userData.innerRing.rotation.z = -time * 0.8;
       zone.userData.rune.rotation.z = time * 0.3;
-      
+
       const pulse = 0.4 + Math.sin(time * 5) * 0.2;
       zone.userData.ring.material.opacity = pulse * (1 - progress * 0.5);
       zone.userData.ground.material.opacity = 0.2 * (1 - progress * 0.5);
-      
+
       const spherePulse = 0.1 + Math.sin(time * 3) * 0.05;
       zone.userData.sphere.material.opacity = spherePulse * (1 - progress * 0.5);
       zone.userData.sphereWire.material.opacity = (0.2 + Math.sin(time * 4) * 0.1) * (1 - progress * 0.5);
       zone.userData.sphereWire.rotation.y = time * 0.3;
       zone.userData.sphereWire.rotation.x = time * 0.2;
-      
-      zone.userData.light.intensity = (6 + Math.sin(time * 8) * 3) * (1 - progress * 0.5);
-      
+
+      if (zone.userData.light) {
+        zone.userData.light.intensity = (6 + Math.sin(time * 8) * 3) * (1 - progress * 0.5);
+      }
+
       zone.userData.sparks.forEach((spark, j) => {
         spark.position.y = spark.userData.baseY + Math.sin(time * spark.userData.speed + j) * 0.5;
         const newAngle = spark.userData.angle + time * 0.5;
@@ -2352,8 +2414,9 @@ export class Game {
         spark.position.z = Math.sin(newAngle) * radius;
         spark.material.opacity = (0.5 + Math.sin(time * 10 + j) * 0.3) * (1 - progress * 0.5);
       });
-      
-      if (Math.random() < 0.3) {
+
+      // Reduced lightning arc frequency for performance
+      if (Math.random() < 0.1) {
         const arcStart = new THREE.Vector3(
           (Math.random() - 0.5) * 8,
           0.5,
@@ -2381,12 +2444,12 @@ export class Game {
       points.push(point);
     }
     points.push(end);
-    
+
     const geometry = new THREE.BufferGeometry().setFromPoints(points);
     const material = new THREE.LineBasicMaterial({ color: 0x88ccff, transparent: true, opacity: 0.8 });
     const arc = new THREE.Line(geometry, material);
     this.scene.add(arc);
-    
+
     setTimeout(() => {
       this.scene.remove(arc);
       geometry.dispose();
@@ -2411,9 +2474,9 @@ export class Game {
   onBossFireball(data) {
     const delay = data.delay || 0;
     const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
-    
+
     this.playSpatialFireballLaunch(origin);
-    
+
     setTimeout(() => {
       this.createBossFireball(
         origin,
@@ -2425,7 +2488,7 @@ export class Game {
 
   createBossFireball(origin, target, type) {
     const fireball = new THREE.Group();
-    
+
     const coreMat = new THREE.MeshBasicMaterial({
       color: 0xff4400,
       transparent: true,
@@ -2433,22 +2496,22 @@ export class Game {
     });
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 12), coreMat);
     fireball.add(core);
-    
+
     const innerGlow = new THREE.Mesh(
       new THREE.SphereGeometry(0.55, 10, 10),
       new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.6 })
     );
     fireball.add(innerGlow);
-    
+
     const outerGlow = new THREE.Mesh(
       new THREE.SphereGeometry(0.75, 8, 8),
       new THREE.MeshBasicMaterial({ color: 0xff2200, transparent: true, opacity: 0.3 })
     );
     fireball.add(outerGlow);
-    
+
     const light = new THREE.PointLight(0xff4400, 8, 15);
     fireball.add(light);
-    
+
     const flames = [];
     for (let i = 0; i < 8; i++) {
       const flame = new THREE.Mesh(
@@ -2462,29 +2525,29 @@ export class Game {
       fireball.add(flame);
       flames.push(flame);
     }
-    
+
     fireball.position.copy(origin);
     this.scene.add(fireball);
-    
+
     const direction = target.clone().sub(origin);
     const distance = direction.length();
     direction.normalize();
-    
+
     const speed = type === 'barrage' ? 35 : 25;
     const duration = distance / speed;
     const startTime = performance.now();
-    
+
     const collisionRaycaster = new THREE.Raycaster();
     let lastPos = origin.clone();
     let hasExploded = false;
-    
+
     const getColliders = () => {
       const colliders = [];
       this.scene.children.forEach(obj => {
-        if (obj.isMesh && obj.geometry && 
-            obj !== fireball && 
-            !obj.userData.isParticle && 
-            !obj.userData.isFireball) {
+        if (obj.isMesh && obj.geometry &&
+          obj !== fireball &&
+          !obj.userData.isParticle &&
+          !obj.userData.isFireball) {
           colliders.push(obj);
         }
         if (obj.isGroup && obj !== fireball) {
@@ -2497,32 +2560,32 @@ export class Game {
       });
       return colliders;
     };
-    
+
     const animate = () => {
       if (hasExploded) return;
-      
+
       const elapsed = (performance.now() - startTime) / 1000;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       const prevPos = fireball.position.clone();
-      
+
       fireball.position.lerpVectors(origin, target, progress);
-      
+
       if (type !== 'targeted') {
         fireball.position.y = origin.y + (target.y - origin.y) * progress + Math.sin(progress * Math.PI) * 2;
       }
-      
+
       const moveDir = fireball.position.clone().sub(prevPos);
       const moveDist = moveDir.length();
-      
+
       if (moveDist > 0.01) {
         moveDir.normalize();
         collisionRaycaster.set(prevPos, moveDir);
         collisionRaycaster.far = moveDist + 0.5;
-        
+
         const colliders = getColliders();
         const hits = collisionRaycaster.intersectObjects(colliders, false);
-        
+
         if (hits.length > 0 && hits[0].distance < moveDist + 0.3) {
           hasExploded = true;
           this.scene.remove(fireball);
@@ -2530,7 +2593,7 @@ export class Game {
           return;
         }
       }
-      
+
       flames.forEach((flame, i) => {
         const angle = flame.userData.baseAngle + elapsed * flame.userData.speed;
         flame.position.set(
@@ -2542,14 +2605,14 @@ export class Game {
         flame.rotation.z = angle;
         flame.scale.y = 0.8 + Math.sin(elapsed * 10 + i) * 0.3;
       });
-      
+
       innerGlow.scale.setScalar(1 + Math.sin(elapsed * 15) * 0.15);
       light.intensity = 6 + Math.sin(elapsed * 20) * 3;
-      
+
       fireball.lookAt(target);
-      
+
       lastPos.copy(fireball.position);
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2558,89 +2621,86 @@ export class Game {
         this.createFireballExplosion(target);
       }
     };
-    
+
     animate();
   }
 
   createFireballExplosion(position) {
     const explosion = new THREE.Group();
     explosion.position.copy(position);
-    
-    const flash = new THREE.PointLight(0xff4400, 15, 20);
-    explosion.add(flash);
-    
+
+    // Reduced geometry complexity
     const blastMat = new THREE.MeshBasicMaterial({
       color: 0xff6600,
       transparent: true,
       opacity: 0.8,
       side: THREE.DoubleSide
     });
-    const blast = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), blastMat);
+    const blast = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 8), blastMat);
     explosion.add(blast);
-    
+
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xff4400,
       transparent: true,
       opacity: 0.6,
       side: THREE.DoubleSide
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 1, 32), ringMat);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 1, 16), ringMat);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.1;
     explosion.add(ring);
-    
+
     this.scene.add(explosion);
-    
-    for (let i = 0; i < 12; i++) {
+
+    // Reduced from 12 to 6 particles
+    for (let i = 0; i < 6; i++) {
       const p = this.getParticle();
       if (!p) continue;
-      
+
       p.material.color.setHex(Math.random() > 0.5 ? 0xff4400 : 0xffaa00);
       p.material.opacity = 1;
       p.position.copy(position);
       p.scale.setScalar(1.5 + Math.random());
-      
+
       p.userData.velocity.set(
         (Math.random() - 0.5) * 8,
         2 + Math.random() * 5,
         (Math.random() - 0.5) * 8
       );
       p.userData.life = 0;
-      p.userData.maxLife = 0.8;
+      p.userData.maxLife = 0.6;
       p.visible = true;
       this.scene.add(p);
     }
-    
+
     const startTime = performance.now();
     const animateExplosion = () => {
       const elapsed = (performance.now() - startTime) / 1000;
-      
-      if (elapsed > 0.5) {
+
+      if (elapsed > 0.4) {
         this.scene.remove(explosion);
         return;
       }
-      
+
       const scale = 1 + elapsed * 8;
       blast.scale.setScalar(scale);
-      blast.material.opacity = 0.8 * (1 - elapsed * 2);
-      
+      blast.material.opacity = 0.8 * (1 - elapsed * 2.5);
+
       ring.scale.setScalar(1 + elapsed * 10);
-      ring.material.opacity = 0.6 * (1 - elapsed * 2);
-      
-      flash.intensity = 15 * (1 - elapsed * 2);
-      
+      ring.material.opacity = 0.6 * (1 - elapsed * 2.5);
+
       requestAnimationFrame(animateExplosion);
     };
-    
+
     animateExplosion();
   }
 
   onBossAnimation(data) {
     if (!this.bossMesh) return;
-    
+
     const anim = data.anim;
     const ud = this.bossMesh.userData;
-    
+
     if (anim === 'cast') {
       this.playBossCastAnimation();
     } else if (anim === 'melee') {
@@ -2651,29 +2711,29 @@ export class Game {
       this.playBossLandAnimation();
     }
   }
-  
+
   playBossJumpAnimation() {
     if (!this.bossMesh) return;
-    
+
     const startTime = performance.now();
     const duration = 300;
     const baseScale = 0.7;
     const arms = this.bossMesh.userData.arms;
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       const squash = Math.sin(progress * Math.PI);
       this.bossMesh.scale.x = baseScale * (1 - squash * 0.15);
       this.bossMesh.scale.z = baseScale * (1 - squash * 0.15);
       this.bossMesh.scale.y = baseScale * (1 + squash * 0.25);
-      
+
       if (arms) {
         arms[0].rotation.z = -squash * 0.5;
         arms[1].rotation.z = squash * 0.5;
       }
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2686,25 +2746,25 @@ export class Game {
     };
     animate();
   }
-  
+
   playBossLandAnimation() {
     if (!this.bossMesh) return;
-    
+
     const startTime = performance.now();
     const duration = 400;
     const baseScale = 0.7;
-    
+
     for (let i = 0; i < 25; i++) {
       const angle = (i / 25) * Math.PI * 2;
       const particle = this.getParticle();
       if (!particle) continue;
-      
+
       particle.material.color.setHex(Math.random() > 0.5 ? 0xff4400 : 0x4a3a4a);
       particle.material.opacity = 1;
       particle.position.copy(this.bossMesh.position);
       particle.position.y = 0.2;
       particle.scale.setScalar(2 + Math.random());
-      
+
       particle.userData.velocity.set(
         Math.cos(angle) * (5 + Math.random() * 5),
         2 + Math.random() * 3,
@@ -2715,16 +2775,16 @@ export class Game {
       particle.visible = true;
       this.scene.add(particle);
     }
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       const squash = Math.sin(progress * Math.PI);
       this.bossMesh.scale.x = baseScale * (1 + squash * 0.35);
       this.bossMesh.scale.z = baseScale * (1 + squash * 0.35);
       this.bossMesh.scale.y = baseScale * (1 - squash * 0.3);
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2736,19 +2796,19 @@ export class Game {
 
   playBossCastAnimation() {
     if (!this.bossMesh) return;
-    
+
     const startTime = performance.now();
     const duration = 600;
     const arms = this.bossMesh.userData.arms;
-    
+
     const castLight = new THREE.PointLight(0xff4400, 0, 15);
     castLight.position.set(0, 5, 3);
     this.bossMesh.add(castLight);
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       if (arms) {
         const armRaise = Math.sin(progress * Math.PI) * 0.8;
         arms[0].rotation.x = -armRaise;
@@ -2756,13 +2816,13 @@ export class Game {
         arms[0].rotation.z = -Math.sin(progress * Math.PI) * 0.3;
         arms[1].rotation.z = Math.sin(progress * Math.PI) * 0.3;
       }
-      
+
       if (this.bossMesh.userData.chestGlow) {
         this.bossMesh.userData.chestGlow.intensity = 8 + Math.sin(progress * Math.PI * 4) * 10;
       }
-      
+
       castLight.intensity = Math.sin(progress * Math.PI) * 20;
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2773,21 +2833,21 @@ export class Game {
         this.bossMesh.remove(castLight);
       }
     };
-    
+
     animate();
   }
 
   playBossMeleeAnimation() {
     if (!this.bossMesh) return;
-    
+
     const startTime = performance.now();
     const duration = 500;
     const arms = this.bossMesh.userData.arms;
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       if (arms) {
         if (progress < 0.3) {
           const windUp = progress / 0.3;
@@ -2803,9 +2863,9 @@ export class Game {
           arms[1].rotation.z = 0.4 - swing * 0.4;
         }
       }
-      
+
       this.bossMesh.rotation.x = Math.sin(progress * Math.PI) * 0.15;
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2816,7 +2876,7 @@ export class Game {
         this.bossMesh.rotation.x = 0;
       }
     };
-    
+
     animate();
   }
 
@@ -2833,7 +2893,7 @@ export class Game {
     if (data.targetId === this.player.id) {
       this.player.health = data.health;
       this.hud.updateHealth(data.health);
-      
+
       let angle = null;
       if (data.attackerPosition) {
         const dx = data.attackerPosition.x - this.player.position.x;
@@ -2842,38 +2902,38 @@ export class Game {
         angle = worldAngle - this.player.yaw;
       }
       this.hud.showDamageIndicator(angle);
-      
+
       if (data.hitType === 'fireball') {
         this.impactSounds.fireball.currentTime = 0;
-        this.impactSounds.fireball.play().catch(() => {});
+        this.impactSounds.fireball.play().catch(() => { });
         this.impactSounds.punch.currentTime = 0;
-        this.impactSounds.punch.play().catch(() => {});
+        this.impactSounds.punch.play().catch(() => { });
         this.startBurning();
       } else if (data.hitType === 'melee') {
         this.impactSounds.punch.currentTime = 0;
-        this.impactSounds.punch.play().catch(() => {});
+        this.impactSounds.punch.play().catch(() => { });
       } else {
         this.impactSounds.bullet.currentTime = 0;
-        this.impactSounds.bullet.play().catch(() => {});
+        this.impactSounds.bullet.play().catch(() => { });
       }
     }
-    
+
     if (data.attackerId === this.player.id) {
       const maxHp = data.maxHealth || 100;
       const hpPercent = Math.max(0, (data.health / maxHp) * 100);
       this.hud.showHitmarker(data.isHeadshot, hpPercent);
-      
+
       const targetMesh = this.remotePlayers.get(data.targetId);
       if (targetMesh && data.damage) {
         this.showDamageText(
-          targetMesh.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 
-          data.damage, 
+          targetMesh.position.clone().add(new THREE.Vector3(0, 2.5, 0)),
+          data.damage,
           data.isHeadshot,
           data.isHeadshot
         );
       }
     }
-    
+
     const mesh = this.remotePlayers.get(data.targetId);
     if (mesh) {
       mesh.userData.health = data.health;
@@ -2887,48 +2947,48 @@ export class Game {
       this.spectatingKillerName = data.killerName;
       this.hud.showDeathScreen(data.killerName);
     }
-    
+
     if (data.killerId === this.player.id) {
       if (data.isHeadshot) {
         this.weaponSystem.playHeadshotSound();
       }
-      
+
       this.weaponSystem.addKill();
-      
+
       this.player.killStreak = (this.player.killStreak || 0) + 1;
       if (this.player.killStreak >= 3) {
         this.weaponSystem.playMonsterkillSound();
       }
     }
-    
+
     if (data.playerId === this.player.id) {
       this.player.killStreak = 0;
     }
-    
+
     const mesh = this.remotePlayers.get(data.playerId);
     if (mesh) {
       mesh.userData.isDead = true;
       this.playPlayerDeathAnimation(mesh, data.isHeadshot);
     }
-    
+
     this.hud.addKillFeed(data.killerName || 'Unknown', data.victimName || 'Unknown', data.isHeadshot);
   }
 
   playPlayerDeathAnimation(playerMesh, isHeadshot) {
     if (!playerMesh || playerMesh.userData.isDying) return;
-    
+
     playerMesh.userData.isDying = true;
     const startPos = playerMesh.position.clone();
     const startRotX = playerMesh.rotation.x;
     const startRotZ = playerMesh.rotation.z;
     const startTime = performance.now();
     const duration = 800;
-    
+
     const playerColor = playerMesh.userData.color || 0xff4466;
     for (let i = 0; i < 10; i++) {
       const p = this.getParticle();
       if (!p) continue;
-      
+
       p.material.color.setHex(isHeadshot ? 0xff0000 : playerColor);
       p.material.opacity = 1;
       p.position.copy(startPos);
@@ -2936,7 +2996,7 @@ export class Game {
       p.position.x += (Math.random() - 0.5) * 0.5;
       p.position.z += (Math.random() - 0.5) * 0.5;
       p.scale.setScalar(1 + Math.random());
-      
+
       p.userData.velocity.set(
         (Math.random() - 0.5) * 4,
         2 + Math.random() * 3,
@@ -2947,18 +3007,18 @@ export class Game {
       p.visible = true;
       this.scene.add(p);
     }
-    
+
     const fallDirection = (Math.random() - 0.5) * 2;
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      
+
       playerMesh.rotation.x = startRotX + eased * (Math.PI / 2) * 0.8;
       playerMesh.rotation.z = startRotZ + eased * fallDirection * 0.5;
       playerMesh.position.y = startPos.y - eased * 0.8;
-      
+
       playerMesh.traverse(child => {
         if (child.material && !child.material._originalOpacity) {
           child.material._originalOpacity = child.material.opacity || 1;
@@ -2968,7 +3028,7 @@ export class Game {
           child.material.opacity = (1 - eased * 0.7) * (child.material._originalOpacity || 1);
         }
       });
-      
+
       if (progress < 1) {
         requestAnimationFrame(animate);
       } else {
@@ -2977,7 +3037,7 @@ export class Game {
         playerMesh.rotation.z = 0;
         playerMesh.position.y = startPos.y;
         playerMesh.userData.isDying = false;
-        
+
         playerMesh.traverse(child => {
           if (child.material && child.material._originalOpacity !== undefined) {
             child.material.opacity = child.material._originalOpacity;
@@ -2986,7 +3046,7 @@ export class Game {
         });
       }
     };
-    
+
     animate();
   }
 
@@ -3000,11 +3060,11 @@ export class Game {
       this.spectatingKillerName = null;
       this.hud.hideDeathScreen();
       this.hud.updateHealth(data.health, this.playerMaxHealth);
-      
+
       this.weaponSystem.resetAmmo();
       this.weaponSystem.weaponGroup.visible = true;
     }
-    
+
     const mesh = this.remotePlayers.get(data.playerId);
     if (mesh) {
       mesh.userData.isDead = false;
@@ -3030,13 +3090,13 @@ export class Game {
 
   animate() {
     requestAnimationFrame(() => this.animate());
-    
+
     const delta = this.clock.getDelta();
-    
+
     if (this.isRunning && this.player) {
       if (this.player.isAlive) {
         this.player.update(delta);
-        
+
         if (this.network) {
           this.network.sendPlayerUpdate({
             position: this.player.position,
@@ -3045,23 +3105,23 @@ export class Game {
             isCrouching: this.player.isCrouching
           });
         }
-        
+
         this.weaponSystem?.update(delta);
       } else {
         this.updateSpectatorCamera(delta);
       }
-      
+
       if (!this.player.isAlive) {
         this.weaponSystem.weaponGroup.visible = false;
       }
-      
+
       const forward = new THREE.Vector3(0, 0, -1);
       forward.applyQuaternion(this.camera.quaternion);
       this.weaponSystem?.updateListenerPosition(this.player.position, forward);
-      
+
       const wasInShop = this.inShopZone;
       this.inShopZone = this.world.isInShopZone(this.player.position);
-      
+
       if (this.inShopZone !== wasInShop) {
         this.hud.showShopHint(this.inShopZone && !this.shopOpen);
         if (!this.inShopZone && this.shopOpen) {
@@ -3071,13 +3131,13 @@ export class Game {
           document.body.requestPointerLock();
         }
       }
-      
+
       const teleporter = this.world.checkTeleporter(this.player.position);
       if (teleporter) {
         this.teleportPlayer(teleporter);
       }
     }
-    
+
     this.world?.update(delta);
     this.updateParticles(delta);
     this.animateRemotePlayers(delta);
@@ -3097,7 +3157,7 @@ export class Game {
       this.hud.updateSpellCooldown(Math.max(0, this.spellCooldown), this.spellCooldownMax);
     }
   }
-  
+
   updateVoiceChat() {
     if (!this.voiceChat || !this.player) return;
     this.voiceChatUpdateTimer = (this.voiceChatUpdateTimer || 0) + 1;
@@ -3108,7 +3168,7 @@ export class Game {
 
   updateSpectatorCamera(delta) {
     if (!this.spectatingKillerId) return;
-    
+
     const killerMesh = this.remotePlayers.get(this.spectatingKillerId);
     if (!killerMesh || !killerMesh.visible) {
       const players = Array.from(this.remotePlayers.values()).filter(p => p.visible);
@@ -3120,17 +3180,17 @@ export class Game {
       }
       return;
     }
-    
+
     const targetPos = killerMesh.position.clone();
     targetPos.y += 2;
-    
+
     const camOffset = new THREE.Vector3(0, 2, 5);
     camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), killerMesh.rotation.y);
-    
+
     const desiredPos = targetPos.clone().add(camOffset);
-    
+
     this.camera.position.lerp(desiredPos, delta * 5);
-    
+
     const lookTarget = targetPos.clone();
     lookTarget.y += 0.5;
     this.camera.lookAt(lookTarget);
@@ -3138,18 +3198,18 @@ export class Game {
 
   updateVisibility() {
     if (!this.player) return;
-    
+
     const maxDist = 120;
     const maxDistSq = maxDist * maxDist;
     const playerPos = this.player.position;
-    
+
     this.monsters.forEach(monster => {
       const dx = monster.position.x - playerPos.x;
       const dz = monster.position.z - playerPos.z;
       const distSq = dx * dx + dz * dz;
       monster.visible = distSq < maxDistSq && monster.userData.health > 0;
     });
-    
+
     this.remotePlayers.forEach(player => {
       if (player.userData.isDead || player.userData.isDying) {
         player.visible = false;

@@ -332,7 +332,18 @@ export class WeaponSystem {
   }
 
   startSpellCast(callback) {
-    if (this.isCastingSpell || this.isReloading || this.isSwitching) return false;
+    if (this.isCastingSpell) return false;
+    
+    // Cancel reload/switch if active
+    if (this.isReloading) {
+      this.isReloading = false;
+      this.reloadAnimProgress = 0;
+      this.reloadIndicator?.classList.remove('active');
+    }
+    if (this.isSwitching) {
+      this.isSwitching = false;
+      this.switchProgress = 0;
+    }
     
     this.isCastingSpell = true;
     this.spellCastProgress = 0;
@@ -521,11 +532,18 @@ export class WeaponSystem {
   }
 
   switchWeapon(type) {
-    if (!this.weapons[type] || this.isReloading || this.isSwitching) return;
+    if (!this.weapons[type]) return;
     if (this.currentWeapon === type) return;
     
     const hasWeapon = this.inventory.some(w => w.type === type);
     if (!hasWeapon && type !== 'pistol') return;
+    
+    // Cancel reload if active
+    if (this.isReloading) {
+      this.isReloading = false;
+      this.reloadAnimProgress = 0;
+      this.reloadIndicator?.classList.remove('active');
+    }
     
     this.stopAiming();
     this.currentWeapon = type;
@@ -536,6 +554,9 @@ export class WeaponSystem {
     this.updateAmmoHUD();
     this.updateRarityVisuals();
     this.updateKillCounter();
+    
+    // Reset fire cooldown so player can shoot immediately after switching
+    this.lastShot = 0;
     
     this.isSwitching = true;
     this.switchProgress = 0;
