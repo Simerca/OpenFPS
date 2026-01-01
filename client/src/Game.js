@@ -1845,7 +1845,6 @@ export class Game {
       const progress = Math.min(elapsed / duration, 1);
       
       projectile.position.lerpVectors(origin, target, progress);
-      projectile.position.y += Math.sin(progress * Math.PI) * 3;
       
       electricParticles.forEach((spark, i) => {
         const t = elapsed * spark.userData.speed + i;

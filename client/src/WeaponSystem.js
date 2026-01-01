@@ -1060,16 +1060,25 @@ export class WeaponSystem {
   }
 
   applyRecoil() {
-    const recoil = {
-      pistol: 0.02,
-      smg: 0.015,
-      sniper: 0.08,
-      shotgun: 0.1
+    const recoilConfig = {
+      pistol: { weapon: 0.03, camera: 0.012, horizontal: 0.003 },
+      smg: { weapon: 0.025, camera: 0.008, horizontal: 0.006 },
+      sniper: { weapon: 0.12, camera: 0.035, horizontal: 0.002 },
+      shotgun: { weapon: 0.15, camera: 0.025, horizontal: 0.008 }
     };
     
-    const recoilAmount = recoil[this.currentWeapon] || 0.02;
-    this.weaponGroup.rotation.x -= recoilAmount;
-    this.weaponGroup.position.z += 0.03;
+    const config = recoilConfig[this.currentWeapon] || recoilConfig.pistol;
+    
+    this.weaponGroup.rotation.x -= config.weapon;
+    this.weaponGroup.position.z += 0.04;
+    this.weaponGroup.rotation.z += (Math.random() - 0.5) * config.horizontal * 2;
+    
+    if (this.network?.game?.player) {
+      const player = this.network.game.player;
+      player.pitch += config.camera;
+      player.yaw += (Math.random() - 0.5) * config.horizontal;
+      player.pitch = Math.max(-Math.PI / 2 + 0.1, Math.min(Math.PI / 2 - 0.1, player.pitch));
+    }
   }
 
   updateWeaponSway(delta) {
