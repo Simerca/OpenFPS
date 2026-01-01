@@ -18,6 +18,11 @@ const gameState = new GameState();
 const monsters = new Map();
 let monsterIdCounter = 0;
 
+let worldBoss = null;
+let bossSpawnTimer = 120;
+const BOSS_SPAWN_INTERVAL = 180;
+const BOSS_WARNING_TIME = 30;
+
 function spawnMonsters() {
   const spawnPositions = [
     { x: 35, z: 35 }, { x: -35, z: 35 }, { x: 35, z: -35 }, { x: -35, z: -35 },
@@ -136,6 +141,112 @@ function respawnMonster(monster) {
 
 spawnMonsters();
 setInterval(updateMonsters, 16);
+setInterval(updateBossTimer, 1000);
+setInterval(updateBoss, 16);
+
+function spawnWorldBoss() {
+  worldBoss = {
+    id: 'world_boss',
+    position: { x: 0, y: 0, z: 0 },
+    rotation: 0,
+    health: 2000,
+    maxHealth: 2000,
+    speed: 3,
+    damage: 25,
+    target: null,
+    state: 'idle',
+    lastAttack: 0,
+    xpReward: 500,
+    coinReward: 200
+  };
+  
+  io.emit('bossSpawn', worldBoss);
+}
+
+function updateBossTimer() {
+  if (worldBoss) return;
+  
+  bossSpawnTimer--;
+  
+  if (bossSpawnTimer <= BOSS_WARNING_TIME && bossSpawnTimer > 0) {
+    io.emit('bossWarning', { timeLeft: bossSpawnTimer });
+  }
+  
+  if (bossSpawnTimer <= 0) {
+    spawnWorldBoss();
+    bossSpawnTimer = BOSS_SPAWN_INTERVAL;
+  }
+}
+
+function updateBoss() {
+  if (!worldBoss || worldBoss.health <= 0) return;
+  
+  const players = gameState.getPlayers();
+  const playerList = Object.values(players).filter(p => p.isAlive);
+  
+  let nearestPlayer = null;
+  let nearestDist = 30;
+  
+  playerList.forEach(player => {
+    const dx = player.position.x - worldBoss.position.x;
+    const dy = player.position.y - worldBoss.position.y;
+    const dz = player.position.z - worldBoss.position.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    
+    if (dist < nearestDist && Math.abs(dy) < 5) {
+      nearestDist = dist;
+      nearestPlayer = player;
+    }
+  });
+  
+  if (nearestPlayer) {
+    worldBoss.state = 'chase';
+    worldBoss.target = nearestPlayer.id;
+    
+    const dx = nearestPlayer.position.x - worldBoss.position.x;
+    const dz = nearestPlayer.position.z - worldBoss.position.z;
+    worldBoss.rotation = Math.atan2(dx, dz);
+    
+    const dy = nearestPlayer.position.y - worldBoss.position.y;
+    const canAttack = nearestDist <= 4 && Math.abs(dy) < 3;
+    
+    if (nearestDist > 4) {
+      const speed = worldBoss.speed * 0.016;
+      worldBoss.position.x += Math.sin(worldBoss.rotation) * speed;
+      worldBoss.position.z += Math.cos(worldBoss.rotation) * speed;
+    } else if (canAttack) {
+      if (!worldBoss.lastAttack || Date.now() - worldBoss.lastAttack > 1500) {
+        worldBoss.lastAttack = Date.now();
+        nearestPlayer.health -= worldBoss.damage;
+        
+        io.emit('playerHit', {
+          targetId: nearestPlayer.id,
+          damage: worldBoss.damage,
+          health: nearestPlayer.health,
+          maxHealth: nearestPlayer.maxHealth,
+          attackerId: worldBoss.id,
+          isHeadshot: false
+        });
+        
+        if (nearestPlayer.health <= 0) {
+          nearestPlayer.isAlive = false;
+          nearestPlayer.deaths++;
+          io.emit('playerDeath', {
+            playerId: nearestPlayer.id,
+            killerId: worldBoss.id,
+            killerName: 'World Boss',
+            victimName: nearestPlayer.name,
+            isHeadshot: false
+          });
+          setTimeout(() => respawnPlayer(nearestPlayer), 3000);
+        }
+      }
+    }
+  } else {
+    worldBoss.state = 'idle';
+    worldBoss.target = null;
+  }
+}
 
 let colorCounter = 0;
 
@@ -184,7 +295,9 @@ io.on('connection', (socket) => {
     shopItems: SHOP_ITEMS,
     teleporters: TELEPORTERS,
     scoreboard: getScoreboard(),
-    monsters: Object.fromEntries(monsters)
+    monsters: Object.fromEntries(monsters),
+    worldBoss: worldBoss,
+    bossTimer: bossSpawnTimer
   });
   
   socket.broadcast.emit('playerJoined', player);
@@ -256,6 +369,36 @@ io.on('connection', (socket) => {
     }
   });
   
+  socket.on('shootBoss', () => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive || !worldBoss || worldBoss.health <= 0) return;
+    
+    const weapon = WEAPONS[player.weapon];
+    const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
+    const damage = Math.floor(weapon.damage * rarityMult);
+    worldBoss.health -= damage;
+    
+    io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage });
+    
+    if (worldBoss.health <= 0) {
+      const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
+      
+      alivePlayers.forEach(p => {
+        p.xp += Math.floor(worldBoss.xpReward / alivePlayers.length);
+        p.coins += Math.floor(worldBoss.coinReward / alivePlayers.length);
+        
+        const sock = io.sockets.sockets.get(p.id);
+        if (sock) {
+          sock.emit('xpGain', { xp: p.xp, total: Math.floor(worldBoss.xpReward / alivePlayers.length), level: p.level });
+          sock.emit('coinGain', { coins: p.coins, gained: Math.floor(worldBoss.coinReward / alivePlayers.length) });
+        }
+      });
+      
+      io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
+      worldBoss = null;
+    }
+  });
+
   socket.on('shootMonster', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
@@ -264,7 +407,8 @@ io.on('connection', (socket) => {
     if (!monster || monster.health <= 0) return;
     
     const weapon = WEAPONS[player.weapon];
-    monster.health -= weapon.damage;
+    const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
+    monster.health -= Math.floor(weapon.damage * rarityMult);
     
     io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage: weapon.damage });
     
@@ -393,6 +537,8 @@ setInterval(() => {
   io.emit('gameState', {
     players: gameState.getPlayers(),
     monsters: Object.fromEntries(monsters),
+    worldBoss: worldBoss,
+    bossTimer: worldBoss ? null : bossSpawnTimer,
     timestamp: Date.now()
   });
 }, 1000 / TICK_RATE);

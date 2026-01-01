@@ -17,6 +17,9 @@ export class Game {
     this.hud = null;
     this.remotePlayers = new Map();
     this.monsters = new Map();
+    this.worldBoss = null;
+    this.bossMesh = null;
+    this.bossTimer = 0;
     this.isRunning = false;
     this.clock = new THREE.Clock();
     this.playerLevel = 1;
@@ -143,7 +146,62 @@ export class Game {
       this.network.sendBuyItem(itemId);
     });
     
+    this.setupSettings();
+    
     this.isRunning = true;
+  }
+
+  setupSettings() {
+    const settingsBtn = document.getElementById('settings-btn');
+    const settingsPanel = document.getElementById('settings-panel');
+    const crosshairSize = document.getElementById('crosshair-size');
+    const sensitivity = document.getElementById('sensitivity');
+    const colorOptions = document.querySelectorAll('.color-option');
+    const crosshair = document.getElementById('crosshair');
+    
+    const savedSize = localStorage.getItem('crosshair_size') || '16';
+    const savedColor = localStorage.getItem('crosshair_color') || '#00ffcc';
+    const savedSens = localStorage.getItem('sensitivity') || '5';
+    
+    crosshairSize.value = savedSize;
+    sensitivity.value = savedSens;
+    crosshair.style.setProperty('--crosshair-size', savedSize + 'px');
+    crosshair.style.setProperty('--crosshair-color', savedColor);
+    crosshair.style.width = savedSize + 'px';
+    crosshair.style.height = savedSize + 'px';
+    this.player.sensitivity = parseInt(savedSens) * 0.0004;
+    
+    colorOptions.forEach(opt => {
+      opt.classList.toggle('active', opt.dataset.color === savedColor);
+    });
+    
+    settingsBtn.addEventListener('click', () => {
+      settingsPanel.classList.toggle('active');
+    });
+    
+    crosshairSize.addEventListener('input', (e) => {
+      const size = e.target.value;
+      crosshair.style.setProperty('--crosshair-size', size + 'px');
+      crosshair.style.width = size + 'px';
+      crosshair.style.height = size + 'px';
+      localStorage.setItem('crosshair_size', size);
+    });
+    
+    sensitivity.addEventListener('input', (e) => {
+      const sens = e.target.value;
+      this.player.sensitivity = parseInt(sens) * 0.0004;
+      localStorage.setItem('sensitivity', sens);
+    });
+    
+    colorOptions.forEach(opt => {
+      opt.addEventListener('click', () => {
+        const color = opt.dataset.color;
+        crosshair.style.setProperty('--crosshair-color', color);
+        colorOptions.forEach(o => o.classList.remove('active'));
+        opt.classList.add('active');
+        localStorage.setItem('crosshair_color', color);
+      });
+    });
   }
 
   async lockPointer() {
@@ -206,6 +264,15 @@ export class Game {
     
     if (data.monsters) {
       Object.values(data.monsters).forEach(m => this.addMonster(m));
+    }
+    
+    if (data.worldBoss) {
+      this.onBossSpawn(data.worldBoss);
+    }
+    
+    if (data.bossTimer) {
+      this.bossTimer = data.bossTimer;
+      this.hud.updateBossTimer(data.bossTimer);
     }
   }
 

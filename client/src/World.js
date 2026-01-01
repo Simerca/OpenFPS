@@ -25,7 +25,7 @@ export class World {
   }
 
   createGround() {
-    const groundGeom = new THREE.BoxGeometry(100, 1, 100);
+    const groundGeom = new THREE.BoxGeometry(160, 1, 160);
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x3a3a4a,
       metalness: 0.3,
@@ -36,7 +36,7 @@ export class World {
     ground.receiveShadow = true;
     this.scene.add(ground);
     
-    const gridHelper = new THREE.GridHelper(100, 50, 0x00ffcc, 0x334455);
+    const gridHelper = new THREE.GridHelper(160, 80, 0x00ffcc, 0x334455);
     gridHelper.position.y = 0.01;
     this.scene.add(gridHelper);
   }
@@ -61,6 +61,16 @@ export class World {
       { pos: [0, 3, -30], size: [8, 1, 8] },
       { pos: [30, 3, 0], size: [8, 1, 8] },
       { pos: [-30, 3, 0], size: [8, 1, 8] },
+      { pos: [50, 3, 50], size: [12, 1, 12] },
+      { pos: [-50, 3, 50], size: [12, 1, 12] },
+      { pos: [50, 3, -50], size: [12, 1, 12] },
+      { pos: [-50, 3, -50], size: [12, 1, 12] },
+      { pos: [60, 5, 0], size: [10, 1, 10] },
+      { pos: [-60, 5, 0], size: [10, 1, 10] },
+      { pos: [0, 5, 60], size: [10, 1, 10] },
+      { pos: [0, 5, -55], size: [10, 1, 10] },
+      { pos: [50, 7, 50], size: [6, 1, 6] },
+      { pos: [-50, 7, -50], size: [6, 1, 6] },
     ];
     
     platforms.forEach(p => {
@@ -115,6 +125,10 @@ export class World {
       { pos: [-40, 4, 40], size: [4, 8, 4] },
       { pos: [40, 4, -40], size: [4, 8, 4] },
       { pos: [-40, 4, -40], size: [4, 8, 4] },
+      { pos: [70, 5, 70], size: [5, 10, 5] },
+      { pos: [-70, 5, 70], size: [5, 10, 5] },
+      { pos: [70, 5, -70], size: [5, 10, 5] },
+      { pos: [-70, 5, -70], size: [5, 10, 5] },
     ];
     
     towers.forEach(t => {
@@ -522,7 +536,7 @@ export class World {
       }
     }
     
-    if (feetY <= 0.1 && position.x > -50 && position.x < 50 && position.z > -50 && position.z < 50) {
+    if (feetY <= 0.1 && position.x > -80 && position.x < 80 && position.z > -80 && position.z < 80) {
       result.grounded = true;
       result.groundY = Math.max(result.groundY, 0);
     }

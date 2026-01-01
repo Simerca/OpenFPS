@@ -72,6 +72,22 @@ export class Network {
         this.game.onMonsterRespawn(data);
       });
 
+      this.socket.on('bossSpawn', (data) => {
+        this.game.onBossSpawn(data);
+      });
+
+      this.socket.on('bossHit', (data) => {
+        this.game.onBossHit(data);
+      });
+
+      this.socket.on('bossDeath', (data) => {
+        this.game.onBossDeath(data);
+      });
+
+      this.socket.on('bossWarning', (data) => {
+        this.game.onBossWarning(data);
+      });
+
       this.socket.on('xpGain', (data) => {
         this.game.onXpGain(data);
       });
@@ -152,6 +168,12 @@ export class Network {
   sendBuyItem(itemId) {
     if (this.connected) {
       this.socket.emit('buyItem', itemId);
+    }
+  }
+
+  sendShootBoss() {
+    if (this.connected) {
+      this.socket.emit('shootBoss');
     }
   }
 }

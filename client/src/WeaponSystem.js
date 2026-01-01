@@ -759,31 +759,48 @@ export class WeaponSystem {
 
   createTracer(origin, direction) {
     const muzzlePos = this.getMuzzlePosition();
+    const tracerLength = this.currentWeapon === 'sniper' ? 8 : 4;
+    const tracerWidth = this.currentWeapon === 'sniper' ? 0.03 : 0.02;
     
-    const tracerGeom = new THREE.BufferGeometry();
-    const positions = new Float32Array(6);
+    const color = this.currentWeapon === 'sniper' ? 0x00ffcc : 0xffaa00;
     
-    const end = muzzlePos.clone().add(direction.clone().multiplyScalar(150));
+    const tracerGeom = new THREE.CylinderGeometry(tracerWidth, tracerWidth, tracerLength, 6);
+    tracerGeom.rotateX(Math.PI / 2);
     
-    positions[0] = muzzlePos.x;
-    positions[1] = muzzlePos.y;
-    positions[2] = muzzlePos.z;
-    positions[3] = end.x;
-    positions[4] = end.y;
-    positions[5] = end.z;
-    
-    tracerGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    
-    const tracerMat = new THREE.LineBasicMaterial({
-      color: this.currentWeapon === 'sniper' ? 0x00ffcc : 0xffcc00,
+    const tracerMat = new THREE.MeshBasicMaterial({
+      color: color,
       transparent: true,
-      opacity: 0.9,
-      linewidth: 2
+      opacity: 1
     });
     
-    const tracer = new THREE.Line(tracerGeom, tracerMat);
+    const tracer = new THREE.Mesh(tracerGeom, tracerMat);
+    tracer.position.copy(muzzlePos);
+    tracer.lookAt(muzzlePos.clone().add(direction));
+    
+    tracer.userData = {
+      direction: direction.clone(),
+      speed: 300,
+      distance: 0,
+      maxDistance: 150
+    };
+    
     this.scene.add(tracer);
-    this.tracers.push({ line: tracer, time: 0 });
+    
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: color,
+      transparent: true,
+      opacity: 0.4
+    });
+    const glowGeom = new THREE.CylinderGeometry(tracerWidth * 3, tracerWidth * 3, tracerLength, 6);
+    glowGeom.rotateX(Math.PI / 2);
+    const glow = new THREE.Mesh(glowGeom, glowMat);
+    tracer.add(glow);
+    
+    this.tracers.push({ 
+      line: tracer, 
+      time: 0,
+      isProjectile: true
+    });
   }
 
   applyRecoil() {
@@ -838,12 +855,29 @@ export class WeaponSystem {
 
   updateTracers(delta) {
     for (let i = this.tracers.length - 1; i >= 0; i--) {
-      this.tracers[i].time += delta;
-      this.tracers[i].line.material.opacity = 1 - this.tracers[i].time * 10;
+      const t = this.tracers[i];
+      t.time += delta;
       
-      if (this.tracers[i].time > 0.1) {
-        this.scene.remove(this.tracers[i].line);
-        this.tracers.splice(i, 1);
+      if (t.isProjectile && t.line.userData) {
+        const moveAmount = t.line.userData.speed * delta;
+        t.line.position.addScaledVector(t.line.userData.direction, moveAmount);
+        t.line.userData.distance += moveAmount;
+        
+        t.line.material.opacity = 1 - (t.line.userData.distance / t.line.userData.maxDistance) * 0.5;
+        
+        if (t.line.userData.distance > t.line.userData.maxDistance) {
+          this.scene.remove(t.line);
+          t.line.geometry.dispose();
+          t.line.material.dispose();
+          this.tracers.splice(i, 1);
+        }
+      } else {
+        t.line.material.opacity = 1 - t.time * 10;
+        
+        if (t.time > 0.1) {
+          this.scene.remove(t.line);
+          this.tracers.splice(i, 1);
+        }
       }
     }
   }
@@ -951,29 +985,43 @@ export class WeaponSystem {
     const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
     const direction = new THREE.Vector3(data.direction.x, data.direction.y, data.direction.z);
     
-    const tracerGeom = new THREE.BufferGeometry();
-    const positions = new Float32Array(6);
+    const tracerLength = data.weapon === 'sniper' ? 6 : 3;
+    const tracerWidth = data.weapon === 'sniper' ? 0.025 : 0.015;
+    const color = 0xff4444;
     
-    const end = origin.clone().add(direction.clone().multiplyScalar(50));
+    const tracerGeom = new THREE.CylinderGeometry(tracerWidth, tracerWidth, tracerLength, 6);
+    tracerGeom.rotateX(Math.PI / 2);
     
-    positions[0] = origin.x;
-    positions[1] = origin.y;
-    positions[2] = origin.z;
-    positions[3] = end.x;
-    positions[4] = end.y;
-    positions[5] = end.z;
-    
-    tracerGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    
-    const tracerMat = new THREE.LineBasicMaterial({
-      color: 0xff4444,
+    const tracerMat = new THREE.MeshBasicMaterial({
+      color: color,
       transparent: true,
-      opacity: 0.6
+      opacity: 0.9
     });
     
-    const tracer = new THREE.Line(tracerGeom, tracerMat);
+    const tracer = new THREE.Mesh(tracerGeom, tracerMat);
+    tracer.position.copy(origin);
+    tracer.lookAt(origin.clone().add(direction));
+    
+    tracer.userData = {
+      direction: direction.clone(),
+      speed: 250,
+      distance: 0,
+      maxDistance: 100
+    };
+    
     this.scene.add(tracer);
-    this.tracers.push({ line: tracer, time: 0 });
+    
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: color,
+      transparent: true,
+      opacity: 0.3
+    });
+    const glowGeom = new THREE.CylinderGeometry(tracerWidth * 3, tracerWidth * 3, tracerLength, 6);
+    glowGeom.rotateX(Math.PI / 2);
+    const glow = new THREE.Mesh(glowGeom, glowMat);
+    tracer.add(glow);
+    
+    this.tracers.push({ line: tracer, time: 0, isProjectile: true });
     
     this.playSpatialSound(data.weapon, origin);
     

@@ -23,6 +23,7 @@ export class Player {
     
     this.keys = { forward: false, back: false, left: false, right: false, space: false };
     this.weaponSystem = null;
+    this.sensitivity = 0.002;
     
     this.setupControls();
   }
@@ -74,9 +75,8 @@ export class Player {
   onMouseMove(e) {
     if (!document.pointerLockElement) return;
     
-    const sensitivity = 0.002;
-    this.yaw -= e.movementX * sensitivity;
-    this.pitch -= e.movementY * sensitivity;
+    this.yaw -= e.movementX * this.sensitivity;
+    this.pitch -= e.movementY * this.sensitivity;
     this.pitch = Math.max(-Math.PI / 2 + 0.1, Math.min(Math.PI / 2 - 0.1, this.pitch));
   }
 
