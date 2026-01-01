@@ -33,6 +33,84 @@ export class Game {
     ];
     this.inShopZone = false;
     this.shopOpen = false;
+    
+    this.particlePool = [];
+    this.activeParticles = [];
+    this.damageTextPool = [];
+    this.activeDamageTexts = [];
+    this.initParticlePool();
+  }
+
+  initParticlePool() {
+    const sharedGeom = new THREE.SphereGeometry(0.05, 4, 4);
+    for (let i = 0; i < 200; i++) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1 });
+      const mesh = new THREE.Mesh(sharedGeom, mat);
+      mesh.visible = false;
+      mesh.userData.velocity = new THREE.Vector3();
+      mesh.userData.life = 0;
+      mesh.userData.maxLife = 1;
+      this.particlePool.push(mesh);
+    }
+    
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    for (let i = 0; i < 20; i++) {
+      const texture = new THREE.CanvasTexture(canvas.cloneNode());
+      const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.userData.velocity = new THREE.Vector3();
+      sprite.userData.life = 0;
+      this.damageTextPool.push(sprite);
+    }
+  }
+
+  getParticle() {
+    for (const p of this.particlePool) {
+      if (!p.visible) return p;
+    }
+    return null;
+  }
+
+  getDamageText() {
+    for (const t of this.damageTextPool) {
+      if (!t.visible) return t;
+    }
+    return null;
+  }
+
+  updateParticles(delta) {
+    for (const p of this.particlePool) {
+      if (!p.visible) continue;
+      
+      p.userData.life += delta;
+      if (p.userData.life >= p.userData.maxLife) {
+        p.visible = false;
+        this.scene.remove(p);
+        continue;
+      }
+      
+      p.userData.velocity.y -= 15 * delta;
+      p.position.addScaledVector(p.userData.velocity, delta);
+      p.material.opacity = 1 - (p.userData.life / p.userData.maxLife);
+    }
+    
+    for (const t of this.damageTextPool) {
+      if (!t.visible) continue;
+      
+      t.userData.life += delta;
+      if (t.userData.life >= 1.2) {
+        t.visible = false;
+        this.scene.remove(t);
+        continue;
+      }
+      
+      t.userData.velocity.y -= 8 * delta;
+      t.position.addScaledVector(t.userData.velocity, delta);
+      t.material.opacity = 1 - (t.userData.life / 1.2);
+    }
   }
 
   init() {
@@ -48,14 +126,22 @@ export class Game {
   }
 
   setupRenderer() {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ 
+      antialias: false,
+      powerPreference: 'high-performance'
+    });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
     document.getElementById('game-container').appendChild(this.renderer.domElement);
+    
+    setInterval(() => {
+      this.renderer.shadowMap.needsUpdate = true;
+    }, 100);
 
     window.addEventListener('resize', () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -429,75 +515,28 @@ export class Game {
   }
 
   createMonsterDeathParticles(position) {
-    const particleCount = 15;
-    const particles = [];
-    
-    for (let i = 0; i < particleCount; i++) {
-      const size = 0.1 + Math.random() * 0.15;
-      const particle = new THREE.Mesh(
-        new THREE.BoxGeometry(size, size, size),
-        new THREE.MeshBasicMaterial({
-          color: Math.random() > 0.5 ? 0x442244 : 0x220022,
-          transparent: true,
-          opacity: 1
-        })
-      );
+    for (let i = 0; i < 8; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
       
-      particle.position.copy(position);
-      particle.position.y += 0.5 + Math.random() * 0.5;
-      particle.position.x += (Math.random() - 0.5) * 0.8;
-      particle.position.z += (Math.random() - 0.5) * 0.8;
+      p.material.color.setHex(Math.random() > 0.5 ? 0x442244 : 0x220022);
+      p.material.opacity = 1;
+      p.position.copy(position);
+      p.position.y += 0.5 + Math.random() * 0.5;
+      p.position.x += (Math.random() - 0.5) * 0.6;
+      p.position.z += (Math.random() - 0.5) * 0.6;
+      p.scale.setScalar(1.5 + Math.random());
       
-      particle.userData.velocity = new THREE.Vector3(
-        (Math.random() - 0.5) * 6,
-        3 + Math.random() * 4,
-        (Math.random() - 0.5) * 6
+      p.userData.velocity.set(
+        (Math.random() - 0.5) * 5,
+        3 + Math.random() * 3,
+        (Math.random() - 0.5) * 5
       );
-      particle.userData.rotSpeed = new THREE.Vector3(
-        (Math.random() - 0.5) * 10,
-        (Math.random() - 0.5) * 10,
-        (Math.random() - 0.5) * 10
-      );
-      
-      this.scene.add(particle);
-      particles.push(particle);
+      p.userData.life = 0;
+      p.userData.maxLife = 1;
+      p.visible = true;
+      this.scene.add(p);
     }
-    
-    const startTime = performance.now();
-    const animateParticles = () => {
-      const elapsed = (performance.now() - startTime) / 1000;
-      
-      if (elapsed > 1.5) {
-        particles.forEach(p => {
-          this.scene.remove(p);
-          p.geometry.dispose();
-          p.material.dispose();
-        });
-        return;
-      }
-      
-      particles.forEach(p => {
-        p.userData.velocity.y -= 15 * 0.016;
-        p.position.addScaledVector(p.userData.velocity, 0.016);
-        p.rotation.x += p.userData.rotSpeed.x * 0.016;
-        p.rotation.y += p.userData.rotSpeed.y * 0.016;
-        p.rotation.z += p.userData.rotSpeed.z * 0.016;
-        
-        if (p.position.y < 0.05) {
-          p.position.y = 0.05;
-          p.userData.velocity.y *= -0.3;
-          p.userData.velocity.x *= 0.8;
-          p.userData.velocity.z *= 0.8;
-        }
-        
-        p.material.opacity = Math.max(0, 1 - elapsed * 0.8);
-        p.scale.multiplyScalar(0.99);
-      });
-      
-      requestAnimationFrame(animateParticles);
-    };
-    
-    animateParticles();
   }
 
   onMonsterRespawn(data) {
@@ -641,44 +680,41 @@ export class Game {
 
   playBossDeathAnimation() {
     const boss = this.bossMesh;
-    const startTime = performance.now();
+    if (!boss) return;
     
-    for (let i = 0; i < 30; i++) {
+    const bossPos = boss.position.clone();
+    
+    for (let i = 0; i < 15; i++) {
       setTimeout(() => {
-        const particle = new THREE.Mesh(
-          new THREE.BoxGeometry(0.3, 0.3, 0.3),
-          new THREE.MeshBasicMaterial({ color: Math.random() > 0.5 ? 0xff3300 : 0xffcc00, transparent: true })
+        const p = this.getParticle();
+        if (!p) return;
+        
+        p.material.color.setHex(Math.random() > 0.5 ? 0xff3300 : 0xffcc00);
+        p.material.opacity = 1;
+        p.position.copy(bossPos);
+        p.position.y += 2;
+        p.position.x += (Math.random() - 0.5) * 2;
+        p.position.z += (Math.random() - 0.5) * 2;
+        p.scale.setScalar(3 + Math.random() * 2);
+        
+        p.userData.velocity.set(
+          (Math.random() - 0.5) * 6,
+          4 + Math.random() * 4,
+          (Math.random() - 0.5) * 6
         );
-        particle.position.copy(boss.position);
-        particle.position.y += 2;
-        particle.position.x += (Math.random() - 0.5) * 3;
-        particle.position.z += (Math.random() - 0.5) * 3;
-        
-        const vel = new THREE.Vector3((Math.random() - 0.5) * 8, 5 + Math.random() * 5, (Math.random() - 0.5) * 8);
-        this.scene.add(particle);
-        
-        const animStart = performance.now();
-        const anim = () => {
-          const t = (performance.now() - animStart) / 1000;
-          if (t > 2) {
-            this.scene.remove(particle);
-            return;
-          }
-          vel.y -= 15 * 0.016;
-          particle.position.addScaledVector(vel, 0.016);
-          particle.material.opacity = 1 - t * 0.5;
-          particle.rotation.x += 0.1;
-          particle.rotation.y += 0.1;
-          requestAnimationFrame(anim);
-        };
-        anim();
-      }, i * 50);
+        p.userData.life = 0;
+        p.userData.maxLife = 1.5;
+        p.visible = true;
+        this.scene.add(p);
+      }, i * 80);
     }
     
     setTimeout(() => {
-      this.scene.remove(boss);
-      this.bossMesh = null;
-    }, 1500);
+      if (this.bossMesh) {
+        this.scene.remove(this.bossMesh);
+        this.bossMesh = null;
+      }
+    }, 1200);
   }
 
   onBossWarning(data) {
@@ -696,11 +732,15 @@ export class Game {
   }
 
   showDamageText(position, damage, isHeadshot) {
+    const sprite = this.getDamageText();
+    if (!sprite) return;
+    
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 64;
     const ctx = canvas.getContext('2d');
     
+    ctx.clearRect(0, 0, 128, 64);
     ctx.font = isHeadshot ? 'bold 48px Arial' : 'bold 36px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -712,50 +752,24 @@ export class Game {
     ctx.fillStyle = isHeadshot ? '#ffcc00' : '#ff4444';
     ctx.fillText(damage.toString(), 64, 32);
     
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.needsUpdate = true;
+    sprite.material.map.image = canvas;
+    sprite.material.map.needsUpdate = true;
+    sprite.material.opacity = 1;
     
-    const material = new THREE.SpriteMaterial({
-      map: texture,
-      transparent: true,
-      depthTest: false
-    });
-    
-    const sprite = new THREE.Sprite(material);
     sprite.scale.set(isHeadshot ? 1.5 : 1, isHeadshot ? 0.75 : 0.5, 1);
     sprite.position.copy(position);
     sprite.position.x += (Math.random() - 0.5) * 0.5;
     sprite.position.z += (Math.random() - 0.5) * 0.5;
     
-    this.scene.add(sprite);
-    
-    const startTime = performance.now();
-    const velocity = new THREE.Vector3(
+    sprite.userData.velocity.set(
       (Math.random() - 0.5) * 2,
       3 + Math.random() * 2,
       (Math.random() - 0.5) * 2
     );
+    sprite.userData.life = 0;
+    sprite.visible = true;
     
-    const animate = () => {
-      const elapsed = (performance.now() - startTime) / 1000;
-      
-      if (elapsed > 1.2) {
-        this.scene.remove(sprite);
-        texture.dispose();
-        material.dispose();
-        return;
-      }
-      
-      velocity.y -= 8 * 0.016;
-      sprite.position.addScaledVector(velocity, 0.016);
-      
-      material.opacity = 1 - (elapsed / 1.2);
-      sprite.scale.multiplyScalar(1.01);
-      
-      requestAnimationFrame(animate);
-    };
-    
-    animate();
+    this.scene.add(sprite);
   }
 
   onXpGain(data) {
@@ -1126,7 +1140,31 @@ export class Game {
     }
     
     this.world?.update(delta);
+    this.updateParticles(delta);
+    this.updateVisibility();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  updateVisibility() {
+    if (!this.player) return;
+    
+    const maxDist = 120;
+    const maxDistSq = maxDist * maxDist;
+    const playerPos = this.player.position;
+    
+    this.monsters.forEach(monster => {
+      const dx = monster.position.x - playerPos.x;
+      const dz = monster.position.z - playerPos.z;
+      const distSq = dx * dx + dz * dz;
+      monster.visible = distSq < maxDistSq && monster.userData.health > 0;
+    });
+    
+    this.remotePlayers.forEach(player => {
+      const dx = player.position.x - playerPos.x;
+      const dz = player.position.z - playerPos.z;
+      const distSq = dx * dx + dz * dz;
+      player.visible = distSq < maxDistSq;
+    });
   }
 
   getRemotePlayers() {

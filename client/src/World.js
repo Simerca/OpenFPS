@@ -204,27 +204,23 @@ export class World {
       [70, 0.25, 0], [-70, 0.25, 0], [0, 0.25, 70], [0, 0.25, -55]
     ];
     
-    decorPositions.forEach(pos => {
-      const geom = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-      const mesh = new THREE.Mesh(geom, glowMat);
+    const sharedGeom = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+    decorPositions.forEach((pos, i) => {
+      const mesh = new THREE.Mesh(sharedGeom, glowMat);
       mesh.position.set(...pos);
       this.scene.add(mesh);
       
-      const light = new THREE.PointLight(0x00ffcc, 8, 20);
-      light.position.set(pos[0], pos[1] + 1, pos[2]);
-      this.scene.add(light);
+      if (i % 3 === 0) {
+        const light = new THREE.PointLight(0x00ffcc, 6, 15);
+        light.position.set(pos[0], pos[1] + 1, pos[2]);
+        this.scene.add(light);
+      }
     });
     
     const areaLights = [
-      { pos: [0, 15, 0], color: 0xffffff, intensity: 15, distance: 60 },
-      { pos: [30, 10, 30], color: 0x88aaff, intensity: 10, distance: 40 },
-      { pos: [-30, 10, 30], color: 0x88aaff, intensity: 10, distance: 40 },
-      { pos: [30, 10, -30], color: 0xffaa88, intensity: 10, distance: 40 },
-      { pos: [-30, 10, -30], color: 0xffaa88, intensity: 10, distance: 40 },
-      { pos: [60, 12, 60], color: 0x88ffaa, intensity: 12, distance: 50 },
-      { pos: [-60, 12, 60], color: 0xffaa88, intensity: 12, distance: 50 },
-      { pos: [60, 12, -60], color: 0xffaa88, intensity: 12, distance: 50 },
-      { pos: [-60, 12, -60], color: 0x88ffaa, intensity: 12, distance: 50 },
+      { pos: [0, 18, 0], color: 0xffffff, intensity: 20, distance: 80 },
+      { pos: [50, 15, 50], color: 0x88aaff, intensity: 15, distance: 60 },
+      { pos: [-50, 15, -50], color: 0xffaa88, intensity: 15, distance: 60 },
     ];
     
     areaLights.forEach(l => {

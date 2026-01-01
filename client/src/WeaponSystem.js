@@ -30,13 +30,17 @@ export class WeaponSystem {
     this.raycaster.far = 500;
     
     this.impacts = [];
-    this.impactGeometry = new THREE.CircleGeometry(0.1, 8);
+    this.impactGeometry = new THREE.CircleGeometry(0.1, 6);
     this.impactMaterial = new THREE.MeshBasicMaterial({
       color: 0x222222,
       transparent: true,
       opacity: 0.8,
       side: THREE.DoubleSide
     });
+    
+    this.hitParticlePool = [];
+    this.hitParticleGeom = new THREE.SphereGeometry(0.04, 3, 3);
+    this.initHitParticlePool();
     
     this.scopeOverlay = document.getElementById('scope-overlay');
     this.ammoDisplay = document.getElementById('ammo-current');
@@ -164,6 +168,41 @@ export class WeaponSystem {
       listener.upX.setValueAtTime(0, this.audioContext.currentTime);
       listener.upY.setValueAtTime(1, this.audioContext.currentTime);
       listener.upZ.setValueAtTime(0, this.audioContext.currentTime);
+    }
+  }
+
+  initHitParticlePool() {
+    for (let i = 0; i < 100; i++) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1 });
+      const mesh = new THREE.Mesh(this.hitParticleGeom, mat);
+      mesh.visible = false;
+      mesh.userData = { velocity: new THREE.Vector3(), life: 0, maxLife: 0.5 };
+      this.hitParticlePool.push(mesh);
+    }
+  }
+
+  getHitParticle() {
+    for (const p of this.hitParticlePool) {
+      if (!p.visible) return p;
+    }
+    return null;
+  }
+
+  updateHitParticles(delta) {
+    for (const p of this.hitParticlePool) {
+      if (!p.visible) continue;
+      
+      p.userData.life += delta;
+      if (p.userData.life >= p.userData.maxLife) {
+        p.visible = false;
+        this.scene.remove(p);
+        continue;
+      }
+      
+      p.userData.velocity.y -= 12 * delta;
+      p.position.addScaledVector(p.userData.velocity, delta);
+      p.material.opacity = 1 - (p.userData.life / p.userData.maxLife);
+      p.scale.multiplyScalar(0.98);
     }
   }
 
@@ -448,17 +487,16 @@ export class WeaponSystem {
     this.updateWeaponSway(delta);
     this.updateImpacts(delta);
     this.updateLegendaryEffect(delta);
+    this.updateHitParticles(delta);
   }
 
   updateLegendaryEffect(delta) {
     if (this.currentRarity !== 'legendary') {
-      if (this.legendaryParticles) {
+      if (this.legendaryParticles && this.legendaryParticles.length > 0) {
         this.legendaryParticles.forEach(p => {
+          p.visible = false;
           this.weaponGroup.remove(p);
-          p.geometry.dispose();
-          p.material.dispose();
         });
-        this.legendaryParticles = [];
       }
       return;
     }
@@ -477,63 +515,46 @@ export class WeaponSystem {
     
     if (!this.legendaryParticles) {
       this.legendaryParticles = [];
+      const sharedGeom = new THREE.SphereGeometry(0.01, 4, 4);
+      for (let i = 0; i < 6; i++) {
+        const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 1 });
+        const p = new THREE.Mesh(sharedGeom, mat);
+        p.visible = false;
+        p.userData = { velocity: new THREE.Vector3(), life: 0, maxLife: 1 };
+        this.legendaryParticles.push(p);
+      }
     }
     
-    if (Math.random() < 0.3) {
-      const particleHue = (this.holoTime * 0.1 + Math.random() * 0.2) % 1;
-      const particleColor = new THREE.Color();
-      particleColor.setHSL(particleHue, 1, 0.6);
+    for (const p of this.legendaryParticles) {
+      if (!p.visible && Math.random() < 0.12 * delta * 60) {
+        p.position.set(
+          (Math.random() - 0.5) * 0.08,
+          (Math.random() - 0.5) * 0.08,
+          -0.15 + (Math.random() - 0.5) * 0.2
+        );
+        p.userData.velocity.set(0, 0.025, 0);
+        p.userData.life = 0;
+        p.userData.maxLife = 0.5 + Math.random() * 0.3;
+        p.material.opacity = 1;
+        p.scale.setScalar(1);
+        p.visible = true;
+        this.weaponGroup.add(p);
+      }
       
-      const size = 0.008 + Math.random() * 0.012;
-      const particle = new THREE.Mesh(
-        new THREE.SphereGeometry(size, 6, 6),
-        new THREE.MeshBasicMaterial({
-          color: particleColor,
-          transparent: true,
-          opacity: 1
-        })
-      );
+      if (!p.visible) continue;
       
-      particle.position.set(
-        (Math.random() - 0.5) * 0.1,
-        (Math.random() - 0.5) * 0.1,
-        -0.2 + (Math.random() - 0.5) * 0.3
-      );
-      
-      particle.userData = {
-        velocity: new THREE.Vector3(
-          (Math.random() - 0.5) * 0.02,
-          0.03 + Math.random() * 0.03,
-          (Math.random() - 0.5) * 0.02
-        ),
-        life: 0,
-        maxLife: 0.8 + Math.random() * 0.4
-      };
-      
-      this.weaponGroup.add(particle);
-      this.legendaryParticles.push(particle);
-    }
-    
-    for (let i = this.legendaryParticles.length - 1; i >= 0; i--) {
-      const p = this.legendaryParticles[i];
       p.userData.life += delta;
-      
       const lifeRatio = p.userData.life / p.userData.maxLife;
       
-      p.position.add(p.userData.velocity);
-      p.userData.velocity.y *= 0.98;
-      
+      p.position.y += p.userData.velocity.y * delta;
       p.material.opacity = 1 - lifeRatio;
-      p.scale.setScalar(1 + lifeRatio * 0.5);
       
       const newHue = (this.holoTime * 0.1 + lifeRatio * 0.3) % 1;
       p.material.color.setHSL(newHue, 1, 0.6);
       
       if (p.userData.life >= p.userData.maxLife) {
+        p.visible = false;
         this.weaponGroup.remove(p);
-        p.geometry.dispose();
-        p.material.dispose();
-        this.legendaryParticles.splice(i, 1);
       }
     }
   }
@@ -1060,53 +1081,28 @@ export class WeaponSystem {
   }
 
   createHitEffect(position, color) {
-    const particleCount = 8 + Math.floor(Math.random() * 6);
+    const particleCount = 5;
     
     for (let i = 0; i < particleCount; i++) {
-      const size = 0.03 + Math.random() * 0.05;
-      const particle = new THREE.Mesh(
-        new THREE.SphereGeometry(size, 4, 4),
-        new THREE.MeshBasicMaterial({ 
-          color: color,
-          transparent: true,
-          opacity: 1
-        })
-      );
+      const particle = this.getHitParticle();
+      if (!particle) continue;
       
+      particle.material.color.setHex(color);
+      particle.material.opacity = 1;
       particle.position.copy(position);
+      particle.scale.set(1, 1, 1);
       
-      const velocity = new THREE.Vector3(
+      particle.userData.velocity.set(
         (Math.random() - 0.5) * 4,
         Math.random() * 3,
         (Math.random() - 0.5) * 4
       );
+      particle.userData.life = 0;
+      particle.userData.maxLife = 0.4 + Math.random() * 0.2;
+      particle.visible = true;
       
       this.scene.add(particle);
-      
-      const startTime = performance.now();
-      const animate = () => {
-        const elapsed = (performance.now() - startTime) / 1000;
-        if (elapsed > 0.6) {
-          this.scene.remove(particle);
-          particle.geometry.dispose();
-          particle.material.dispose();
-          return;
-        }
-        
-        velocity.y -= 12 * 0.016;
-        particle.position.addScaledVector(velocity, 0.016);
-        particle.material.opacity = 1 - elapsed * 1.6;
-        particle.scale.multiplyScalar(0.97);
-        
-        requestAnimationFrame(animate);
-      };
-      animate();
     }
-    
-    const flash = new THREE.PointLight(color, 3, 4);
-    flash.position.copy(position);
-    this.scene.add(flash);
-    setTimeout(() => this.scene.remove(flash), 80);
   }
 }
 
