@@ -970,11 +970,18 @@ export class Game {
     let fontSize = 36;
     let color = '#ff4444';
     let scale = 1;
+    let label = null;
     
-    if (isCritical) {
+    if (isCritical && isHeadshot) {
       fontSize = 52;
       color = '#ff0000';
       scale = 1.8;
+      label = 'HEADSHOT!';
+    } else if (isCritical) {
+      fontSize = 52;
+      color = '#ff0000';
+      scale = 1.8;
+      label = 'CRITICAL!';
     } else if (isHeadshot) {
       fontSize = 48;
       color = '#ffcc00';
@@ -992,10 +999,10 @@ export class Game {
     ctx.fillStyle = color;
     ctx.fillText(damage.toString(), 64, 32);
     
-    if (isCritical) {
+    if (label) {
       ctx.font = 'bold 14px Arial';
-      ctx.fillStyle = '#ffaa00';
-      ctx.fillText('CRITICAL!', 64, 56);
+      ctx.fillStyle = isHeadshot ? '#ff6666' : '#ffaa00';
+      ctx.fillText(label, 64, 56);
     }
     
     sprite.material.map.image = canvas;
@@ -2281,7 +2288,12 @@ export class Game {
       
       const targetMesh = this.remotePlayers.get(data.targetId);
       if (targetMesh && data.damage) {
-        this.showDamageText(targetMesh.position.clone().add(new THREE.Vector3(0, 2, 0)), data.damage, data.isHeadshot);
+        this.showDamageText(
+          targetMesh.position.clone().add(new THREE.Vector3(0, 2.5, 0)), 
+          data.damage, 
+          data.isHeadshot,
+          data.isHeadshot
+        );
       }
     }
     
