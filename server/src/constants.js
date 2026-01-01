@@ -32,6 +32,16 @@ export const WEAPONS = {
     reloadTime: 2500,
     pellets: 8,
     spread: 0.15
+  },
+  rocket: {
+    name: 'Rocket Launcher',
+    damage: 120,
+    fireRate: 1800,
+    range: 200,
+    ammo: 4,
+    reloadTime: 3500,
+    explosionRadius: 8,
+    projectileSpeed: 45
   }
 };
 
@@ -50,10 +60,13 @@ export const SHOP_ITEMS = [
   { id: 'sniper_legendary', type: 'sniper', rarity: 'legendary', price: 600, name: 'Sniper Legendary', category: 'weapon' },
   { id: 'shotgun_rare', type: 'shotgun', rarity: 'rare', price: 350, name: 'Shotgun Rare', category: 'weapon' },
   { id: 'shotgun_legendary', type: 'shotgun', rarity: 'legendary', price: 700, name: 'Shotgun Legendary', category: 'weapon' },
+  { id: 'rocket_rare', type: 'rocket', rarity: 'rare', price: 500, name: 'Rocket Rare', category: 'weapon' },
+  { id: 'rocket_legendary', type: 'rocket', rarity: 'legendary', price: 900, name: 'Rocket Legendary', category: 'weapon' },
   { id: 'ammo_pistol', type: 'pistol', price: 15, name: 'Pistol Ammo x24', amount: 24, category: 'ammo' },
   { id: 'ammo_smg', type: 'smg', price: 20, name: 'SMG Ammo x60', amount: 60, category: 'ammo' },
   { id: 'ammo_sniper', type: 'sniper', price: 25, name: 'Sniper Ammo x10', amount: 10, category: 'ammo' },
-  { id: 'ammo_shotgun', type: 'shotgun', price: 30, name: 'Shotgun Ammo x12', amount: 12, category: 'ammo' }
+  { id: 'ammo_shotgun', type: 'shotgun', price: 30, name: 'Shotgun Ammo x12', amount: 12, category: 'ammo' },
+  { id: 'ammo_rocket', type: 'rocket', price: 50, name: 'Rocket Ammo x8', amount: 8, category: 'ammo' }
 ];
 
 export const SHOP_ZONE = { x: 0, y: 2, z: -120, radius: 10 };

@@ -138,6 +138,10 @@ export class Network {
         this.game.onPlayerShot(data);
       });
 
+      this.socket.on('rocketExplosion', (data) => {
+        this.game.onRocketExplosion(data);
+      });
+
       this.socket.on('playerHit', (data) => {
         this.game.onPlayerHit(data);
       });
@@ -206,6 +210,12 @@ export class Network {
   sendShootBoss(isWeakSpot = false) {
     if (this.connected) {
       this.socket.emit('shootBoss', { isWeakSpot });
+    }
+  }
+
+  sendRocketExplosion(data) {
+    if (this.connected) {
+      this.socket.emit('rocketExplosion', data);
     }
   }
 

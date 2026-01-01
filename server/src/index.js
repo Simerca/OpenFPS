@@ -941,7 +941,8 @@ io.on('connection', (socket) => {
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
       { type: 'sniper', rarity: 'common' },
-      { type: 'shotgun', rarity: 'common' }
+      { type: 'shotgun', rarity: 'common' },
+      { type: 'rocket', rarity: 'common' }
     ]
   };
   
@@ -1061,6 +1062,155 @@ io.on('connection', (socket) => {
       
       io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
       worldBoss = null;
+    }
+  });
+
+  socket.on('rocketExplosion', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    const weapon = WEAPONS.rocket;
+    if (!weapon) return;
+    
+    const explosionPos = { x: data.x, y: data.y, z: data.z };
+    const radius = data.radius || weapon.explosionRadius;
+    const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
+    const baseDamage = weapon.damage * rarityMult;
+    
+    io.emit('rocketExplosion', { 
+      x: explosionPos.x, 
+      y: explosionPos.y, 
+      z: explosionPos.z, 
+      radius,
+      shooterId: socket.id
+    });
+    
+    Object.values(gameState.getPlayers()).forEach(target => {
+      if (target.id === socket.id || !target.isAlive || isInShopZone(target.position)) return;
+      
+      const dx = target.position.x - explosionPos.x;
+      const dy = target.position.y - explosionPos.y;
+      const dz = target.position.z - explosionPos.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      
+      if (dist <= radius) {
+        const falloff = 1 - (dist / radius);
+        const damage = Math.floor(baseDamage * falloff);
+        
+        if (damage > 0) {
+          target.health -= damage;
+          
+          io.emit('playerHit', {
+            targetId: target.id,
+            damage,
+            health: target.health,
+            maxHealth: target.maxHealth,
+            attackerId: socket.id,
+            attackerPosition: explosionPos,
+            isHeadshot: false,
+            hitType: 'explosion'
+          });
+          
+          if (target.health <= 0) {
+            target.isAlive = false;
+            target.deaths++;
+            target.killStreak = 0;
+            
+            const killer = gameState.getPlayer(socket.id);
+            if (killer && killer.id !== target.id) {
+              killer.kills++;
+            }
+            
+            io.emit('playerDeath', {
+              playerId: target.id,
+              killerId: socket.id,
+              killerName: player.name,
+              victimName: target.name,
+              isHeadshot: false
+            });
+            
+            io.emit('scoreUpdate', getScoreboard());
+            setTimeout(() => respawnPlayer(target), 3000);
+          }
+        }
+      }
+    });
+    
+    monsters.forEach(monster => {
+      if (monster.health <= 0) return;
+      
+      const dx = monster.position.x - explosionPos.x;
+      const dy = monster.position.y - explosionPos.y;
+      const dz = monster.position.z - explosionPos.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      
+      if (dist <= radius) {
+        const falloff = 1 - (dist / radius);
+        const damage = Math.floor(baseDamage * falloff);
+        
+        if (damage > 0) {
+          monster.health -= damage;
+          io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage });
+          
+          if (monster.health <= 0) {
+            player.xp += monster.xpReward;
+            player.coins += monster.coinReward;
+            
+            socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
+            socket.emit('coinGain', { coins: player.coins, gained: monster.coinReward });
+            
+            const xpNeeded = 100 * Math.pow(1.5, player.level - 1);
+            if (player.xp >= xpNeeded) {
+              player.level++;
+              player.xp -= xpNeeded;
+              player.maxHealth += 10;
+              player.health = player.maxHealth;
+              socket.emit('levelUp', { level: player.level, maxHealth: player.maxHealth });
+            }
+            
+            io.emit('monsterDeath', { id: monster.id });
+            
+            setTimeout(() => {
+              monster.health = monster.maxHealth;
+              monster.position = { ...monster.spawnPoint };
+              io.emit('monsterRespawn', { id: monster.id, position: monster.position, health: monster.health });
+            }, 10000);
+          }
+        }
+      }
+    });
+    
+    if (worldBoss && worldBoss.health > 0) {
+      const dx = worldBoss.position.x - explosionPos.x;
+      const dy = worldBoss.position.y - explosionPos.y;
+      const dz = worldBoss.position.z - explosionPos.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      
+      if (dist <= radius + 5) {
+        const falloff = Math.max(0.3, 1 - (dist / (radius + 5)));
+        const damage = Math.floor(baseDamage * falloff);
+        
+        worldBoss.health -= damage;
+        io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot: false });
+        
+        if (worldBoss.health <= 0) {
+          const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
+          
+          alivePlayers.forEach(p => {
+            p.xp += Math.floor(worldBoss.xpReward / alivePlayers.length);
+            p.coins += Math.floor(worldBoss.coinReward / alivePlayers.length);
+            
+            const sock = io.sockets.sockets.get(p.id);
+            if (sock) {
+              sock.emit('xpGain', { xp: p.xp, total: Math.floor(worldBoss.xpReward / alivePlayers.length), level: p.level });
+              sock.emit('coinGain', { coins: p.coins, gained: Math.floor(worldBoss.coinReward / alivePlayers.length) });
+            }
+          });
+          
+          io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
+          worldBoss = null;
+        }
+      }
     }
   });
 

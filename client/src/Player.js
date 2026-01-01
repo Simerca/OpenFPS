@@ -40,7 +40,7 @@ export class Player {
     document.addEventListener('mouseup', (e) => this.onMouseUp(e));
     document.addEventListener('wheel', (e) => this.onWheel(e));
     
-    this.weaponList = ['pistol', 'smg', 'sniper', 'shotgun'];
+    this.weaponList = ['pistol', 'smg', 'sniper', 'shotgun', 'rocket'];
     this.currentWeaponIndex = 0;
   }
 
@@ -76,6 +76,7 @@ export class Player {
     if (e.code === 'Digit2') { this.currentWeaponIndex = 1; this.weaponSystem?.switchWeapon('smg'); }
     if (e.code === 'Digit3') { this.currentWeaponIndex = 2; this.weaponSystem?.switchWeapon('sniper'); }
     if (e.code === 'Digit4') { this.currentWeaponIndex = 3; this.weaponSystem?.switchWeapon('shotgun'); }
+    if (e.code === 'Digit5') { this.currentWeaponIndex = 4; this.weaponSystem?.switchWeapon('rocket'); }
     if (e.code === 'KeyR') this.weaponSystem?.reload();
     if (e.code === 'Tab') {
       e.preventDefault();

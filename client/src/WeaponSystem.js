@@ -19,11 +19,12 @@ export class WeaponSystem {
       pistol: { current: 12, reserve: 48 },
       smg: { current: 30, reserve: 120 },
       sniper: { current: 5, reserve: 20 },
-      shotgun: { current: 6, reserve: 24 }
+      shotgun: { current: 6, reserve: 24 },
+      rocket: { current: 4, reserve: 12 }
     };
     
     this.defaultFOV = 75;
-    this.aimFOV = { pistol: 65, smg: 60, sniper: 25, shotgun: 55 };
+    this.aimFOV = { pistol: 65, smg: 60, sniper: 25, shotgun: 55, rocket: 60 };
     this.currentFOV = this.defaultFOV;
     this.targetFOV = this.defaultFOV;
     
@@ -53,6 +54,8 @@ export class WeaponSystem {
       smg: new Audio('/src/Sound/assault-rifle.mp3'),
       sniper: new Audio('/src/Sound/sniper.mp3'),
       shotgun: new Audio('/src/Sound/shotgun.mp3'),
+      rocket: new Audio('/src/Sound/rocket.mp3'),
+      explosion: new Audio('/src/Sound/explosion.mp3'),
       headshot: new Audio('/src/Sound/headshot.wav'),
       monsterkill: new Audio('/src/Sound/monsterkill.wav'),
       reload: new Audio('/src/Sound/reload.wav')
@@ -73,12 +76,17 @@ export class WeaponSystem {
     this.weaponBasePos = { x: 0.25, y: -0.2, z: -0.5 };
     this.weaponBaseRot = { x: 0, y: 0, z: 0 };
     
+    this.isSwitching = false;
+    this.switchProgress = 0;
+    this.switchDuration = 0.35;
+    
     this.currentRarity = 'common';
     this.inventory = [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
       { type: 'sniper', rarity: 'common' },
-      { type: 'shotgun', rarity: 'common' }
+      { type: 'shotgun', rarity: 'common' },
+      { type: 'rocket', rarity: 'common' }
     ];
     this.rarityColors = {
       common: 0x888888,
@@ -91,7 +99,8 @@ export class WeaponSystem {
       pistol: 0,
       smg: 0,
       sniper: 0,
-      shotgun: 0
+      shotgun: 0,
+      rocket: 0
     };
     
     this.isCastingSpell = false;
@@ -120,7 +129,9 @@ export class WeaponSystem {
       pistol: '/src/Sound/pistol.mp3',
       smg: '/src/Sound/assault-rifle.mp3',
       sniper: '/src/Sound/sniper.mp3',
-      shotgun: '/src/Sound/shotgun.mp3'
+      shotgun: '/src/Sound/shotgun.mp3',
+      rocket: '/src/Sound/rocket.mp3',
+      explosion: '/src/Sound/explosion.mp3'
     };
     
     for (const [name, url] of Object.entries(soundFiles)) {
@@ -318,7 +329,7 @@ export class WeaponSystem {
   }
 
   startSpellCast(callback) {
-    if (this.isCastingSpell || this.isReloading) return false;
+    if (this.isCastingSpell || this.isReloading || this.isSwitching) return false;
     
     this.isCastingSpell = true;
     this.spellCastProgress = 0;
@@ -507,7 +518,8 @@ export class WeaponSystem {
   }
 
   switchWeapon(type) {
-    if (!this.weapons[type] || this.isReloading) return;
+    if (!this.weapons[type] || this.isReloading || this.isSwitching) return;
+    if (this.currentWeapon === type) return;
     
     const hasWeapon = this.inventory.some(w => w.type === type);
     if (!hasWeapon && type !== 'pistol') return;
@@ -521,6 +533,12 @@ export class WeaponSystem {
     this.updateAmmoHUD();
     this.updateRarityVisuals();
     this.updateKillCounter();
+    
+    this.isSwitching = true;
+    this.switchProgress = 0;
+    this.weaponGroup.position.y = this.weaponBasePos.y - 0.6;
+    this.weaponGroup.rotation.x = 0.4;
+    this.weaponGroup.rotation.z = -0.2;
   }
 
   updateRarityVisuals() {
@@ -547,7 +565,7 @@ export class WeaponSystem {
   }
 
   reload() {
-    if (this.isReloading) return;
+    if (this.isReloading || this.isSwitching) return;
     
     const ammoData = this.ammo[this.currentWeapon];
     const weaponData = this.weapons[this.currentWeapon];
@@ -587,7 +605,8 @@ export class WeaponSystem {
       pistol: { current: 12, reserve: 48 },
       smg: { current: 30, reserve: 120 },
       sniper: { current: 5, reserve: 20 },
-      shotgun: { current: 6, reserve: 24 }
+      shotgun: { current: 6, reserve: 24 },
+      rocket: { current: 4, reserve: 12 }
     };
     this.currentWeapon = 'pistol';
     this.currentRarity = this.getBestRarity('pistol');
@@ -604,7 +623,8 @@ export class WeaponSystem {
       pistol: { x: 1, y: 1, z: 1 },
       smg: { x: 1.2, y: 0.9, z: 1.5 },
       sniper: { x: 0.8, y: 0.8, z: 2.5 },
-      shotgun: { x: 1.4, y: 1.2, z: 1.8 }
+      shotgun: { x: 1.4, y: 1.2, z: 1.8 },
+      rocket: { x: 1.6, y: 1.4, z: 2.2 }
     };
     
     const scale = scales[this.currentWeapon] || { x: 1, y: 1, z: 1 };
@@ -636,7 +656,8 @@ export class WeaponSystem {
         (i === 0 && this.currentWeapon === 'pistol') ||
         (i === 1 && this.currentWeapon === 'smg') ||
         (i === 2 && this.currentWeapon === 'sniper') ||
-        (i === 3 && this.currentWeapon === 'shotgun')
+        (i === 3 && this.currentWeapon === 'shotgun') ||
+        (i === 4 && this.currentWeapon === 'rocket')
       );
     });
   }
@@ -679,6 +700,7 @@ export class WeaponSystem {
     this.updateLegendaryEffect(delta);
     this.updateHitParticles(delta);
     this.updateSpellCast(delta);
+    this.updateRockets(delta);
   }
 
   updateLegendaryEffect(delta) {
@@ -758,7 +780,7 @@ export class WeaponSystem {
   }
 
   tryShoot() {
-    if (this.isReloading) return;
+    if (this.isReloading || this.isSwitching) return;
     
     const weapon = this.weapons[this.currentWeapon];
     if (!weapon) return;
@@ -775,7 +797,9 @@ export class WeaponSystem {
     this.lastShot = now;
     ammoData.current--;
     this.updateAmmoHUD();
-    this.playSound();
+    if (this.currentWeapon !== 'rocket') {
+      this.playSound();
+    }
     this.shoot();
   }
 
@@ -798,6 +822,14 @@ export class WeaponSystem {
 
   shoot() {
     const weapon = this.weapons[this.currentWeapon];
+    
+    if (this.currentWeapon === 'rocket') {
+      this.fireRocket();
+      this.createMuzzleFlash();
+      this.applyRecoil();
+      return;
+    }
+    
     const pellets = weapon?.pellets || 1;
     const spread = weapon?.spread || 0;
     
@@ -934,6 +966,269 @@ export class WeaponSystem {
     this.applyRecoil();
   }
 
+  fireRocket() {
+    const origin = this.getMuzzlePosition();
+    const direction = new THREE.Vector3(0, 0, -1);
+    direction.applyQuaternion(this.camera.quaternion);
+    direction.normalize();
+    
+    const rocket = new THREE.Group();
+    
+    const bodyGeom = new THREE.CylinderGeometry(0.08, 0.1, 0.5, 8);
+    bodyGeom.rotateX(Math.PI / 2);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.3 });
+    const body = new THREE.Mesh(bodyGeom, bodyMat);
+    rocket.add(body);
+    
+    const tipGeom = new THREE.ConeGeometry(0.08, 0.15, 8);
+    tipGeom.rotateX(-Math.PI / 2);
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0xff4400, emissive: 0xff2200, emissiveIntensity: 0.5 });
+    const tip = new THREE.Mesh(tipGeom, tipMat);
+    tip.position.z = -0.32;
+    rocket.add(tip);
+    
+    const flameGeom = new THREE.ConeGeometry(0.06, 0.3, 8);
+    flameGeom.rotateX(Math.PI / 2);
+    const flameMat = new THREE.MeshBasicMaterial({ 
+      color: 0xff6600, 
+      transparent: true, 
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending
+    });
+    const flame = new THREE.Mesh(flameGeom, flameMat);
+    flame.position.z = 0.4;
+    rocket.add(flame);
+    
+    const light = new THREE.PointLight(0xff4400, 3, 8);
+    light.position.z = 0.3;
+    rocket.add(light);
+    
+    rocket.position.copy(origin);
+    rocket.lookAt(origin.clone().add(direction));
+    this.scene.add(rocket);
+    
+    const weapon = this.weapons.rocket;
+    const speed = weapon?.projectileSpeed || 45;
+    const explosionRadius = weapon?.explosionRadius || 8;
+    
+    const rocketSound = this.sounds.rocket.cloneNode();
+    rocketSound.volume = 0.5;
+    rocketSound.play().catch(() => {});
+    
+    rocket.userData = {
+      direction: direction.clone(),
+      speed: speed,
+      explosionRadius: explosionRadius,
+      startTime: performance.now(),
+      maxLifetime: 5000,
+      sound: rocketSound
+    };
+    
+    if (!this.rockets) this.rockets = [];
+    this.rockets.push(rocket);
+    
+    this.network.sendShoot({
+      origin: { x: origin.x, y: origin.y, z: origin.z },
+      direction: { x: direction.x, y: direction.y, z: direction.z },
+      isRocket: true
+    });
+  }
+
+  updateRockets(delta) {
+    if (!this.rockets) return;
+    
+    const now = performance.now();
+    
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const rocket = this.rockets[i];
+      const data = rocket.userData;
+      
+      if (now - data.startTime > data.maxLifetime) {
+        if (data.sound) { data.sound.pause(); data.sound.currentTime = 0; }
+        this.scene.remove(rocket);
+        this.rockets.splice(i, 1);
+        continue;
+      }
+      
+      const moveAmount = data.speed * delta;
+      rocket.position.addScaledVector(data.direction, moveAmount);
+      
+      const flame = rocket.children.find(c => c.material?.blending === THREE.AdditiveBlending);
+      if (flame) {
+        flame.scale.setScalar(0.8 + Math.random() * 0.4);
+      }
+      
+      const raycaster = new THREE.Raycaster(rocket.position, data.direction, 0, moveAmount + 0.5);
+      const worldObjects = this.scene.children.filter(obj => 
+        obj.isMesh && obj !== rocket && !rocket.children.includes(obj)
+      );
+      const intersects = raycaster.intersectObjects(worldObjects, true);
+      
+      if (intersects.length > 0) {
+        if (data.sound) { data.sound.pause(); data.sound.currentTime = 0; }
+        this.createRocketExplosion(rocket.position, data.explosionRadius);
+        this.scene.remove(rocket);
+        this.rockets.splice(i, 1);
+        
+        this.network.sendRocketExplosion({
+          x: rocket.position.x,
+          y: rocket.position.y,
+          z: rocket.position.z,
+          radius: data.explosionRadius
+        });
+        continue;
+      }
+      
+      const remotePlayers = this.network.game.getRemotePlayers();
+      const playerMeshes = [];
+      remotePlayers.forEach(mesh => {
+        mesh.traverse(child => {
+          if (child.isMesh) playerMeshes.push(child);
+        });
+      });
+      
+      const monsterMeshes = [];
+      this.network.game.monsters.forEach(mesh => {
+        if (mesh.visible) {
+          mesh.children.forEach(child => {
+            if (child.isMesh) monsterMeshes.push(child);
+          });
+        }
+      });
+      
+      const bossTargets = [];
+      if (this.network.game.bossMesh?.visible) {
+        this.network.game.bossMesh.children.forEach(child => {
+          if (child.isMesh) bossTargets.push(child);
+        });
+      }
+      
+      const allTargets = [...playerMeshes, ...monsterMeshes, ...bossTargets];
+      const targetIntersects = raycaster.intersectObjects(allTargets, false);
+      
+      if (targetIntersects.length > 0) {
+        if (data.sound) { data.sound.pause(); data.sound.currentTime = 0; }
+        this.createRocketExplosion(rocket.position, data.explosionRadius);
+        this.scene.remove(rocket);
+        this.rockets.splice(i, 1);
+        
+        this.network.sendRocketExplosion({
+          x: rocket.position.x,
+          y: rocket.position.y,
+          z: rocket.position.z,
+          radius: data.explosionRadius
+        });
+      }
+    }
+  }
+
+  createRocketExplosion(position, radius) {
+    this.playSpatialSound('explosion', position);
+    
+    const explosion = new THREE.Group();
+    
+    const coreGeom = new THREE.SphereGeometry(radius * 0.3, 16, 16);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffff00,
+      transparent: true,
+      opacity: 1
+    });
+    const core = new THREE.Mesh(coreGeom, coreMat);
+    explosion.add(core);
+    
+    const fireGeom = new THREE.SphereGeometry(radius * 0.6, 12, 12);
+    const fireMat = new THREE.MeshBasicMaterial({
+      color: 0xff6600,
+      transparent: true,
+      opacity: 0.8
+    });
+    const fire = new THREE.Mesh(fireGeom, fireMat);
+    explosion.add(fire);
+    
+    const smokeGeom = new THREE.SphereGeometry(radius * 0.8, 10, 10);
+    const smokeMat = new THREE.MeshBasicMaterial({
+      color: 0x333333,
+      transparent: true,
+      opacity: 0.5
+    });
+    const smoke = new THREE.Mesh(smokeGeom, smokeMat);
+    explosion.add(smoke);
+    
+    const light = new THREE.PointLight(0xff4400, 20, radius * 3);
+    explosion.add(light);
+    
+    explosion.position.copy(position);
+    this.scene.add(explosion);
+    
+    const startTime = performance.now();
+    const duration = 500;
+    
+    const animateExplosion = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = elapsed / duration;
+      
+      if (progress >= 1) {
+        this.scene.remove(explosion);
+        return;
+      }
+      
+      const scale = 1 + progress * 2;
+      core.scale.setScalar(scale);
+      fire.scale.setScalar(scale * 1.2);
+      smoke.scale.setScalar(scale * 1.5);
+      
+      core.material.opacity = 1 - progress;
+      fire.material.opacity = 0.8 * (1 - progress);
+      smoke.material.opacity = 0.5 * (1 - progress * 0.5);
+      
+      light.intensity = 20 * (1 - progress);
+      
+      requestAnimationFrame(animateExplosion);
+    };
+    
+    animateExplosion();
+    
+    for (let i = 0; i < 20; i++) {
+      const particleGeom = new THREE.SphereGeometry(0.1 + Math.random() * 0.15, 6, 6);
+      const particleMat = new THREE.MeshBasicMaterial({
+        color: Math.random() > 0.5 ? 0xff4400 : 0xffaa00,
+        transparent: true,
+        opacity: 1
+      });
+      const particle = new THREE.Mesh(particleGeom, particleMat);
+      particle.position.copy(position);
+      
+      const velocity = new THREE.Vector3(
+        (Math.random() - 0.5) * 15,
+        Math.random() * 10 + 5,
+        (Math.random() - 0.5) * 15
+      );
+      
+      this.scene.add(particle);
+      
+      const particleStart = performance.now();
+      const particleDuration = 800 + Math.random() * 400;
+      
+      const animateParticle = () => {
+        const t = (performance.now() - particleStart) / particleDuration;
+        
+        if (t >= 1) {
+          this.scene.remove(particle);
+          return;
+        }
+        
+        velocity.y -= 20 * (1/60);
+        particle.position.addScaledVector(velocity, 1/60);
+        particle.material.opacity = 1 - t;
+        particle.scale.setScalar(1 - t * 0.5);
+        
+        requestAnimationFrame(animateParticle);
+      };
+      
+      animateParticle();
+    }
+  }
+
   createMuzzleFlash() {
     const muzzlePos = this.getMuzzlePosition();
     
@@ -1004,6 +1299,9 @@ export class WeaponSystem {
       muzzleLocal.z = -1.4;
     } else if (this.currentWeapon === 'shotgun') {
       muzzleLocal.z = -1.5;
+    } else if (this.currentWeapon === 'rocket') {
+      muzzleLocal.z = -1.6;
+      muzzleLocal.y = 0;
     }
     
     const muzzleWorld = muzzleLocal.clone();
@@ -1064,7 +1362,8 @@ export class WeaponSystem {
       pistol: { weapon: 0.03, camera: 0.012, horizontal: 0.003 },
       smg: { weapon: 0.025, camera: 0.008, horizontal: 0.006 },
       sniper: { weapon: 0.12, camera: 0.035, horizontal: 0.002 },
-      shotgun: { weapon: 0.15, camera: 0.025, horizontal: 0.008 }
+      shotgun: { weapon: 0.15, camera: 0.025, horizontal: 0.008 },
+      rocket: { weapon: 0.18, camera: 0.04, horizontal: 0.005 }
     };
     
     const config = recoilConfig[this.currentWeapon] || recoilConfig.pistol;
@@ -1088,7 +1387,22 @@ export class WeaponSystem {
     if (isNaN(this.weaponGroup.position.y)) this.weaponGroup.position.y = this.weaponBasePos.y;
     if (isNaN(this.weaponGroup.position.z)) this.weaponGroup.position.z = this.weaponBasePos.z;
     
-    if (this.isReloading) {
+    if (this.isSwitching) {
+      this.switchProgress += delta;
+      const t = Math.min(this.switchProgress / this.switchDuration, 1);
+      const ease = this.easeOutBack(t);
+      
+      this.weaponGroup.position.y = this.weaponBasePos.y - 0.6 * (1 - ease);
+      this.weaponGroup.rotation.x = 0.4 * (1 - ease);
+      this.weaponGroup.rotation.z = -0.2 * (1 - ease);
+      
+      if (t >= 1) {
+        this.isSwitching = false;
+        this.weaponGroup.position.y = this.weaponBasePos.y;
+        this.weaponGroup.rotation.x = 0;
+        this.weaponGroup.rotation.z = 0;
+      }
+    } else if (this.isReloading) {
       this.reloadAnimProgress += delta;
       const t = this.reloadAnimProgress / this.reloadAnimDuration;
       
@@ -1124,6 +1438,12 @@ export class WeaponSystem {
 
   easeInQuad(t) {
     return t * t;
+  }
+
+  easeOutBack(t) {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
   }
 
   updateTracers(delta) {

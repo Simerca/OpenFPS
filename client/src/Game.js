@@ -2687,6 +2687,13 @@ export class Game {
     }
   }
 
+  onRocketExplosion(data) {
+    if (data.shooterId !== this.player.id) {
+      const position = new THREE.Vector3(data.x, data.y, data.z);
+      this.weaponSystem.createRocketExplosion(position, data.radius);
+    }
+  }
+
   animate() {
     requestAnimationFrame(() => this.animate());
     
