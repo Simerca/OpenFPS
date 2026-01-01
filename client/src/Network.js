@@ -1,0 +1,108 @@
+import { io } from 'socket.io-client';
+
+export class Network {
+  constructor(game) {
+    this.game = game;
+    this.socket = null;
+    this.connected = false;
+  }
+
+  connect(playerName) {
+    return new Promise((resolve, reject) => {
+      const serverUrl = window.location.hostname === 'localhost' 
+        ? 'http://localhost:3001' 
+        : `http://${window.location.hostname}:3001`;
+      
+      this.socket = io(serverUrl, {
+        transports: ['websocket'],
+        query: { name: playerName }
+      });
+
+      this.socket.on('connect', () => {
+        console.log('Connected to server');
+        this.connected = true;
+        resolve();
+      });
+
+      this.socket.on('connect_error', (err) => {
+        console.error('Connection error:', err);
+        reject(err);
+      });
+
+      this.socket.on('init', (data) => {
+        this.game.onPlayerInit(data);
+      });
+
+      this.socket.on('playerJoined', (player) => {
+        this.game.addRemotePlayer(player);
+        this.game.hud.updatePlayerCount(this.game.remotePlayers.size + 1);
+      });
+
+      this.socket.on('playerLeft', (playerId) => {
+        this.game.removeRemotePlayer(playerId);
+      });
+
+      this.socket.on('gameState', (state) => {
+        Object.entries(state.players).forEach(([id, data]) => {
+          if (id !== this.game.player?.id) {
+            if (!this.game.remotePlayers.has(id)) {
+              this.game.addRemotePlayer(data);
+            } else {
+              this.game.updateRemotePlayer(id, data);
+            }
+          }
+        });
+      });
+
+      this.socket.on('weaponSwitch', (data) => {
+        if (data.playerId !== this.game.player?.id) {
+          this.game.onRemoteWeaponSwitch(data);
+        }
+      });
+
+      this.socket.on('playerShot', (data) => {
+        this.game.onPlayerShot(data);
+      });
+
+      this.socket.on('playerHit', (data) => {
+        this.game.onPlayerHit(data);
+      });
+
+      this.socket.on('playerDeath', (data) => {
+        this.game.onPlayerDeath(data);
+      });
+
+      this.socket.on('playerRespawn', (data) => {
+        this.game.onPlayerRespawn(data);
+      });
+
+      this.socket.on('scoreUpdate', (data) => {
+        this.game.onScoreUpdate(data);
+      });
+
+      this.socket.on('disconnect', () => {
+        console.log('Disconnected from server');
+        this.connected = false;
+      });
+    });
+  }
+
+  sendPlayerUpdate(data) {
+    if (this.connected) {
+      this.socket.emit('playerUpdate', data);
+    }
+  }
+
+  sendShoot(data) {
+    if (this.connected) {
+      this.socket.emit('shoot', data);
+    }
+  }
+
+  sendWeaponSwitch(weapon) {
+    if (this.connected) {
+      this.socket.emit('switchWeapon', weapon);
+    }
+  }
+}
+

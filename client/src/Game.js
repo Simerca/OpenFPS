@@ -1,0 +1,407 @@
+import * as THREE from 'three';
+import { Network } from './Network.js';
+import { Player } from './Player.js';
+import { World } from './World.js';
+import { WeaponSystem } from './WeaponSystem.js';
+import { HUD } from './HUD.js';
+
+export class Game {
+  constructor() {
+    this.scene = null;
+    this.camera = null;
+    this.renderer = null;
+    this.network = null;
+    this.player = null;
+    this.world = null;
+    this.weaponSystem = null;
+    this.hud = null;
+    this.remotePlayers = new Map();
+    this.isRunning = false;
+    this.clock = new THREE.Clock();
+  }
+
+  init() {
+    this.setupRenderer();
+    this.setupScene();
+    this.setupLighting();
+    
+    this.world = new World(this.scene);
+    this.hud = new HUD();
+    
+    this.setupStartScreen();
+    this.animate();
+  }
+
+  setupRenderer() {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.2;
+    document.getElementById('game-container').appendChild(this.renderer.domElement);
+
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  }
+
+  setupScene() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x1a1a2e);
+    this.scene.fog = new THREE.Fog(0x1a1a2e, 80, 250);
+    
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    this.camera.position.set(0, 2, 0);
+  }
+
+  setupLighting() {
+    const ambient = new THREE.AmbientLight(0x8899bb, 1.2);
+    this.scene.add(ambient);
+
+    const mainLight = new THREE.DirectionalLight(0xffffff, 2);
+    mainLight.position.set(50, 100, 50);
+    mainLight.castShadow = true;
+    mainLight.shadow.mapSize.width = 2048;
+    mainLight.shadow.mapSize.height = 2048;
+    mainLight.shadow.camera.near = 10;
+    mainLight.shadow.camera.far = 200;
+    mainLight.shadow.camera.left = -80;
+    mainLight.shadow.camera.right = 80;
+    mainLight.shadow.camera.top = 80;
+    mainLight.shadow.camera.bottom = -80;
+    this.scene.add(mainLight);
+
+    const fillLight = new THREE.DirectionalLight(0x6090ff, 1);
+    fillLight.position.set(-50, 80, -50);
+    this.scene.add(fillLight);
+
+    const backLight = new THREE.DirectionalLight(0xff9966, 0.8);
+    backLight.position.set(0, 60, -80);
+    this.scene.add(backLight);
+
+    const hemi = new THREE.HemisphereLight(0x88ccff, 0x445566, 1);
+    this.scene.add(hemi);
+  }
+
+  setupStartScreen() {
+    const startBtn = document.getElementById('start-btn');
+    const usernameInput = document.getElementById('username');
+    
+    startBtn.addEventListener('click', () => this.startGame());
+    usernameInput.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter') this.startGame();
+    });
+  }
+
+  getUsername() {
+    const input = document.getElementById('username');
+    const name = input.value.trim();
+    return name || `Player${Math.floor(Math.random() * 1000)}`;
+  }
+
+  async startGame() {
+    this.playerName = this.getUsername();
+    
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    
+    await this.lockPointer();
+    
+    this.network = new Network(this);
+    await this.network.connect(this.playerName);
+    
+    this.player = new Player(this.camera, this.scene, this.world);
+    this.weaponSystem = new WeaponSystem(this.scene, this.camera, this.network);
+    this.player.weaponSystem = this.weaponSystem;
+    this.player.onTabDown = () => this.hud.showScoreboard();
+    this.player.onTabUp = () => this.hud.hideScoreboard();
+    
+    this.isRunning = true;
+  }
+
+  async lockPointer() {
+    try {
+      await document.body.requestPointerLock();
+    } catch (e) {
+      console.log('Pointer lock failed');
+    }
+    
+    document.addEventListener('pointerlockchange', () => {
+      if (!document.pointerLockElement && this.isRunning) {
+        this.pauseGame();
+      }
+    });
+  }
+
+  pauseGame() {
+    document.body.addEventListener('click', async () => {
+      if (this.isRunning && !document.pointerLockElement) {
+        await document.body.requestPointerLock();
+      }
+    }, { once: true });
+  }
+
+  onPlayerInit(data) {
+    this.player.id = data.id;
+    this.player.position.copy(new THREE.Vector3(
+      data.players[data.id]?.position.x || 0,
+      data.players[data.id]?.position.y || 2,
+      data.players[data.id]?.position.z || 0
+    ));
+    
+    this.world.setJumpZones(data.jumpZones);
+    this.weaponSystem.setWeaponsData(data.weapons);
+    
+    Object.values(data.players).forEach(p => {
+      if (p.id !== data.id) {
+        this.addRemotePlayer(p);
+      }
+    });
+    
+    this.hud.updatePlayerCount(Object.keys(data.players).length);
+    this.hud.updateScoreboard(data.scoreboard);
+  }
+
+  onScoreUpdate(data) {
+    this.hud.updateScoreboard(data);
+  }
+
+  onRemoteWeaponSwitch(data) {
+    const mesh = this.remotePlayers.get(data.playerId);
+    if (mesh) {
+      this.updateRemoteWeaponModel(mesh, data.weapon);
+    }
+  }
+
+  getPlayerColor(index) {
+    const colors = [
+      0xff4466, 0x44ff66, 0x4466ff, 0xffff44,
+      0xff44ff, 0x44ffff, 0xff8844, 0x88ff44,
+      0x4488ff, 0xff4488, 0x44ff88, 0x8844ff
+    ];
+    return colors[index % colors.length];
+  }
+
+  addRemotePlayer(playerData) {
+    const colorIndex = playerData.colorIndex || 0;
+    const color = this.getPlayerColor(colorIndex);
+    
+    const geometry = new THREE.BoxGeometry(0.8, 1.8, 0.8);
+    const material = new THREE.MeshStandardMaterial({
+      color: color,
+      emissive: color,
+      emissiveIntensity: 0.15,
+      metalness: 0.3,
+      roughness: 0.7
+    });
+    
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(playerData.position.x, playerData.position.y, playerData.position.z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    
+    const headGeom = new THREE.BoxGeometry(0.5, 0.5, 0.5);
+    const head = new THREE.Mesh(headGeom, material);
+    head.position.y = 1.15;
+    mesh.add(head);
+    
+    const weaponMat = new THREE.MeshStandardMaterial({
+      color: 0x333344,
+      metalness: 0.8,
+      roughness: 0.3
+    });
+    
+    const weaponGroup = new THREE.Group();
+    const weaponBody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.4), weaponMat);
+    const weaponBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.25), weaponMat);
+    weaponBarrel.position.z = -0.32;
+    weaponGroup.add(weaponBody);
+    weaponGroup.add(weaponBarrel);
+    weaponGroup.position.set(0.5, 0.3, -0.3);
+    weaponGroup.rotation.y = -0.2;
+    mesh.add(weaponGroup);
+    
+    const nameSprite = this.createNameSprite(playerData.name || 'Player', color);
+    nameSprite.position.y = 1.6;
+    mesh.add(nameSprite);
+    
+    mesh.userData = { 
+      id: playerData.id, 
+      name: playerData.name || 'Player',
+      health: playerData.health,
+      weapon: playerData.weapon || 'pistol',
+      weaponGroup: weaponGroup,
+      nameSprite: nameSprite,
+      color: color
+    };
+    
+    this.updateRemoteWeaponModel(mesh, playerData.weapon || 'pistol');
+    
+    this.scene.add(mesh);
+    this.remotePlayers.set(playerData.id, mesh);
+  }
+
+  createNameSprite(name, color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.fillRect(0, 16, 256, 32);
+    
+    ctx.font = 'bold 28px Rajdhani';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#' + color.toString(16).padStart(6, '0');
+    ctx.fillText(name, 128, 42);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.SpriteMaterial({ 
+      map: texture, 
+      transparent: true,
+      depthTest: false
+    });
+    
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(2, 0.5, 1);
+    
+    return sprite;
+  }
+
+  updateRemoteWeaponModel(mesh, weaponType) {
+    const weaponGroup = mesh.userData.weaponGroup;
+    if (!weaponGroup) return;
+    
+    const scales = {
+      pistol: { x: 1, y: 1, z: 1 },
+      smg: { x: 1.2, y: 0.9, z: 1.5 },
+      sniper: { x: 0.8, y: 0.8, z: 2.5 }
+    };
+    
+    const scale = scales[weaponType] || scales.pistol;
+    weaponGroup.scale.set(scale.x, scale.y, scale.z);
+    mesh.userData.weapon = weaponType;
+  }
+
+  updateRemotePlayer(playerId, data) {
+    const mesh = this.remotePlayers.get(playerId);
+    if (mesh) {
+      mesh.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.3);
+      mesh.rotation.y = data.rotation.y;
+    }
+  }
+
+  removeRemotePlayer(playerId) {
+    const mesh = this.remotePlayers.get(playerId);
+    if (mesh) {
+      this.scene.remove(mesh);
+      this.remotePlayers.delete(playerId);
+    }
+    this.hud.updatePlayerCount(this.remotePlayers.size + 1);
+  }
+
+  onPlayerHit(data) {
+    if (data.targetId === this.player.id) {
+      this.player.health = data.health;
+      this.hud.updateHealth(data.health);
+      this.hud.showDamageIndicator();
+    }
+    
+    if (data.attackerId === this.player.id) {
+      this.hud.showHitmarker(data.isHeadshot);
+    }
+    
+    const mesh = this.remotePlayers.get(data.targetId);
+    if (mesh) {
+      mesh.userData.health = data.health;
+    }
+  }
+
+  onPlayerDeath(data) {
+    if (data.playerId === this.player.id) {
+      this.player.isAlive = false;
+      this.hud.showDeathScreen();
+    }
+    
+    if (data.killerId === this.player.id) {
+      if (data.isHeadshot) {
+        this.weaponSystem.playHeadshotSound();
+      }
+      
+      this.player.killStreak = (this.player.killStreak || 0) + 1;
+      if (this.player.killStreak >= 3) {
+        this.weaponSystem.playMonsterkillSound();
+      }
+    }
+    
+    if (data.playerId === this.player.id) {
+      this.player.killStreak = 0;
+    }
+    
+    const mesh = this.remotePlayers.get(data.playerId);
+    if (mesh) {
+      mesh.visible = false;
+    }
+    
+    this.hud.addKillFeed(data.killerName || 'Unknown', data.victimName || 'Unknown', data.isHeadshot);
+  }
+
+
+  onPlayerRespawn(data) {
+    if (data.playerId === this.player.id) {
+      this.player.isAlive = true;
+      this.player.health = data.health;
+      this.player.position.set(data.position.x, data.position.y, data.position.z);
+      this.hud.hideDeathScreen();
+      this.hud.updateHealth(data.health);
+    }
+    
+    const mesh = this.remotePlayers.get(data.playerId);
+    if (mesh) {
+      mesh.visible = true;
+      mesh.position.set(data.position.x, data.position.y, data.position.z);
+    }
+  }
+
+  onPlayerShot(data) {
+    if (data.playerId !== this.player.id) {
+      this.weaponSystem.showRemoteShot(data);
+    }
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    
+    const delta = this.clock.getDelta();
+    
+    if (this.isRunning && this.player) {
+      this.player.update(delta);
+      
+      if (this.network && this.player.isAlive) {
+        this.network.sendPlayerUpdate({
+          position: this.player.position,
+          rotation: { x: this.camera.rotation.x, y: this.player.yaw },
+          velocity: this.player.velocity
+        });
+      }
+      
+      this.weaponSystem?.update(delta);
+      
+      const forward = new THREE.Vector3(0, 0, -1);
+      forward.applyQuaternion(this.camera.quaternion);
+      this.weaponSystem?.updateListenerPosition(this.player.position, forward);
+    }
+    
+    this.world?.update(delta);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  getRemotePlayers() {
+    return this.remotePlayers;
+  }
+}
+

@@ -1,0 +1,699 @@
+import * as THREE from 'three';
+
+export class WeaponSystem {
+  constructor(scene, camera, network) {
+    this.scene = scene;
+    this.camera = camera;
+    this.network = network;
+    
+    this.weapons = {};
+    this.currentWeapon = 'pistol';
+    this.isShooting = false;
+    this.isAiming = false;
+    this.isReloading = false;
+    this.lastShot = 0;
+    this.muzzleFlashes = [];
+    this.tracers = [];
+    
+    this.ammo = {
+      pistol: { current: 12, reserve: 48 },
+      smg: { current: 30, reserve: 120 },
+      sniper: { current: 5, reserve: 20 }
+    };
+    
+    this.defaultFOV = 75;
+    this.aimFOV = { pistol: 65, smg: 60, sniper: 25 };
+    this.currentFOV = this.defaultFOV;
+    this.targetFOV = this.defaultFOV;
+    
+    this.raycaster = new THREE.Raycaster();
+    this.raycaster.far = 500;
+    
+    this.impacts = [];
+    this.impactGeometry = new THREE.CircleGeometry(0.1, 8);
+    this.impactMaterial = new THREE.MeshBasicMaterial({
+      color: 0x222222,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide
+    });
+    
+    this.scopeOverlay = document.getElementById('scope-overlay');
+    this.ammoDisplay = document.getElementById('ammo-current');
+    this.ammoReserve = document.getElementById('ammo-reserve');
+    this.reloadIndicator = document.getElementById('reload-indicator');
+    
+    this.sounds = {
+      pistol: new Audio('/src/Sound/pistol.mp3'),
+      smg: new Audio('/src/Sound/assault-rifle.mp3'),
+      sniper: new Audio('/src/Sound/sniper.mp3'),
+      headshot: new Audio('/src/Sound/headshot.wav'),
+      monsterkill: new Audio('/src/Sound/monsterkill.wav'),
+      reload: new Audio('/src/Sound/reload.wav')
+    };
+    
+    Object.values(this.sounds).forEach(sound => {
+      sound.volume = 0.4;
+    });
+    this.sounds.headshot.volume = 0.6;
+    this.sounds.monsterkill.volume = 0.7;
+    this.sounds.reload.volume = 0.5;
+    
+    this.audioContext = null;
+    this.initAudioContext();
+    
+    this.reloadAnimProgress = 0;
+    this.reloadAnimDuration = 1.12;
+    this.weaponBasePos = { x: 0.25, y: -0.2, z: -0.5 };
+    this.weaponBaseRot = { x: 0, y: 0, z: 0 };
+    
+    this.createWeaponModel();
+    this.updateAmmoHUD();
+  }
+
+  initAudioContext() {
+    document.addEventListener('click', () => {
+      if (!this.audioContext) {
+        this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        this.loadSpatialSounds();
+      }
+    }, { once: true });
+  }
+
+  async loadSpatialSounds() {
+    this.spatialBuffers = {};
+    const soundFiles = {
+      pistol: '/src/Sound/pistol.mp3',
+      smg: '/src/Sound/assault-rifle.mp3',
+      sniper: '/src/Sound/sniper.mp3'
+    };
+    
+    for (const [name, url] of Object.entries(soundFiles)) {
+      try {
+        const response = await fetch(url);
+        const arrayBuffer = await response.arrayBuffer();
+        this.spatialBuffers[name] = await this.audioContext.decodeAudioData(arrayBuffer);
+      } catch (e) {
+        console.warn(`Failed to load spatial sound: ${name}`);
+      }
+    }
+  }
+
+  playSpatialSound(weapon, position) {
+    if (!this.audioContext || !this.spatialBuffers[weapon]) return;
+    
+    const source = this.audioContext.createBufferSource();
+    source.buffer = this.spatialBuffers[weapon];
+    
+    const panner = this.audioContext.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 5;
+    panner.maxDistance = 100;
+    panner.rolloffFactor = 1;
+    panner.coneInnerAngle = 360;
+    panner.coneOuterAngle = 360;
+    panner.coneOuterGain = 0;
+    
+    panner.positionX.setValueAtTime(position.x, this.audioContext.currentTime);
+    panner.positionY.setValueAtTime(position.y, this.audioContext.currentTime);
+    panner.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
+    
+    const gainNode = this.audioContext.createGain();
+    gainNode.gain.value = 0.5;
+    
+    source.connect(panner);
+    panner.connect(gainNode);
+    gainNode.connect(this.audioContext.destination);
+    
+    source.start(0);
+  }
+
+  updateListenerPosition(position, forward) {
+    if (!this.audioContext) return;
+    
+    const listener = this.audioContext.listener;
+    
+    if (listener.positionX) {
+      listener.positionX.setValueAtTime(position.x, this.audioContext.currentTime);
+      listener.positionY.setValueAtTime(position.y, this.audioContext.currentTime);
+      listener.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
+      listener.forwardX.setValueAtTime(forward.x, this.audioContext.currentTime);
+      listener.forwardY.setValueAtTime(forward.y, this.audioContext.currentTime);
+      listener.forwardZ.setValueAtTime(forward.z, this.audioContext.currentTime);
+      listener.upX.setValueAtTime(0, this.audioContext.currentTime);
+      listener.upY.setValueAtTime(1, this.audioContext.currentTime);
+      listener.upZ.setValueAtTime(0, this.audioContext.currentTime);
+    }
+  }
+
+  createWeaponModel() {
+    this.weaponGroup = new THREE.Group();
+    
+    const bodyGeom = new THREE.BoxGeometry(0.08, 0.12, 0.4);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x333344,
+      metalness: 0.8,
+      roughness: 0.3
+    });
+    this.weaponBody = new THREE.Mesh(bodyGeom, bodyMat);
+    this.weaponGroup.add(this.weaponBody);
+    
+    const barrelGeom = new THREE.BoxGeometry(0.04, 0.04, 0.3);
+    const barrel = new THREE.Mesh(barrelGeom, bodyMat);
+    barrel.position.z = -0.35;
+    this.weaponGroup.add(barrel);
+    
+    this.weaponGroup.position.set(0.25, -0.2, -0.5);
+    this.camera.add(this.weaponGroup);
+    this.scene.add(this.camera);
+  }
+
+  setWeaponsData(weapons) {
+    this.weapons = weapons;
+  }
+
+  switchWeapon(type) {
+    if (!this.weapons[type] || this.isReloading) return;
+    
+    this.stopAiming();
+    this.currentWeapon = type;
+    this.network.sendWeaponSwitch(type);
+    this.updateHUD();
+    this.updateWeaponModel();
+    this.updateAmmoHUD();
+  }
+
+  reload() {
+    if (this.isReloading) return;
+    
+    const ammoData = this.ammo[this.currentWeapon];
+    const weaponData = this.weapons[this.currentWeapon];
+    
+    if (!ammoData || !weaponData) return;
+    if (ammoData.current >= weaponData.ammo) return;
+    if (ammoData.reserve <= 0) return;
+    
+    this.isReloading = true;
+    this.reloadAnimProgress = 0;
+    this.stopAiming();
+    this.reloadIndicator?.classList.add('active');
+    this.playSound('reload');
+    
+    setTimeout(() => {
+      const needed = weaponData.ammo - ammoData.current;
+      const toReload = Math.min(needed, ammoData.reserve);
+      
+      ammoData.current += toReload;
+      ammoData.reserve -= toReload;
+      
+      this.isReloading = false;
+      this.reloadIndicator?.classList.remove('active');
+      this.updateAmmoHUD();
+    }, weaponData.reloadTime);
+  }
+
+  updateAmmoHUD() {
+    const ammoData = this.ammo[this.currentWeapon];
+    if (this.ammoDisplay) this.ammoDisplay.textContent = ammoData.current;
+    if (this.ammoReserve) this.ammoReserve.textContent = ammoData.reserve;
+  }
+
+  updateWeaponModel() {
+    const scales = {
+      pistol: { x: 1, y: 1, z: 1 },
+      smg: { x: 1.2, y: 0.9, z: 1.5 },
+      sniper: { x: 0.8, y: 0.8, z: 2.5 }
+    };
+    
+    const scale = scales[this.currentWeapon];
+    this.weaponGroup.scale.set(scale.x, scale.y, scale.z);
+  }
+
+  updateHUD() {
+    const weapon = this.weapons[this.currentWeapon];
+    document.getElementById('weapon-name').textContent = weapon.name;
+    
+    document.querySelectorAll('.weapon-key').forEach((el, i) => {
+      el.classList.toggle('active', 
+        (i === 0 && this.currentWeapon === 'pistol') ||
+        (i === 1 && this.currentWeapon === 'smg') ||
+        (i === 2 && this.currentWeapon === 'sniper')
+      );
+    });
+  }
+
+  startShooting() {
+    this.isShooting = true;
+  }
+
+  stopShooting() {
+    this.isShooting = false;
+  }
+
+  startAiming() {
+    this.isAiming = true;
+    this.targetFOV = this.aimFOV[this.currentWeapon];
+    
+    if (this.currentWeapon === 'sniper') {
+      this.scopeOverlay?.classList.add('active');
+      this.weaponGroup.visible = false;
+    }
+  }
+
+  stopAiming() {
+    this.isAiming = false;
+    this.targetFOV = this.defaultFOV;
+    this.scopeOverlay?.classList.remove('active');
+    this.weaponGroup.visible = true;
+  }
+
+  update(delta) {
+    if (this.isShooting) {
+      this.tryShoot();
+    }
+    
+    this.updateAiming(delta);
+    this.updateTracers(delta);
+    this.updateMuzzleFlashes(delta);
+    this.updateWeaponSway(delta);
+    this.updateImpacts(delta);
+  }
+
+  updateAiming(delta) {
+    const lerpSpeed = 12;
+    this.currentFOV += (this.targetFOV - this.currentFOV) * lerpSpeed * delta;
+    this.camera.fov = this.currentFOV;
+    this.camera.updateProjectionMatrix();
+  }
+
+  tryShoot() {
+    if (this.isReloading) return;
+    
+    const weapon = this.weapons[this.currentWeapon];
+    if (!weapon) return;
+    
+    const ammoData = this.ammo[this.currentWeapon];
+    if (ammoData.current <= 0) {
+      this.reload();
+      return;
+    }
+    
+    const now = Date.now();
+    if (now - this.lastShot < weapon.fireRate) return;
+    
+    this.lastShot = now;
+    ammoData.current--;
+    this.updateAmmoHUD();
+    this.playSound();
+    this.shoot();
+  }
+
+  playSound(name) {
+    const soundName = name || this.currentWeapon;
+    const sound = this.sounds[soundName];
+    if (sound) {
+      sound.currentTime = 0;
+      sound.play().catch(() => {});
+    }
+  }
+
+  playHeadshotSound() {
+    this.playSound('headshot');
+  }
+
+  playMonsterkillSound() {
+    this.playSound('monsterkill');
+  }
+
+  shoot() {
+    const direction = new THREE.Vector3(0, 0, -1);
+    direction.applyQuaternion(this.camera.quaternion);
+    
+    const origin = this.camera.position.clone();
+    
+    this.raycaster.set(origin, direction);
+    
+    const remotePlayers = this.network.game.getRemotePlayers();
+    const playerMeshes = Array.from(remotePlayers.values());
+    
+    const hitTargets = [];
+    playerMeshes.forEach(mesh => {
+      hitTargets.push(mesh);
+      mesh.children.forEach(child => {
+        if (child.isMesh && child.geometry?.parameters?.width === 0.5) {
+          hitTargets.push(child);
+        }
+      });
+    });
+    
+    const playerIntersects = this.raycaster.intersectObjects(hitTargets, false);
+    
+    let hitPlayerId = null;
+    let isHeadshot = false;
+    if (playerIntersects.length > 0) {
+      const hitObject = playerIntersects[0].object;
+      
+      if (hitObject.geometry?.parameters?.width === 0.5) {
+        isHeadshot = true;
+        hitPlayerId = hitObject.parent?.userData?.id;
+      } else if (hitObject.userData?.id) {
+        hitPlayerId = hitObject.userData.id;
+      }
+    }
+    
+    const worldObjects = this.scene.children.filter(obj => 
+      obj.isMesh && !playerMeshes.includes(obj) && obj !== this.camera
+    );
+    const worldIntersects = this.raycaster.intersectObjects(worldObjects, false);
+    
+    if (worldIntersects.length > 0 && !hitPlayerId) {
+      const hit = worldIntersects[0];
+      if (hit.face) {
+        this.createImpact(hit.point, hit.face.normal);
+      }
+    }
+    
+    this.network.sendShoot({
+      origin: { x: origin.x, y: origin.y, z: origin.z },
+      direction: { x: direction.x, y: direction.y, z: direction.z },
+      hitPlayerId,
+      isHeadshot
+    });
+    
+    this.createMuzzleFlash();
+    this.createTracer(origin, direction);
+    this.applyRecoil();
+  }
+
+  createMuzzleFlash() {
+    const muzzlePos = this.getMuzzlePosition();
+    
+    const flash = new THREE.PointLight(0xffaa00, 8, 5);
+    flash.position.copy(muzzlePos);
+    this.scene.add(flash);
+    
+    const flashMat = new THREE.SpriteMaterial({
+      map: this.createFlashTexture(),
+      color: 0xffaa44,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    
+    const flashSprite = new THREE.Sprite(flashMat);
+    flashSprite.position.copy(muzzlePos);
+    const size = this.currentWeapon === 'sniper' ? 0.8 : 0.4;
+    flashSprite.scale.set(size, size, 1);
+    this.scene.add(flashSprite);
+    
+    const smokeMat = new THREE.SpriteMaterial({
+      color: 0x666666,
+      transparent: true,
+      opacity: 0.4,
+      blending: THREE.NormalBlending,
+      depthWrite: false
+    });
+    
+    const smoke = new THREE.Sprite(smokeMat);
+    smoke.position.copy(muzzlePos);
+    smoke.scale.set(0.2, 0.2, 1);
+    this.scene.add(smoke);
+    
+    this.muzzleFlashes.push({ 
+      light: flash, 
+      sprite: flashSprite,
+      smoke: smoke,
+      time: 0 
+    });
+  }
+
+  createFlashTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255, 255, 200, 1)');
+    gradient.addColorStop(0.3, 'rgba(255, 180, 50, 0.8)');
+    gradient.addColorStop(0.6, 'rgba(255, 100, 0, 0.4)');
+    gradient.addColorStop(1, 'rgba(255, 50, 0, 0)');
+    
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+    
+    const texture = new THREE.CanvasTexture(canvas);
+    return texture;
+  }
+
+  getMuzzlePosition() {
+    const muzzleLocal = new THREE.Vector3(0.25, -0.15, -1.2);
+    
+    if (this.currentWeapon === 'sniper') {
+      muzzleLocal.z = -1.8;
+    } else if (this.currentWeapon === 'smg') {
+      muzzleLocal.z = -1.4;
+    }
+    
+    const muzzleWorld = muzzleLocal.clone();
+    muzzleWorld.applyQuaternion(this.camera.quaternion);
+    muzzleWorld.add(this.camera.position);
+    
+    return muzzleWorld;
+  }
+
+  createTracer(origin, direction) {
+    const muzzlePos = this.getMuzzlePosition();
+    
+    const tracerGeom = new THREE.BufferGeometry();
+    const positions = new Float32Array(6);
+    
+    const end = muzzlePos.clone().add(direction.clone().multiplyScalar(150));
+    
+    positions[0] = muzzlePos.x;
+    positions[1] = muzzlePos.y;
+    positions[2] = muzzlePos.z;
+    positions[3] = end.x;
+    positions[4] = end.y;
+    positions[5] = end.z;
+    
+    tracerGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    
+    const tracerMat = new THREE.LineBasicMaterial({
+      color: this.currentWeapon === 'sniper' ? 0x00ffcc : 0xffcc00,
+      transparent: true,
+      opacity: 0.9,
+      linewidth: 2
+    });
+    
+    const tracer = new THREE.Line(tracerGeom, tracerMat);
+    this.scene.add(tracer);
+    this.tracers.push({ line: tracer, time: 0 });
+  }
+
+  applyRecoil() {
+    const recoil = {
+      pistol: 0.02,
+      smg: 0.015,
+      sniper: 0.08
+    };
+    
+    this.weaponGroup.rotation.x -= recoil[this.currentWeapon];
+    this.weaponGroup.position.z += 0.03;
+  }
+
+  updateWeaponSway(delta) {
+    if (this.isReloading) {
+      this.reloadAnimProgress += delta;
+      const t = this.reloadAnimProgress / this.reloadAnimDuration;
+      
+      if (t <= 0.3) {
+        const phase = t / 0.3;
+        this.weaponGroup.position.y = this.weaponBasePos.y - 0.3 * this.easeOutQuad(phase);
+        this.weaponGroup.rotation.x = -0.5 * this.easeOutQuad(phase);
+        this.weaponGroup.position.x = this.weaponBasePos.x + 0.1 * this.easeOutQuad(phase);
+      } else if (t <= 0.7) {
+        const phase = (t - 0.3) / 0.4;
+        this.weaponGroup.position.y = this.weaponBasePos.y - 0.3;
+        this.weaponGroup.rotation.x = -0.5;
+        this.weaponGroup.rotation.z = Math.sin(phase * Math.PI * 2) * 0.1;
+      } else if (t <= 1.0) {
+        const phase = (t - 0.7) / 0.3;
+        this.weaponGroup.position.y = this.weaponBasePos.y - 0.3 * (1 - this.easeInQuad(phase));
+        this.weaponGroup.rotation.x = -0.5 * (1 - this.easeInQuad(phase));
+        this.weaponGroup.position.x = this.weaponBasePos.x + 0.1 * (1 - this.easeInQuad(phase));
+        this.weaponGroup.rotation.z = 0;
+      }
+    } else {
+      this.weaponGroup.rotation.x *= 0.9;
+      this.weaponGroup.rotation.z *= 0.9;
+      this.weaponGroup.position.x += (this.weaponBasePos.x - this.weaponGroup.position.x) * 0.1;
+      this.weaponGroup.position.y += (this.weaponBasePos.y - this.weaponGroup.position.y) * 0.1;
+      this.weaponGroup.position.z += (this.weaponBasePos.z - this.weaponGroup.position.z) * 0.1;
+    }
+  }
+
+  easeOutQuad(t) {
+    return t * (2 - t);
+  }
+
+  easeInQuad(t) {
+    return t * t;
+  }
+
+  updateTracers(delta) {
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      this.tracers[i].time += delta;
+      this.tracers[i].line.material.opacity = 1 - this.tracers[i].time * 10;
+      
+      if (this.tracers[i].time > 0.1) {
+        this.scene.remove(this.tracers[i].line);
+        this.tracers.splice(i, 1);
+      }
+    }
+  }
+
+  updateMuzzleFlashes(delta) {
+    for (let i = this.muzzleFlashes.length - 1; i >= 0; i--) {
+      const flash = this.muzzleFlashes[i];
+      flash.time += delta;
+      
+      if (flash.sprite) {
+        flash.sprite.material.opacity = 1 - flash.time * 20;
+        flash.sprite.scale.multiplyScalar(1.1);
+      }
+      
+      if (flash.smoke) {
+        flash.smoke.scale.multiplyScalar(1.05);
+        flash.smoke.material.opacity -= delta * 3;
+        flash.smoke.position.y += delta * 0.5;
+      }
+      
+      if (flash.time > 0.08) {
+        this.scene.remove(flash.light);
+        if (flash.sprite) this.scene.remove(flash.sprite);
+        if (flash.smoke) this.scene.remove(flash.smoke);
+        this.muzzleFlashes.splice(i, 1);
+      }
+    }
+  }
+
+  createImpact(position, normal) {
+    const impact = new THREE.Mesh(this.impactGeometry, this.impactMaterial.clone());
+    impact.position.copy(position);
+    impact.position.addScaledVector(normal, 0.01);
+    
+    impact.lookAt(position.clone().add(normal));
+    
+    const scale = 0.5 + Math.random() * 0.5;
+    impact.scale.set(scale, scale, scale);
+    impact.rotation.z = Math.random() * Math.PI * 2;
+    
+    this.scene.add(impact);
+    this.impacts.push({ mesh: impact, time: 0 });
+    
+    this.createImpactParticles(position, normal);
+    
+    if (this.impacts.length > 50) {
+      const old = this.impacts.shift();
+      this.scene.remove(old.mesh);
+    }
+  }
+
+  createImpactParticles(position, normal) {
+    const particleCount = 5 + Math.floor(Math.random() * 5);
+    
+    for (let i = 0; i < particleCount; i++) {
+      const particle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.02, 0.02),
+        new THREE.MeshBasicMaterial({ color: 0x888888 })
+      );
+      
+      particle.position.copy(position);
+      
+      const velocity = new THREE.Vector3(
+        (Math.random() - 0.5) * 2,
+        Math.random() * 2,
+        (Math.random() - 0.5) * 2
+      );
+      velocity.addScaledVector(normal, Math.random() * 2);
+      
+      this.scene.add(particle);
+      
+      const startTime = performance.now();
+      const animate = () => {
+        const elapsed = (performance.now() - startTime) / 1000;
+        if (elapsed > 0.5) {
+          this.scene.remove(particle);
+          return;
+        }
+        
+        velocity.y -= 15 * 0.016;
+        particle.position.addScaledVector(velocity, 0.016);
+        particle.material.opacity = 1 - elapsed * 2;
+        
+        requestAnimationFrame(animate);
+      };
+      animate();
+    }
+  }
+
+  updateImpacts(delta) {
+    for (let i = this.impacts.length - 1; i >= 0; i--) {
+      this.impacts[i].time += delta;
+      
+      if (this.impacts[i].time > 10) {
+        this.impacts[i].mesh.material.opacity -= delta;
+        if (this.impacts[i].mesh.material.opacity <= 0) {
+          this.scene.remove(this.impacts[i].mesh);
+          this.impacts.splice(i, 1);
+        }
+      }
+    }
+  }
+
+  showRemoteShot(data) {
+    const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
+    const direction = new THREE.Vector3(data.direction.x, data.direction.y, data.direction.z);
+    
+    const tracerGeom = new THREE.BufferGeometry();
+    const positions = new Float32Array(6);
+    
+    const end = origin.clone().add(direction.clone().multiplyScalar(50));
+    
+    positions[0] = origin.x;
+    positions[1] = origin.y;
+    positions[2] = origin.z;
+    positions[3] = end.x;
+    positions[4] = end.y;
+    positions[5] = end.z;
+    
+    tracerGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    
+    const tracerMat = new THREE.LineBasicMaterial({
+      color: 0xff4444,
+      transparent: true,
+      opacity: 0.6
+    });
+    
+    const tracer = new THREE.Line(tracerGeom, tracerMat);
+    this.scene.add(tracer);
+    this.tracers.push({ line: tracer, time: 0 });
+    
+    this.playSpatialSound(data.weapon, origin);
+    
+    this.createRemoteMuzzleFlash(origin);
+  }
+
+  createRemoteMuzzleFlash(position) {
+    const flash = new THREE.PointLight(0xffaa00, 5, 8);
+    flash.position.copy(position);
+    this.scene.add(flash);
+    
+    setTimeout(() => {
+      this.scene.remove(flash);
+    }, 50);
+  }
+}
+

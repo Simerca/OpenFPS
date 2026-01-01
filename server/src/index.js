@@ -1,0 +1,297 @@
+import { createServer } from 'http';
+import { Server } from 'socket.io';
+import { GameState } from './GameState.js';
+import { WEAPONS, SPAWN_POINTS, JUMP_ZONES } from './constants.js';
+
+const PORT = 3001;
+const TICK_RATE = 60;
+
+const httpServer = createServer();
+const io = new Server(httpServer, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  }
+});
+
+const gameState = new GameState();
+const monsters = new Map();
+let monsterIdCounter = 0;
+
+function spawnMonsters() {
+  const spawnPositions = [
+    { x: 35, z: 35 }, { x: -35, z: 35 }, { x: 35, z: -35 }, { x: -35, z: -35 },
+    { x: 0, z: 40 }, { x: 0, z: -40 }, { x: 40, z: 0 }, { x: -40, z: 0 },
+    { x: 20, z: 20 }, { x: -20, z: 20 }, { x: 20, z: -20 }, { x: -20, z: -20 }
+  ];
+  
+  spawnPositions.forEach(pos => {
+    const id = `monster_${monsterIdCounter++}`;
+    monsters.set(id, {
+      id,
+      position: { x: pos.x, y: 1, z: pos.z },
+      rotation: Math.random() * Math.PI * 2,
+      health: 50,
+      maxHealth: 50,
+      speed: 4,
+      target: null,
+      state: 'patrol',
+      patrolCenter: { x: pos.x, z: pos.z },
+      patrolAngle: Math.random() * Math.PI * 2,
+      xpReward: 25
+    });
+  });
+}
+
+function updateMonsters() {
+  const players = gameState.getPlayers();
+  const playerList = Object.values(players).filter(p => p.isAlive);
+  
+  monsters.forEach(monster => {
+    if (monster.health <= 0) return;
+    
+    let nearestPlayer = null;
+    let nearestDist = 15;
+    
+    playerList.forEach(player => {
+      const dx = player.position.x - monster.position.x;
+      const dz = player.position.z - monster.position.z;
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestPlayer = player;
+      }
+    });
+    
+    if (nearestPlayer) {
+      monster.state = 'chase';
+      monster.target = nearestPlayer.id;
+      
+      const dx = nearestPlayer.position.x - monster.position.x;
+      const dz = nearestPlayer.position.z - monster.position.z;
+      monster.rotation = Math.atan2(dx, dz);
+      
+      if (nearestDist > 2) {
+        const speed = monster.speed * 0.016;
+        monster.position.x += Math.sin(monster.rotation) * speed;
+        monster.position.z += Math.cos(monster.rotation) * speed;
+      } else {
+        if (!monster.lastAttack || Date.now() - monster.lastAttack > 1000) {
+          monster.lastAttack = Date.now();
+          nearestPlayer.health -= 10;
+          io.emit('playerHit', {
+            targetId: nearestPlayer.id,
+            damage: 10,
+            health: nearestPlayer.health,
+            attackerId: monster.id,
+            isHeadshot: false
+          });
+          
+          if (nearestPlayer.health <= 0) {
+            nearestPlayer.isAlive = false;
+            nearestPlayer.deaths++;
+            io.emit('playerDeath', {
+              playerId: nearestPlayer.id,
+              killerId: monster.id,
+              killerName: 'Monster',
+              victimName: nearestPlayer.name,
+              isHeadshot: false
+            });
+            setTimeout(() => respawnPlayer(nearestPlayer), 3000);
+          }
+        }
+      }
+    } else {
+      monster.state = 'patrol';
+      monster.target = null;
+      
+      monster.patrolAngle += 0.01;
+      const patrolRadius = 8;
+      const targetX = monster.patrolCenter.x + Math.cos(monster.patrolAngle) * patrolRadius;
+      const targetZ = monster.patrolCenter.z + Math.sin(monster.patrolAngle) * patrolRadius;
+      
+      const dx = targetX - monster.position.x;
+      const dz = targetZ - monster.position.z;
+      monster.rotation = Math.atan2(dx, dz);
+      
+      const speed = monster.speed * 0.5 * 0.016;
+      monster.position.x += Math.sin(monster.rotation) * speed;
+      monster.position.z += Math.cos(monster.rotation) * speed;
+    }
+  });
+}
+
+function respawnMonster(monster) {
+  monster.health = monster.maxHealth;
+  monster.position.x = monster.patrolCenter.x;
+  monster.position.z = monster.patrolCenter.z;
+  monster.state = 'patrol';
+  io.emit('monsterRespawn', { id: monster.id, position: monster.position, health: monster.health });
+}
+
+spawnMonsters();
+setInterval(updateMonsters, 16);
+
+let colorCounter = 0;
+
+io.on('connection', (socket) => {
+  const playerName = socket.handshake.query.name || `Player${Math.floor(Math.random() * 1000)}`;
+  console.log(`Player connected: ${playerName} (${socket.id})`);
+  
+  const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+  const colorIndex = colorCounter++;
+  
+  const player = {
+    id: socket.id,
+    name: playerName,
+    colorIndex: colorIndex,
+    position: { ...spawnPoint },
+    rotation: { x: 0, y: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    health: 100,
+    weapon: 'pistol',
+    isAlive: true,
+    lastShot: 0,
+    kills: 0,
+    deaths: 0,
+    headshots: 0,
+    xp: 0,
+    level: 1,
+    maxHealth: 100
+  };
+  
+  gameState.addPlayer(player);
+  
+  socket.emit('init', {
+    id: socket.id,
+    players: gameState.getPlayers(),
+    weapons: WEAPONS,
+    spawnPoints: SPAWN_POINTS,
+    jumpZones: JUMP_ZONES,
+    scoreboard: getScoreboard(),
+    monsters: Object.fromEntries(monsters)
+  });
+  
+  socket.broadcast.emit('playerJoined', player);
+  
+  socket.on('playerUpdate', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    player.position = data.position;
+    player.rotation = data.rotation;
+    player.velocity = data.velocity;
+  });
+  
+  socket.on('switchWeapon', (weaponType) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !WEAPONS[weaponType]) return;
+    player.weapon = weaponType;
+    io.emit('weaponSwitch', { playerId: socket.id, weapon: weaponType });
+  });
+  
+  socket.on('shoot', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    const weapon = WEAPONS[player.weapon];
+    const now = Date.now();
+    
+    if (now - player.lastShot < weapon.fireRate) return;
+    player.lastShot = now;
+    
+    io.emit('playerShot', {
+      playerId: socket.id,
+      origin: data.origin,
+      direction: data.direction,
+      weapon: player.weapon
+    });
+    
+    if (data.hitPlayerId) {
+      const target = gameState.getPlayer(data.hitPlayerId);
+      if (target && target.isAlive) {
+        const damage = data.isHeadshot ? weapon.damage * 2 : weapon.damage;
+        target.health -= damage;
+        
+        io.emit('playerHit', {
+          targetId: data.hitPlayerId,
+          damage: data.isHeadshot ? weapon.damage * 2 : weapon.damage,
+          health: target.health,
+          attackerId: socket.id,
+          isHeadshot: data.isHeadshot
+        });
+        
+        if (target.health <= 0) {
+          target.isAlive = false;
+          target.deaths++;
+          
+          const killer = gameState.getPlayer(socket.id);
+          if (killer) {
+            killer.kills++;
+            if (data.isHeadshot) killer.headshots++;
+          }
+          
+          const killerPlayer = gameState.getPlayer(socket.id);
+          io.emit('playerDeath', {
+            playerId: data.hitPlayerId,
+            killerId: socket.id,
+            killerName: killerPlayer?.name || 'Unknown',
+            victimName: target.name || 'Unknown',
+            isHeadshot: data.isHeadshot
+          });
+          
+          io.emit('scoreUpdate', getScoreboard());
+          
+          setTimeout(() => {
+            respawnPlayer(target);
+          }, 3000);
+        }
+      }
+    }
+  });
+  
+  socket.on('disconnect', () => {
+    console.log(`Player disconnected: ${socket.id}`);
+    gameState.removePlayer(socket.id);
+    io.emit('playerLeft', socket.id);
+  });
+});
+
+function getScoreboard() {
+  const players = gameState.getPlayers();
+  return Object.values(players).map(p => ({
+    id: p.id,
+    name: p.name,
+    kills: p.kills,
+    deaths: p.deaths,
+    headshots: p.headshots
+  })).sort((a, b) => b.kills - a.kills);
+}
+
+function respawnPlayer(player) {
+  const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+  player.position = { ...spawnPoint };
+  player.health = 100;
+  player.isAlive = true;
+  player.weapon = 'pistol';
+  
+  io.emit('playerRespawn', {
+    playerId: player.id,
+    position: player.position,
+    health: player.health
+  });
+}
+
+setInterval(() => {
+  io.emit('gameState', {
+    players: gameState.getPlayers(),
+    timestamp: Date.now()
+  });
+}, 1000 / TICK_RATE);
+
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`MMOFPS Server running on port ${PORT}`);
+  console.log(`LAN: http://192.168.1.159:${PORT}`);
+});
+

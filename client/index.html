@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MMOFPS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      overflow: hidden;
+      background: #0a0a0f;
+      font-family: 'Rajdhani', sans-serif;
+    }
+    
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    
+    canvas {
+      display: block;
+    }
+    
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 100;
+    }
+    
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 24px;
+      height: 24px;
+    }
+    
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: #00ffcc;
+      box-shadow: 0 0 8px #00ffcc;
+    }
+    
+    #crosshair::before {
+      width: 2px;
+      height: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    
+    #crosshair::after {
+      width: 24px;
+      height: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    
+    #hitmarker {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      pointer-events: none;
+      opacity: 0;
+    }
+    
+    #hitmarker.active {
+      animation: hitmarkerPop 0.2s ease-out forwards;
+    }
+    
+    #hitmarker::before,
+    #hitmarker::after,
+    #hitmarker .line1,
+    #hitmarker .line2 {
+      content: '';
+      position: absolute;
+      background: #ff3366;
+      box-shadow: 0 0 10px #ff3366;
+    }
+    
+    #hitmarker::before {
+      width: 3px;
+      height: 12px;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%) rotate(45deg);
+      transform-origin: bottom center;
+    }
+    
+    #hitmarker::after {
+      width: 3px;
+      height: 12px;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%) rotate(45deg);
+      transform-origin: top center;
+    }
+    
+    #hitmarker .line1 {
+      width: 12px;
+      height: 3px;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%) rotate(45deg);
+      transform-origin: right center;
+    }
+    
+    #hitmarker .line2 {
+      width: 12px;
+      height: 3px;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%) rotate(45deg);
+      transform-origin: left center;
+    }
+    
+    #hitmarker.headshot::before,
+    #hitmarker.headshot::after,
+    #hitmarker.headshot .line1,
+    #hitmarker.headshot .line2 {
+      background: #ffcc00;
+      box-shadow: 0 0 15px #ffcc00;
+    }
+    
+    .kill-entry.headshot {
+      border-left-color: #ffcc00;
+      color: #ffcc00;
+    }
+    
+    @keyframes hitmarkerPop {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.5);
+      }
+      50% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.2);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1);
+      }
+    }
+    
+    #scope-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      z-index: 101;
+    }
+    
+    #scope-overlay.active {
+      opacity: 1;
+    }
+    
+    #scope-overlay::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, transparent 180px, rgba(0,0,0,0.97) 220px);
+    }
+    
+    .scope-cross {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 400px;
+      height: 400px;
+    }
+    
+    .scope-cross::before,
+    .scope-cross::after {
+      content: '';
+      position: absolute;
+      background: #ff3366;
+    }
+    
+    .scope-cross::before {
+      width: 1px;
+      height: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    
+    .scope-cross::after {
+      width: 100%;
+      height: 1px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    
+    .scope-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 360px;
+      height: 360px;
+      border: 2px solid rgba(255, 51, 102, 0.5);
+      border-radius: 50%;
+    }
+    
+    .scope-ring::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 8px;
+      height: 8px;
+      background: #ff3366;
+      border-radius: 50%;
+    }
+    
+    #health-bar {
+      position: absolute;
+      bottom: 40px;
+      left: 40px;
+      width: 280px;
+    }
+    
+    #health-bar .label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      color: #00ffcc;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 6px;
+    }
+    
+    #health-bar .bar-container {
+      width: 100%;
+      height: 12px;
+      background: rgba(0, 0, 0, 0.7);
+      border: 1px solid #00ffcc33;
+      position: relative;
+      clip-path: polygon(0 0, 100% 0, 98% 100%, 2% 100%);
+    }
+    
+    #health-bar .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ff3366, #ff6b35);
+      transition: width 0.2s ease;
+      box-shadow: 0 0 20px rgba(255, 51, 102, 0.5);
+    }
+    
+    #health-value {
+      position: absolute;
+      right: 0;
+      top: -24px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 24px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 10px #00ffcc;
+    }
+    
+    #weapon-display {
+      position: absolute;
+      bottom: 40px;
+      right: 40px;
+      text-align: right;
+    }
+    
+    #weapon-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      text-shadow: 0 0 15px #00ffcc;
+    }
+    
+    #ammo-display {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 36px;
+      font-weight: 900;
+      margin-top: 8px;
+    }
+    
+    #ammo-current {
+      color: #fff;
+      text-shadow: 0 0 10px #00ffcc;
+    }
+    
+    .ammo-separator {
+      color: #556;
+      margin: 0 4px;
+    }
+    
+    #ammo-reserve {
+      color: #778;
+      font-size: 24px;
+    }
+    
+    #reload-indicator {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #ff3366;
+      letter-spacing: 3px;
+      margin-top: 8px;
+      opacity: 0;
+      animation: none;
+    }
+    
+    #reload-indicator.active {
+      opacity: 1;
+      animation: reloadBlink 0.5s infinite;
+    }
+    
+    @keyframes reloadBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    
+    #weapon-keys {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    
+    .weapon-key {
+      width: 36px;
+      height: 36px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid #00ffcc33;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #667;
+      transition: all 0.15s ease;
+    }
+    
+    .weapon-key.active {
+      background: rgba(0, 255, 204, 0.15);
+      border-color: #00ffcc;
+      color: #00ffcc;
+      box-shadow: 0 0 15px rgba(0, 255, 204, 0.3);
+    }
+    
+    #kill-feed {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      width: 320px;
+    }
+    
+    .kill-entry {
+      background: rgba(0, 0, 0, 0.7);
+      padding: 8px 14px;
+      margin-bottom: 4px;
+      font-size: 14px;
+      color: #fff;
+      border-left: 3px solid #ff3366;
+      animation: killFade 4s forwards;
+    }
+    
+    @keyframes killFade {
+      0%, 70% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    
+    #start-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(ellipse at center, #0f0f1a 0%, #050508 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    
+    #start-screen h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 72px;
+      font-weight: 900;
+      color: transparent;
+      background: linear-gradient(135deg, #00ffcc, #00ccff, #ff3366);
+      -webkit-background-clip: text;
+      background-clip: text;
+      letter-spacing: 12px;
+      margin-bottom: 20px;
+      text-shadow: 0 0 60px rgba(0, 255, 204, 0.4);
+    }
+    
+    #start-screen p {
+      font-size: 18px;
+      color: #556;
+      margin-bottom: 60px;
+    }
+    
+    #username-input {
+      margin-bottom: 30px;
+    }
+    
+    #username {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 18px;
+      padding: 14px 24px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid #00ffcc44;
+      color: #fff;
+      text-align: center;
+      width: 280px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    
+    #username:focus {
+      border-color: #00ffcc;
+      box-shadow: 0 0 20px rgba(0, 255, 204, 0.2);
+    }
+    
+    #username::placeholder {
+      color: #556;
+    }
+    
+    #start-btn {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 18px 60px;
+      background: transparent;
+      border: 2px solid #00ffcc;
+      color: #00ffcc;
+      cursor: pointer;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      transition: all 0.3s ease;
+      clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+      pointer-events: auto;
+    }
+    
+    #start-btn:hover {
+      background: #00ffcc;
+      color: #0a0a0f;
+      box-shadow: 0 0 40px rgba(0, 255, 204, 0.5);
+    }
+    
+    #controls-info {
+      position: absolute;
+      bottom: 60px;
+      font-size: 14px;
+      color: #445;
+      text-align: center;
+      line-height: 2;
+    }
+    
+    #controls-info span {
+      color: #00ffcc;
+      font-family: 'Orbitron', sans-serif;
+    }
+    
+    #death-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(10, 0, 0, 0.85);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 500;
+    }
+    
+    #death-screen h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 48px;
+      color: #ff3366;
+      text-transform: uppercase;
+      letter-spacing: 8px;
+      text-shadow: 0 0 30px rgba(255, 51, 102, 0.6);
+    }
+    
+    #death-screen p {
+      font-size: 18px;
+      color: #667;
+      margin-top: 20px;
+    }
+    
+    #player-count {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #00ffcc;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 10px 16px;
+      border: 1px solid #00ffcc33;
+    }
+    
+    #scoreboard {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 500px;
+      background: rgba(5, 5, 15, 0.95);
+      border: 1px solid #00ffcc44;
+      padding: 0;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.15s ease, visibility 0.15s ease;
+      pointer-events: auto;
+    }
+    
+    #scoreboard.active {
+      opacity: 1;
+      visibility: visible;
+    }
+    
+    .scoreboard-header {
+      background: linear-gradient(90deg, #00ffcc22, transparent);
+      padding: 16px 20px;
+      border-bottom: 1px solid #00ffcc33;
+    }
+    
+    .scoreboard-header h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: #00ffcc;
+      letter-spacing: 4px;
+      margin: 0;
+    }
+    
+    .scoreboard-columns {
+      display: grid;
+      grid-template-columns: 40px 1fr 50px 50px 50px 60px;
+      padding: 10px 20px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      color: #556;
+      letter-spacing: 2px;
+      border-bottom: 1px solid #00ffcc22;
+    }
+    
+    #scoreboard-body {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    
+    .score-row {
+      display: grid;
+      grid-template-columns: 40px 1fr 50px 50px 50px 60px;
+      padding: 12px 20px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 15px;
+      border-bottom: 1px solid #ffffff08;
+      transition: background 0.1s ease;
+    }
+    
+    .score-row:hover {
+      background: rgba(0, 255, 204, 0.05);
+    }
+    
+    .score-rank {
+      color: #00ffcc;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+    }
+    
+    .score-name {
+      color: #fff;
+    }
+    
+    .score-kills {
+      color: #4f4;
+    }
+    
+    .score-deaths {
+      color: #f44;
+    }
+    
+    .score-hs {
+      color: #ffcc00;
+    }
+    
+    .score-kd {
+      color: #aaa;
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="hud" class="hidden">
+      <div id="crosshair"></div>
+      <div id="hitmarker">
+        <div class="line1"></div>
+        <div class="line2"></div>
+      </div>
+      <div id="scope-overlay">
+        <div class="scope-cross"></div>
+        <div class="scope-ring"></div>
+      </div>
+      
+      <div id="health-bar">
+        <div class="label">Shield</div>
+        <span id="health-value">100</span>
+        <div class="bar-container">
+          <div class="bar-fill" style="width: 100%"></div>
+        </div>
+      </div>
+      
+      <div id="weapon-display">
+        <div id="weapon-name">Pistol</div>
+        <div id="ammo-display">
+          <span id="ammo-current">12</span>
+          <span class="ammo-separator">/</span>
+          <span id="ammo-reserve">48</span>
+        </div>
+        <div id="reload-indicator">RELOADING</div>
+        <div id="weapon-keys">
+          <div class="weapon-key active">1</div>
+          <div class="weapon-key">2</div>
+          <div class="weapon-key">3</div>
+        </div>
+      </div>
+      
+      <div id="kill-feed"></div>
+      
+      <div id="player-count">Players: 1</div>
+      
+      <div id="scoreboard">
+        <div class="scoreboard-header">
+          <h2>SCOREBOARD</h2>
+        </div>
+        <div class="scoreboard-columns">
+          <span>#</span>
+          <span>PLAYER</span>
+          <span>K</span>
+          <span>D</span>
+          <span>HS</span>
+          <span>K/D</span>
+        </div>
+        <div id="scoreboard-body"></div>
+      </div>
+    </div>
+    
+    <div id="start-screen">
+      <h1>MMOFPS</h1>
+      <p>Browser-based multiplayer combat</p>
+      <div id="username-input">
+        <input type="text" id="username" placeholder="Enter your name" maxlength="16" autocomplete="off">
+      </div>
+      <button id="start-btn">Enter Arena</button>
+      <div id="controls-info">
+        <span>ZQSD</span> Move | <span>Mouse</span> Aim | <span>Click</span> Shoot | <span>R</span> Reload<br>
+        <span>1</span> Pistol | <span>2</span> SMG | <span>3</span> Sniper | <span>Space</span> Jump
+      </div>
+    </div>
+    
+    <div id="death-screen">
+      <h2>Eliminated</h2>
+      <p>Respawning...</p>
+    </div>
+  </div>
+  
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
+
