@@ -210,6 +210,35 @@ export class HUD {
     }
   }
 
+  updateSpellCooldown(current, max) {
+    let spellUI = document.getElementById('spell-cooldown');
+    if (!spellUI) {
+      spellUI = document.createElement('div');
+      spellUI.id = 'spell-cooldown';
+      spellUI.innerHTML = `
+        <div class="spell-icon">F</div>
+        <div class="spell-bar"><div class="spell-fill"></div></div>
+        <div class="spell-text">READY</div>
+      `;
+      document.getElementById('hud').appendChild(spellUI);
+    }
+    
+    const fill = spellUI.querySelector('.spell-fill');
+    const text = spellUI.querySelector('.spell-text');
+    const icon = spellUI.querySelector('.spell-icon');
+    
+    const percent = ((max - current) / max) * 100;
+    fill.style.width = `${percent}%`;
+    
+    if (current > 0) {
+      text.textContent = current.toFixed(1) + 's';
+      icon.classList.add('on-cooldown');
+    } else {
+      text.textContent = 'READY';
+      icon.classList.remove('on-cooldown');
+    }
+  }
+
   hideDeathScreen() {
     this.deathScreen.style.display = 'none';
   }

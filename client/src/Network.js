@@ -100,6 +100,22 @@ export class Network {
         this.game.onAdminMessage(data);
       });
 
+      this.socket.on('spellCast', (data) => {
+        this.game.onRemoteSpell(data);
+      });
+
+      this.socket.on('spellDamage', (data) => {
+        this.game.onSpellDamage(data);
+      });
+
+      this.socket.on('bossFireball', (data) => {
+        this.game.onBossFireball(data);
+      });
+
+      this.socket.on('bossAnimation', (data) => {
+        this.game.onBossAnimation(data);
+      });
+
       this.socket.on('xpGain', (data) => {
         this.game.onXpGain(data);
       });
@@ -186,6 +202,12 @@ export class Network {
   sendShootBoss() {
     if (this.connected) {
       this.socket.emit('shootBoss');
+    }
+  }
+
+  sendSpell(data) {
+    if (this.connected) {
+      this.socket.emit('castSpell', data);
     }
   }
 }

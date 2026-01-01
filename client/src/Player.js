@@ -57,6 +57,9 @@ export class Player {
     if (e.code === 'KeyE') {
       this.onInteract?.();
     }
+    if (e.code === 'KeyF') {
+      this.onCastSpell?.();
+    }
   }
 
   onKeyUp(e) {

@@ -374,6 +374,63 @@
       margin-top: 8px;
     }
     
+    #spell-cooldown {
+      position: fixed;
+      bottom: 40px;
+      left: 340px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid #4488ff44;
+    }
+    
+    .spell-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #4488ff 0%, #2255aa 100%);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 18px;
+      font-weight: bold;
+      color: #fff;
+      box-shadow: 0 0 15px #4488ff88;
+    }
+    
+    .spell-icon.on-cooldown {
+      background: linear-gradient(135deg, #334455 0%, #223344 100%);
+      box-shadow: none;
+      color: #667;
+    }
+    
+    .spell-bar {
+      width: 80px;
+      height: 8px;
+      background: #223;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    .spell-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #4488ff 0%, #88aaff 100%);
+      transition: width 0.1s;
+    }
+    
+    .spell-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      color: #4488ff;
+      width: 50px;
+      text-align: center;
+    }
+    
     #ammo-current {
       color: #fff;
       text-shadow: 0 0 10px #00ffcc;

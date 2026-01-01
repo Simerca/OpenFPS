@@ -227,6 +227,11 @@ export class Game {
     this.player.onTabDown = () => this.hud.showScoreboard();
     this.player.onTabUp = () => this.hud.hideScoreboard();
     this.player.onInteract = () => this.toggleShop();
+    this.player.onCastSpell = () => this.castSpell();
+    
+    this.spellCooldown = 0;
+    this.spellCooldownMax = 8;
+    this.activeAOEZones = [];
     
     this.hud.onBuy((itemId) => {
       this.network.sendBuyItem(itemId);
@@ -625,7 +630,7 @@ export class Game {
     group.add(aura);
     
     group.position.set(bossData.position.x, bossData.position.y, bossData.position.z);
-    group.userData = { legs: legs, animTime: 0 };
+    group.userData = { legs: legs, animTime: 0, aura: aura, body: body, head: head };
     
     this.scene.add(group);
     this.bossMesh = group;
@@ -652,11 +657,32 @@ export class Game {
     
     this.bossMesh.userData.animTime += 0.12;
     const legs = this.bossMesh.userData.legs;
-    if (legs && data.state === 'chase') {
-      legs[0].position.y = 1 + Math.sin(this.bossMesh.userData.animTime) * 0.15;
-      legs[1].position.y = 1 + Math.sin(this.bossMesh.userData.animTime + Math.PI) * 0.15;
-      legs[2].position.y = 1 + Math.sin(this.bossMesh.userData.animTime + Math.PI) * 0.15;
-      legs[3].position.y = 1 + Math.sin(this.bossMesh.userData.animTime) * 0.15;
+    const ud = this.bossMesh.userData;
+    
+    if (data.state === 'chase') {
+      if (legs) {
+        const walkSpeed = 0.25;
+        legs[0].position.y = 1 + Math.sin(ud.animTime) * walkSpeed;
+        legs[1].position.y = 1 + Math.sin(ud.animTime + Math.PI) * walkSpeed;
+        legs[2].position.y = 1 + Math.sin(ud.animTime + Math.PI) * walkSpeed;
+        legs[3].position.y = 1 + Math.sin(ud.animTime) * walkSpeed;
+      }
+      this.bossMesh.children[0].position.y = 2.5 + Math.sin(ud.animTime * 2) * 0.1;
+      
+    } else if (data.state === 'idle') {
+      const breathe = Math.sin(ud.animTime * 0.5) * 0.05;
+      this.bossMesh.children[0].scale.y = 1 + breathe;
+      this.bossMesh.children[0].position.y = 2.5 + breathe * 2;
+      
+      if (legs) {
+        legs.forEach((leg, i) => {
+          leg.position.y = 1 + Math.sin(ud.animTime * 0.3 + i) * 0.03;
+        });
+      }
+    }
+    
+    if (ud.aura) {
+      ud.aura.intensity = 8 + Math.sin(ud.animTime * 3) * 4;
     }
   }
 
@@ -1202,6 +1228,534 @@ export class Game {
     });
   }
 
+  castSpell() {
+    if (!this.player.isAlive || this.spellCooldown > 0) return;
+    
+    this.spellCooldown = this.spellCooldownMax;
+    
+    const origin = this.player.position.clone();
+    origin.y += 1.5;
+    
+    const direction = new THREE.Vector3(0, 0, -1);
+    direction.applyQuaternion(this.camera.quaternion);
+    
+    const raycaster = new THREE.Raycaster(origin, direction, 0, 50);
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const targetPoint = new THREE.Vector3();
+    raycaster.ray.intersectPlane(groundPlane, targetPoint);
+    
+    if (!targetPoint.x) {
+      targetPoint.copy(origin).addScaledVector(direction, 30);
+      targetPoint.y = 0;
+    }
+    
+    this.createSpellProjectile(origin, targetPoint);
+    this.network.sendSpell({ target: { x: targetPoint.x, y: targetPoint.y, z: targetPoint.z } });
+  }
+
+  createSpellProjectile(origin, target) {
+    const projectile = new THREE.Group();
+    
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0x4488ff,
+      transparent: true,
+      opacity: 0.9
+    });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), coreMat);
+    projectile.add(core);
+    
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0x88aaff,
+      transparent: true,
+      opacity: 0.4
+    });
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), glowMat);
+    projectile.add(glow);
+    
+    const light = new THREE.PointLight(0x4488ff, 5, 10);
+    projectile.add(light);
+    
+    const electricParticles = [];
+    for (let i = 0; i < 12; i++) {
+      const spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 4, 4),
+        new THREE.MeshBasicMaterial({ color: 0xaaccff, transparent: true, opacity: 0.8 })
+      );
+      spark.userData = {
+        offset: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.8,
+          (Math.random() - 0.5) * 0.8,
+          (Math.random() - 0.5) * 0.8
+        ),
+        speed: 5 + Math.random() * 5
+      };
+      projectile.add(spark);
+      electricParticles.push(spark);
+    }
+    
+    projectile.position.copy(origin);
+    this.scene.add(projectile);
+    
+    const direction = target.clone().sub(origin).normalize();
+    const distance = origin.distanceTo(target);
+    const speed = 40;
+    const duration = distance / speed;
+    const startTime = performance.now();
+    
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      projectile.position.lerpVectors(origin, target, progress);
+      projectile.position.y += Math.sin(progress * Math.PI) * 3;
+      
+      electricParticles.forEach((spark, i) => {
+        const t = elapsed * spark.userData.speed + i;
+        spark.position.x = Math.sin(t * 3) * spark.userData.offset.x;
+        spark.position.y = Math.cos(t * 2.5) * spark.userData.offset.y;
+        spark.position.z = Math.sin(t * 2) * spark.userData.offset.z;
+        spark.material.opacity = 0.5 + Math.sin(t * 10) * 0.3;
+      });
+      
+      glow.scale.setScalar(1 + Math.sin(elapsed * 15) * 0.2);
+      light.intensity = 4 + Math.sin(elapsed * 20) * 2;
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.scene.remove(projectile);
+        this.createAOEZone(target);
+      }
+    };
+    
+    animate();
+  }
+
+  createAOEZone(position) {
+    const zone = new THREE.Group();
+    zone.position.copy(position);
+    zone.position.y = 0.05;
+    
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x4488ff,
+      transparent: true,
+      opacity: 0.6,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(4.5, 5, 32), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    zone.add(ring);
+    
+    const innerRing = new THREE.Mesh(
+      new THREE.RingGeometry(2, 2.3, 32),
+      new THREE.MeshBasicMaterial({ color: 0x88aaff, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+    );
+    innerRing.rotation.x = -Math.PI / 2;
+    zone.add(innerRing);
+    
+    const groundMat = new THREE.MeshBasicMaterial({
+      color: 0x2244aa,
+      transparent: true,
+      opacity: 0.3,
+      side: THREE.DoubleSide
+    });
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(5, 32), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
+    zone.add(ground);
+    
+    const runeGeom = new THREE.PlaneGeometry(8, 8);
+    const runeCanvas = document.createElement('canvas');
+    runeCanvas.width = 256;
+    runeCanvas.height = 256;
+    const ctx = runeCanvas.getContext('2d');
+    ctx.strokeStyle = '#4488ff';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.lineTo(128 + Math.cos(angle) * 120, 128 + Math.sin(angle) * 120);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(128, 128, 100, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(128, 128, 60, 0, Math.PI * 2);
+    ctx.stroke();
+    
+    const runeTexture = new THREE.CanvasTexture(runeCanvas);
+    const runeMat = new THREE.MeshBasicMaterial({
+      map: runeTexture,
+      transparent: true,
+      opacity: 0.5,
+      side: THREE.DoubleSide
+    });
+    const rune = new THREE.Mesh(runeGeom, runeMat);
+    rune.rotation.x = -Math.PI / 2;
+    rune.position.y = 0.01;
+    zone.add(rune);
+    
+    const sparks = [];
+    for (let i = 0; i < 20; i++) {
+      const spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 4, 4),
+        new THREE.MeshBasicMaterial({ color: 0x88ccff, transparent: true, opacity: 0.8 })
+      );
+      const angle = Math.random() * Math.PI * 2;
+      const radius = Math.random() * 4.5;
+      spark.position.set(Math.cos(angle) * radius, 0.2 + Math.random() * 2, Math.sin(angle) * radius);
+      spark.userData = { baseY: spark.position.y, speed: 2 + Math.random() * 3, angle };
+      zone.add(spark);
+      sparks.push(spark);
+    }
+    
+    const light = new THREE.PointLight(0x4488ff, 8, 12);
+    light.position.y = 1;
+    zone.add(light);
+    
+    zone.userData = {
+      ring, innerRing, rune, sparks, light, ground,
+      startTime: performance.now(),
+      duration: 5000
+    };
+    
+    this.scene.add(zone);
+    this.activeAOEZones.push(zone);
+  }
+
+  updateAOEZones(delta) {
+    for (let i = this.activeAOEZones.length - 1; i >= 0; i--) {
+      const zone = this.activeAOEZones[i];
+      const elapsed = performance.now() - zone.userData.startTime;
+      const progress = elapsed / zone.userData.duration;
+      
+      if (progress >= 1) {
+        this.scene.remove(zone);
+        this.activeAOEZones.splice(i, 1);
+        continue;
+      }
+      
+      const time = elapsed / 1000;
+      
+      zone.userData.ring.rotation.z = time * 0.5;
+      zone.userData.innerRing.rotation.z = -time * 0.8;
+      zone.userData.rune.rotation.z = time * 0.3;
+      
+      const pulse = 0.4 + Math.sin(time * 5) * 0.2;
+      zone.userData.ring.material.opacity = pulse * (1 - progress * 0.5);
+      zone.userData.ground.material.opacity = 0.2 * (1 - progress * 0.5);
+      
+      zone.userData.light.intensity = (6 + Math.sin(time * 8) * 3) * (1 - progress * 0.5);
+      
+      zone.userData.sparks.forEach((spark, j) => {
+        spark.position.y = spark.userData.baseY + Math.sin(time * spark.userData.speed + j) * 0.5;
+        const newAngle = spark.userData.angle + time * 0.5;
+        const radius = 2 + Math.sin(time * 2 + j) * 2;
+        spark.position.x = Math.cos(newAngle) * radius;
+        spark.position.z = Math.sin(newAngle) * radius;
+        spark.material.opacity = (0.5 + Math.sin(time * 10 + j) * 0.3) * (1 - progress * 0.5);
+      });
+      
+      if (Math.random() < 0.3) {
+        const arcStart = new THREE.Vector3(
+          (Math.random() - 0.5) * 8,
+          0.5,
+          (Math.random() - 0.5) * 8
+        );
+        const arcEnd = new THREE.Vector3(
+          (Math.random() - 0.5) * 8,
+          2 + Math.random() * 2,
+          (Math.random() - 0.5) * 8
+        );
+        this.createLightningArc(zone.position.clone().add(arcStart), zone.position.clone().add(arcEnd));
+      }
+    }
+  }
+
+  createLightningArc(start, end) {
+    const points = [start];
+    const segments = 5;
+    for (let i = 1; i < segments; i++) {
+      const t = i / segments;
+      const point = start.clone().lerp(end, t);
+      point.x += (Math.random() - 0.5) * 0.5;
+      point.y += (Math.random() - 0.5) * 0.5;
+      point.z += (Math.random() - 0.5) * 0.5;
+      points.push(point);
+    }
+    points.push(end);
+    
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({ color: 0x88ccff, transparent: true, opacity: 0.8 });
+    const arc = new THREE.Line(geometry, material);
+    this.scene.add(arc);
+    
+    setTimeout(() => {
+      this.scene.remove(arc);
+      geometry.dispose();
+      material.dispose();
+    }, 100);
+  }
+
+  onRemoteSpell(data) {
+    const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
+    const target = new THREE.Vector3(data.target.x, data.target.y, data.target.z);
+    this.createSpellProjectile(origin, target);
+  }
+
+  onSpellDamage(data) {
+    if (data.targetId === this.player.id) {
+      this.player.health = data.health;
+      this.hud.updateHealth(data.health);
+      this.hud.showDamageIndicator();
+    }
+  }
+
+  onBossFireball(data) {
+    const delay = data.delay || 0;
+    setTimeout(() => {
+      this.createBossFireball(
+        new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z),
+        new THREE.Vector3(data.target.x, data.target.y, data.target.z),
+        data.type
+      );
+    }, delay);
+  }
+
+  createBossFireball(origin, target, type) {
+    const fireball = new THREE.Group();
+    
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xff4400,
+      transparent: true,
+      opacity: 0.95
+    });
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 12), coreMat);
+    fireball.add(core);
+    
+    const innerGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.6 })
+    );
+    fireball.add(innerGlow);
+    
+    const outerGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.75, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff2200, transparent: true, opacity: 0.3 })
+    );
+    fireball.add(outerGlow);
+    
+    const light = new THREE.PointLight(0xff4400, 8, 15);
+    fireball.add(light);
+    
+    const flames = [];
+    for (let i = 0; i < 8; i++) {
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.15, 0.4, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.7 })
+      );
+      flame.userData = {
+        baseAngle: (i / 8) * Math.PI * 2,
+        speed: 3 + Math.random() * 2
+      };
+      fireball.add(flame);
+      flames.push(flame);
+    }
+    
+    fireball.position.copy(origin);
+    this.scene.add(fireball);
+    
+    const direction = target.clone().sub(origin);
+    const distance = direction.length();
+    direction.normalize();
+    
+    const speed = type === 'barrage' ? 35 : 25;
+    const duration = distance / speed;
+    const startTime = performance.now();
+    
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      fireball.position.lerpVectors(origin, target, progress);
+      
+      if (type !== 'targeted') {
+        fireball.position.y = origin.y + (target.y - origin.y) * progress + Math.sin(progress * Math.PI) * 2;
+      }
+      
+      flames.forEach((flame, i) => {
+        const angle = flame.userData.baseAngle + elapsed * flame.userData.speed;
+        flame.position.set(
+          Math.cos(angle) * 0.5,
+          Math.sin(angle) * 0.3,
+          -0.3 - Math.random() * 0.2
+        );
+        flame.rotation.x = Math.PI / 2;
+        flame.rotation.z = angle;
+        flame.scale.y = 0.8 + Math.sin(elapsed * 10 + i) * 0.3;
+      });
+      
+      innerGlow.scale.setScalar(1 + Math.sin(elapsed * 15) * 0.15);
+      light.intensity = 6 + Math.sin(elapsed * 20) * 3;
+      
+      fireball.lookAt(target);
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.scene.remove(fireball);
+        this.createFireballExplosion(target);
+      }
+    };
+    
+    animate();
+  }
+
+  createFireballExplosion(position) {
+    const explosion = new THREE.Group();
+    explosion.position.copy(position);
+    
+    const flash = new THREE.PointLight(0xff4400, 15, 20);
+    explosion.add(flash);
+    
+    const blastMat = new THREE.MeshBasicMaterial({
+      color: 0xff6600,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide
+    });
+    const blast = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), blastMat);
+    explosion.add(blast);
+    
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xff4400,
+      transparent: true,
+      opacity: 0.6,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 1, 32), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.1;
+    explosion.add(ring);
+    
+    this.scene.add(explosion);
+    
+    for (let i = 0; i < 12; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
+      
+      p.material.color.setHex(Math.random() > 0.5 ? 0xff4400 : 0xffaa00);
+      p.material.opacity = 1;
+      p.position.copy(position);
+      p.scale.setScalar(1.5 + Math.random());
+      
+      p.userData.velocity.set(
+        (Math.random() - 0.5) * 8,
+        2 + Math.random() * 5,
+        (Math.random() - 0.5) * 8
+      );
+      p.userData.life = 0;
+      p.userData.maxLife = 0.8;
+      p.visible = true;
+      this.scene.add(p);
+    }
+    
+    const startTime = performance.now();
+    const animateExplosion = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      
+      if (elapsed > 0.5) {
+        this.scene.remove(explosion);
+        return;
+      }
+      
+      const scale = 1 + elapsed * 8;
+      blast.scale.setScalar(scale);
+      blast.material.opacity = 0.8 * (1 - elapsed * 2);
+      
+      ring.scale.setScalar(1 + elapsed * 10);
+      ring.material.opacity = 0.6 * (1 - elapsed * 2);
+      
+      flash.intensity = 15 * (1 - elapsed * 2);
+      
+      requestAnimationFrame(animateExplosion);
+    };
+    
+    animateExplosion();
+  }
+
+  onBossAnimation(data) {
+    if (!this.bossMesh) return;
+    
+    const anim = data.anim;
+    const ud = this.bossMesh.userData;
+    
+    if (anim === 'cast') {
+      this.playBossCastAnimation();
+    } else if (anim === 'melee') {
+      this.playBossMeleeAnimation();
+    }
+  }
+
+  playBossCastAnimation() {
+    if (!this.bossMesh) return;
+    
+    const startTime = performance.now();
+    const duration = 500;
+    
+    const castLight = new THREE.PointLight(0xff4400, 0, 10);
+    castLight.position.set(0, 3, 2);
+    this.bossMesh.add(castLight);
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      this.bossMesh.scale.y = 1 + Math.sin(progress * Math.PI) * 0.15;
+      castLight.intensity = Math.sin(progress * Math.PI) * 15;
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.bossMesh.scale.y = 1;
+        this.bossMesh.remove(castLight);
+      }
+    };
+    
+    animate();
+  }
+
+  playBossMeleeAnimation() {
+    if (!this.bossMesh) return;
+    
+    const startTime = performance.now();
+    const duration = 400;
+    const startRotZ = this.bossMesh.rotation.z;
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      if (progress < 0.3) {
+        this.bossMesh.rotation.z = startRotZ - (progress / 0.3) * 0.3;
+      } else {
+        this.bossMesh.rotation.z = startRotZ - 0.3 + ((progress - 0.3) / 0.7) * 0.3;
+      }
+      
+      this.bossMesh.position.z += Math.sin(progress * Math.PI * 2) * 0.02;
+      
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.bossMesh.rotation.z = startRotZ;
+      }
+    };
+    
+    animate();
+  }
+
   removeRemotePlayer(playerId) {
     const mesh = this.remotePlayers.get(playerId);
     if (mesh) {
@@ -1427,8 +1981,17 @@ export class Game {
     this.world?.update(delta);
     this.updateParticles(delta);
     this.animateRemotePlayers(delta);
+    this.updateAOEZones(delta);
+    this.updateSpellCooldown(delta);
     this.updateVisibility();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  updateSpellCooldown(delta) {
+    if (this.spellCooldown > 0) {
+      this.spellCooldown -= delta;
+      this.hud.updateSpellCooldown(Math.max(0, this.spellCooldown), this.spellCooldownMax);
+    }
   }
 
   updateSpectatorCamera(delta) {
