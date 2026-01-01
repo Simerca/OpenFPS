@@ -1,7 +1,7 @@
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { GameState } from './GameState.js';
-import { WEAPONS, SPAWN_POINTS, JUMP_ZONES, SHOP_ZONE, SHOP_ITEMS, WEAPON_RARITIES, TELEPORTERS } from './constants.js';
+import { WEAPONS, SPAWN_POINTS, JUMP_ZONES, SHOP_ZONE, SHOP_ITEMS, WEAPON_RARITIES, TELEPORTERS, HEALTH_PICKUPS } from './constants.js';
 
 const PORT = 3001;
 const ADMIN_KEY = process.env.ADMIN_KEY || 'mmofps-admin-2026';
@@ -375,7 +375,8 @@ function spawnMonsters() {
       state: 'patrol',
       patrolCenter: { x: pos.x, z: pos.z },
       patrolAngle: Math.random() * Math.PI * 2,
-      xpReward: 25
+      xpReward: 25,
+      coinReward: 15
     });
   });
 }
@@ -478,6 +479,61 @@ setInterval(updateMonsters, 16);
 setInterval(updateBossTimer, 1000);
 setInterval(updateBoss, 16);
 setInterval(updateAOEZones, SPELL_TICK_RATE);
+
+const healthPickups = new Map();
+
+function initHealthPickups() {
+  HEALTH_PICKUPS.forEach(pickup => {
+    healthPickups.set(pickup.id, {
+      ...pickup,
+      isActive: true
+    });
+  });
+}
+
+function checkHealthPickups() {
+  const players = gameState.getPlayers();
+  
+  healthPickups.forEach((pickup, id) => {
+    if (!pickup.isActive) return;
+    
+    Object.values(players).forEach(player => {
+      if (!player.isAlive) return;
+      if (player.health >= player.maxHealth) return;
+      
+      const dx = player.position.x - pickup.x;
+      const dy = player.position.y - pickup.y;
+      const dz = player.position.z - pickup.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      
+      if (dist < 2) {
+        pickup.isActive = false;
+        
+        const healAmount = Math.min(pickup.healAmount, player.maxHealth - player.health);
+        player.health += healAmount;
+        
+        const sock = io.sockets.sockets.get(player.id);
+        if (sock) {
+          sock.emit('healthPickup', { 
+            pickupId: id, 
+            health: player.health, 
+            healAmount 
+          });
+        }
+        
+        io.emit('pickupCollected', { pickupId: id });
+        
+        setTimeout(() => {
+          pickup.isActive = true;
+          io.emit('pickupRespawn', { pickupId: id });
+        }, pickup.respawnTime);
+      }
+    });
+  });
+}
+
+initHealthPickups();
+setInterval(checkHealthPickups, 100);
 
 function createAOEZone(casterId, position) {
   activeAOEZones.push({
@@ -960,7 +1016,8 @@ io.on('connection', (socket) => {
     scoreboard: getScoreboard(),
     monsters: Object.fromEntries(monsters),
     worldBoss: worldBoss,
-    bossTimer: bossSpawnTimer
+    bossTimer: bossSpawnTimer,
+    healthPickups: Object.fromEntries(healthPickups)
   });
   
   socket.broadcast.emit('playerJoined', player);
@@ -1168,13 +1225,9 @@ io.on('connection', (socket) => {
               socket.emit('levelUp', { level: player.level, maxHealth: player.maxHealth });
             }
             
-            io.emit('monsterDeath', { id: monster.id });
+            io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
             
-            setTimeout(() => {
-              monster.health = monster.maxHealth;
-              monster.position = { ...monster.spawnPoint };
-              io.emit('monsterRespawn', { id: monster.id, position: monster.position, health: monster.health });
-            }, 10000);
+            setTimeout(() => respawnMonster(monster), 10000);
           }
         }
       }

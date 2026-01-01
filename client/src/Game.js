@@ -18,6 +18,7 @@ export class Game {
     this.hud = null;
     this.remotePlayers = new Map();
     this.monsters = new Map();
+    this.healthPickups = new Map();
     this.worldBoss = null;
     this.bossMesh = null;
     this.bossTimer = 0;
@@ -566,6 +567,11 @@ export class Game {
       Object.values(data.monsters).forEach(m => this.addMonster(m));
     }
     
+    if (data.healthPickups) {
+      console.log('Health pickups received:', data.healthPickups);
+      Object.values(data.healthPickups).forEach(p => this.createHealthPickup(p));
+    }
+    
     if (data.worldBoss) {
       this.onBossSpawn(data.worldBoss);
     }
@@ -580,48 +586,143 @@ export class Game {
     if (this.monsters.has(monsterData.id)) return;
     
     const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x442244,
+      color: 0x1a0a1a,
+      emissive: 0x330033,
+      emissiveIntensity: 0.4,
+      metalness: 0.4,
+      roughness: 0.6
+    });
+    
+    const boneMat = new THREE.MeshStandardMaterial({
+      color: 0x2a1a2a,
       emissive: 0x220022,
-      emissiveIntensity: 0.3,
-      metalness: 0.2,
-      roughness: 0.8
+      emissiveIntensity: 0.2,
+      metalness: 0.3,
+      roughness: 0.7
     });
     
     const group = new THREE.Group();
     
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 1.8), bodyMat);
-    body.position.y = 0.7;
-    body.castShadow = true;
-    group.add(body);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 1.4), bodyMat);
+    torso.position.y = 0.8;
+    torso.castShadow = true;
+    group.add(torso);
     
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), bodyMat);
-    head.position.set(0, 0.9, 1);
-    head.castShadow = true;
-    group.add(head);
+    const spine1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.15), boneMat);
+    spine1.position.set(0, 1.1, 0);
+    spine1.rotation.x = 0.2;
+    group.add(spine1);
+    const spine2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.12), boneMat);
+    spine2.position.set(0, 1.15, -0.3);
+    spine2.rotation.x = 0.3;
+    group.add(spine2);
+    const spine3 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.1), boneMat);
+    spine3.position.set(0, 1.1, -0.55);
+    spine3.rotation.x = 0.4;
+    group.add(spine3);
     
-    const legGeom = new THREE.BoxGeometry(0.25, 0.7, 0.25);
-    const legPositions = [
-      { x: 0.4, z: 0.6 }, { x: -0.4, z: 0.6 },
-      { x: 0.4, z: -0.6 }, { x: -0.4, z: -0.6 }
-    ];
+    const headGroup = new THREE.Group();
+    const skull = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), bodyMat);
+    headGroup.add(skull);
     
-    const legs = [];
-    legPositions.forEach(pos => {
-      const leg = new THREE.Mesh(legGeom, bodyMat);
-      leg.position.set(pos.x, 0.35, pos.z);
-      leg.castShadow = true;
-      group.add(leg);
-      legs.push(leg);
-    });
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.55), bodyMat);
+    jaw.position.set(0, -0.2, 0.05);
+    headGroup.add(jaw);
+    
+    const teethMat = new THREE.MeshBasicMaterial({ color: 0xccccaa });
+    for (let i = 0; i < 6; i++) {
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 4), teethMat);
+      tooth.position.set(-0.12 + i * 0.05, -0.1, 0.25);
+      tooth.rotation.x = Math.PI;
+      headGroup.add(tooth);
+    }
+    
+    headGroup.position.set(0, 0.85, 0.9);
+    headGroup.rotation.x = -0.1;
+    group.add(headGroup);
     
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const eyeGeom = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-    const eye1 = new THREE.Mesh(eyeGeom, eyeMat);
-    eye1.position.set(0.15, 1, 1.3);
-    group.add(eye1);
-    const eye2 = new THREE.Mesh(eyeGeom, eyeMat);
-    eye2.position.set(-0.15, 1, 1.3);
-    group.add(eye2);
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ 
+      color: 0xff0000, 
+      transparent: true, 
+      opacity: 0.5 
+    });
+    
+    const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+    eye1.position.set(0.12, 0.1, 0.22);
+    headGroup.add(eye1);
+    const eyeGlow1 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), eyeGlowMat);
+    eyeGlow1.position.copy(eye1.position);
+    headGroup.add(eyeGlow1);
+    
+    const eye2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
+    eye2.position.set(-0.12, 0.1, 0.22);
+    headGroup.add(eye2);
+    const eyeGlow2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), eyeGlowMat);
+    eyeGlow2.position.copy(eye2.position);
+    headGroup.add(eyeGlow2);
+    
+    const eyeLight = new THREE.PointLight(0xff0000, 0.5, 3);
+    eyeLight.position.set(0, 0.1, 0.3);
+    headGroup.add(eyeLight);
+    
+    const legs = [];
+    const armJoints = [];
+    const legPositions = [
+      { x: 0.5, z: 0.4, isArm: true },
+      { x: -0.5, z: 0.4, isArm: true },
+      { x: 0.4, z: -0.5, isArm: false },
+      { x: -0.4, z: -0.5, isArm: false }
+    ];
+    
+    legPositions.forEach((pos, index) => {
+      const limbGroup = new THREE.Group();
+      
+      if (pos.isArm) {
+        const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, 0.12), boneMat);
+        upperArm.position.y = -0.3;
+        limbGroup.add(upperArm);
+        
+        const elbowJoint = new THREE.Group();
+        elbowJoint.position.y = -0.6;
+        
+        const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), boneMat);
+        lowerArm.position.y = -0.4;
+        elbowJoint.add(lowerArm);
+        
+        const clawGroup = new THREE.Group();
+        clawGroup.position.y = -0.85;
+        
+        for (let c = 0; c < 3; c++) {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.2, 4), teethMat);
+          claw.position.set(-0.05 + c * 0.05, -0.1, 0);
+          claw.rotation.x = Math.PI + 0.3;
+          clawGroup.add(claw);
+        }
+        elbowJoint.add(clawGroup);
+        
+        limbGroup.add(elbowJoint);
+        armJoints.push({ limb: limbGroup, elbow: elbowJoint, index });
+      } else {
+        const upperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 0.15), boneMat);
+        upperLeg.position.y = -0.25;
+        limbGroup.add(upperLeg);
+        
+        const knee = new THREE.Group();
+        knee.position.y = -0.5;
+        
+        const lowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.12), boneMat);
+        lowerLeg.position.y = -0.22;
+        knee.add(lowerLeg);
+        
+        limbGroup.add(knee);
+        armJoints.push({ limb: limbGroup, elbow: knee, index });
+      }
+      
+      limbGroup.position.set(pos.x, 0.8, pos.z);
+      group.add(limbGroup);
+      legs.push(limbGroup);
+    });
     
     group.position.set(monsterData.position.x, monsterData.position.y, monsterData.position.z);
     group.rotation.y = monsterData.rotation || 0;
@@ -631,7 +732,13 @@ export class Game {
       health: monsterData.health,
       maxHealth: monsterData.maxHealth,
       legs: legs,
-      animTime: Math.random() * Math.PI * 2
+      armJoints: armJoints,
+      headGroup: headGroup,
+      eyeGlows: [eyeGlow1, eyeGlow2],
+      eyeLight: eyeLight,
+      animTime: Math.random() * Math.PI * 2,
+      twitchTime: 0,
+      lastTwitch: 0
     };
     
     this.scene.add(group);
@@ -760,6 +867,192 @@ export class Game {
       monster.position.set(data.position.x, data.position.y, data.position.z);
       monster.userData.health = data.health;
     }
+  }
+
+  createHealthPickup(pickupData) {
+    if (!this.scene) {
+      console.warn('Scene not ready for health pickup');
+      return;
+    }
+    
+    const group = new THREE.Group();
+    group.userData = { 
+      id: pickupData.id, 
+      healAmount: pickupData.healAmount,
+      isActive: pickupData.isActive !== false
+    };
+    
+    const crossMat = new THREE.MeshStandardMaterial({
+      color: 0x00ff44,
+      emissive: 0x00ff22,
+      emissiveIntensity: 0.8,
+      metalness: 0.3,
+      roughness: 0.4
+    });
+    
+    const vertBar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 0.3), crossMat);
+    group.add(vertBar);
+    
+    const horizBar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 0.3), crossMat);
+    group.add(horizBar);
+    
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0x00ff44,
+      transparent: true,
+      opacity: 0.3
+    });
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), glowMat);
+    group.add(glow);
+    
+    const light = new THREE.PointLight(0x00ff44, 2, 8);
+    light.position.y = 0.5;
+    group.add(light);
+    
+    const particles = [];
+    const particleGeom = new THREE.SphereGeometry(0.05, 6, 6);
+    const particleMat = new THREE.MeshBasicMaterial({
+      color: 0x00ff88,
+      transparent: true,
+      opacity: 0.8
+    });
+    
+    for (let i = 0; i < 8; i++) {
+      const particle = new THREE.Mesh(particleGeom, particleMat.clone());
+      particle.userData = {
+        angle: (i / 8) * Math.PI * 2,
+        speed: 1 + Math.random() * 0.5,
+        radius: 0.6 + Math.random() * 0.3,
+        yOffset: Math.random() * 0.5
+      };
+      group.add(particle);
+      particles.push(particle);
+    }
+    
+    group.userData.particles = particles;
+    group.userData.glow = glow;
+    group.userData.light = light;
+    group.userData.time = Math.random() * Math.PI * 2;
+    
+    group.position.set(pickupData.x, pickupData.y, pickupData.z);
+    group.visible = true;
+    group.userData.baseY = pickupData.y;
+    
+    this.scene.add(group);
+    this.healthPickups.set(pickupData.id, group);
+    console.log('Health pickup created:', pickupData.id, 'at', pickupData.x, pickupData.y, pickupData.z);
+  }
+
+  updateHealthPickups(delta) {
+    if (!this.healthPickups) return;
+    
+    this.healthPickups.forEach(pickup => {
+      if (!pickup.visible) return;
+      
+      if (pickup.userData.baseY === undefined) {
+        pickup.userData.baseY = pickup.position.y;
+      }
+      
+      pickup.userData.time += delta * 2;
+      const t = pickup.userData.time;
+      
+      pickup.rotation.y += delta * 1.5;
+      pickup.position.y = pickup.userData.baseY + Math.sin(t) * 0.15;
+      
+      pickup.userData.glow.scale.setScalar(1 + Math.sin(t * 2) * 0.1);
+      pickup.userData.light.intensity = 2 + Math.sin(t * 3) * 0.5;
+      
+      pickup.userData.particles.forEach(particle => {
+        const p = particle.userData;
+        const angle = p.angle + t * p.speed;
+        particle.position.x = Math.cos(angle) * p.radius;
+        particle.position.z = Math.sin(angle) * p.radius;
+        particle.position.y = p.yOffset + Math.sin(t * 2 + p.angle) * 0.2;
+        particle.material.opacity = 0.5 + Math.sin(t * 3 + p.angle) * 0.3;
+      });
+    });
+  }
+
+  onHealthPickup(data) {
+    this.player.health = data.health;
+    this.hud.updateHealth(data.health);
+    this.hud.showHealEffect(data.healAmount);
+  }
+
+  onPickupCollected(data) {
+    const pickup = this.healthPickups.get(data.pickupId);
+    if (pickup) {
+      pickup.visible = false;
+      this.createPickupCollectEffect(pickup.position.clone());
+    }
+  }
+
+  onPickupRespawn(data) {
+    const pickup = this.healthPickups.get(data.pickupId);
+    if (pickup) {
+      pickup.visible = true;
+      this.createPickupSpawnEffect(pickup.position.clone());
+    }
+  }
+
+  createPickupCollectEffect(position) {
+    for (let i = 0; i < 12; i++) {
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 1 })
+      );
+      particle.position.copy(position);
+      
+      const velocity = new THREE.Vector3(
+        (Math.random() - 0.5) * 4,
+        Math.random() * 3 + 2,
+        (Math.random() - 0.5) * 4
+      );
+      
+      this.scene.add(particle);
+      
+      const startTime = performance.now();
+      const animate = () => {
+        const elapsed = (performance.now() - startTime) / 1000;
+        if (elapsed > 1) {
+          this.scene.remove(particle);
+          return;
+        }
+        
+        velocity.y -= 10 * (1/60);
+        particle.position.addScaledVector(velocity, 1/60);
+        particle.material.opacity = 1 - elapsed;
+        particle.scale.setScalar(1 - elapsed * 0.5);
+        
+        requestAnimationFrame(animate);
+      };
+      animate();
+    }
+  }
+
+  createPickupSpawnEffect(position) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.1, 0.3, 32),
+      new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 1, side: THREE.DoubleSide })
+    );
+    ring.position.copy(position);
+    ring.rotation.x = -Math.PI / 2;
+    this.scene.add(ring);
+    
+    const startTime = performance.now();
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed > 0.5) {
+        this.scene.remove(ring);
+        return;
+      }
+      
+      const scale = 1 + elapsed * 4;
+      ring.scale.setScalar(scale);
+      ring.material.opacity = 1 - elapsed * 2;
+      
+      requestAnimationFrame(animate);
+    };
+    animate();
   }
 
   onBossSpawn(data) {
@@ -2750,6 +3043,7 @@ export class Game {
     this.updateAOEZones(delta);
     this.updateSpellCooldown(delta);
     this.updateBurning(delta);
+    this.updateHealthPickups(delta);
     this.updateVisibility();
     this.updateVoiceChat();
     this.renderer.render(this.scene, this.camera);

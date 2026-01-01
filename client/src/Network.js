@@ -80,6 +80,18 @@ export class Network {
         this.game.onMonsterRespawn(data);
       });
 
+      this.socket.on('healthPickup', (data) => {
+        this.game.onHealthPickup(data);
+      });
+
+      this.socket.on('pickupCollected', (data) => {
+        this.game.onPickupCollected(data);
+      });
+
+      this.socket.on('pickupRespawn', (data) => {
+        this.game.onPickupRespawn(data);
+      });
+
       this.socket.on('bossSpawn', (data) => {
         this.game.onBossSpawn(data);
       });

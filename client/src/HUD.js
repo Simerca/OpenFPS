@@ -77,6 +77,69 @@ export class HUD {
     }
   }
 
+  showHealEffect(amount) {
+    const healText = document.createElement('div');
+    healText.className = 'heal-popup';
+    healText.textContent = `+${amount}`;
+    healText.style.cssText = `
+      position: fixed;
+      left: 50%;
+      top: 40%;
+      transform: translateX(-50%);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2.5em;
+      font-weight: bold;
+      color: #00ff44;
+      text-shadow: 0 0 20px #00ff44, 0 0 40px #00ff22;
+      pointer-events: none;
+      z-index: 100;
+      animation: healFloat 1.5s ease-out forwards;
+    `;
+    document.body.appendChild(healText);
+    
+    if (!document.getElementById('heal-style')) {
+      const style = document.createElement('style');
+      style.id = 'heal-style';
+      style.textContent = `
+        @keyframes healFloat {
+          0% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+          100% { opacity: 0; transform: translateX(-50%) translateY(-50px) scale(1.5); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+    
+    setTimeout(() => healText.remove(), 1500);
+    
+    const flash = document.createElement('div');
+    flash.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle, rgba(0, 255, 68, 0.2) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 99;
+      animation: healFlash 0.5s ease-out forwards;
+    `;
+    document.body.appendChild(flash);
+    
+    if (!document.getElementById('heal-flash-style')) {
+      const style = document.createElement('style');
+      style.id = 'heal-flash-style';
+      style.textContent = `
+        @keyframes healFlash {
+          0% { opacity: 1; }
+          100% { opacity: 0; }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+    
+    setTimeout(() => flash.remove(), 500);
+  }
+
   showScoreboard() {
     this.scoreboard?.classList.add('active');
   }

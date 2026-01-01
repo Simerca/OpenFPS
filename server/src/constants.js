@@ -100,3 +100,14 @@ export const JUMP_ZONES = [
   { x: -25, y: 0.5, z: -60, radius: 3, force: 22 }
 ];
 
+export const HEALTH_PICKUPS = [
+  { id: 'health_1', x: 20, y: 1, z: 20, healAmount: 50, respawnTime: 15000 },
+  { id: 'health_2', x: -20, y: 1, z: 20, healAmount: 50, respawnTime: 15000 },
+  { id: 'health_3', x: 20, y: 1, z: -20, healAmount: 50, respawnTime: 15000 },
+  { id: 'health_4', x: -20, y: 1, z: -20, healAmount: 50, respawnTime: 15000 },
+  { id: 'health_5', x: 50, y: 1, z: 0, healAmount: 25, respawnTime: 10000 },
+  { id: 'health_6', x: -50, y: 1, z: 0, healAmount: 25, respawnTime: 10000 },
+  { id: 'health_7', x: 0, y: 1, z: 50, healAmount: 25, respawnTime: 10000 },
+  { id: 'health_8', x: 0, y: 1, z: -50, healAmount: 25, respawnTime: 10000 }
+];
+

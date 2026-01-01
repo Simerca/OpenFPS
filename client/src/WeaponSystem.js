@@ -24,9 +24,12 @@ export class WeaponSystem {
     };
     
     this.defaultFOV = 75;
-    this.aimFOV = { pistol: 65, smg: 60, sniper: 25, shotgun: 55, rocket: 60 };
+    this.aimFOV = { pistol: 55, smg: 50, sniper: 25, shotgun: 45, rocket: 50 };
     this.currentFOV = this.defaultFOV;
     this.targetFOV = this.defaultFOV;
+    
+    this.aimPosition = { x: 0, y: -0.12, z: -0.35 };
+    this.hipPosition = { x: 0.25, y: -0.2, z: -0.5 };
     
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 500;
@@ -777,6 +780,16 @@ export class WeaponSystem {
     this.currentFOV += (this.targetFOV - this.currentFOV) * lerpSpeed * delta;
     this.camera.fov = this.currentFOV;
     this.camera.updateProjectionMatrix();
+    
+    if (this.isAiming && this.currentWeapon !== 'sniper') {
+      this.weaponBasePos.x += (this.aimPosition.x - this.weaponBasePos.x) * lerpSpeed * delta;
+      this.weaponBasePos.y += (this.aimPosition.y - this.weaponBasePos.y) * lerpSpeed * delta;
+      this.weaponBasePos.z += (this.aimPosition.z - this.weaponBasePos.z) * lerpSpeed * delta;
+    } else if (!this.isAiming) {
+      this.weaponBasePos.x += (this.hipPosition.x - this.weaponBasePos.x) * lerpSpeed * delta;
+      this.weaponBasePos.y += (this.hipPosition.y - this.weaponBasePos.y) * lerpSpeed * delta;
+      this.weaponBasePos.z += (this.hipPosition.z - this.weaponBasePos.z) * lerpSpeed * delta;
+    }
   }
 
   tryShoot() {
@@ -1367,15 +1380,16 @@ export class WeaponSystem {
     };
     
     const config = recoilConfig[this.currentWeapon] || recoilConfig.pistol;
+    const aimMultiplier = this.isAiming ? 0.4 : 1;
     
-    this.weaponGroup.rotation.x -= config.weapon;
-    this.weaponGroup.position.z += 0.04;
-    this.weaponGroup.rotation.z += (Math.random() - 0.5) * config.horizontal * 2;
+    this.weaponGroup.rotation.x -= config.weapon * aimMultiplier;
+    this.weaponGroup.position.z += 0.04 * aimMultiplier;
+    this.weaponGroup.rotation.z += (Math.random() - 0.5) * config.horizontal * 2 * aimMultiplier;
     
     if (this.network?.game?.player) {
       const player = this.network.game.player;
-      player.pitch += config.camera;
-      player.yaw += (Math.random() - 0.5) * config.horizontal;
+      player.pitch += config.camera * aimMultiplier;
+      player.yaw += (Math.random() - 0.5) * config.horizontal * aimMultiplier;
       player.pitch = Math.max(-Math.PI / 2 + 0.1, Math.min(Math.PI / 2 - 0.1, player.pitch));
     }
   }
