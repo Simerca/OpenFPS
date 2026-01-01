@@ -22,6 +22,16 @@ export const WEAPONS = {
     range: 500,
     ammo: 5,
     reloadTime: 3000
+  },
+  shotgun: {
+    name: 'Shotgun',
+    damage: 15,
+    fireRate: 900,
+    range: 25,
+    ammo: 6,
+    reloadTime: 2500,
+    pellets: 8,
+    spread: 0.15
   }
 };
 
@@ -38,9 +48,12 @@ export const SHOP_ITEMS = [
   { id: 'smg_legendary', type: 'smg', rarity: 'legendary', price: 400, name: 'SMG Legendary', category: 'weapon' },
   { id: 'sniper_rare', type: 'sniper', rarity: 'rare', price: 250, name: 'Sniper Rare', category: 'weapon' },
   { id: 'sniper_legendary', type: 'sniper', rarity: 'legendary', price: 600, name: 'Sniper Legendary', category: 'weapon' },
+  { id: 'shotgun_rare', type: 'shotgun', rarity: 'rare', price: 350, name: 'Shotgun Rare', category: 'weapon' },
+  { id: 'shotgun_legendary', type: 'shotgun', rarity: 'legendary', price: 700, name: 'Shotgun Legendary', category: 'weapon' },
   { id: 'ammo_pistol', type: 'pistol', price: 15, name: 'Pistol Ammo x24', amount: 24, category: 'ammo' },
   { id: 'ammo_smg', type: 'smg', price: 20, name: 'SMG Ammo x60', amount: 60, category: 'ammo' },
-  { id: 'ammo_sniper', type: 'sniper', price: 25, name: 'Sniper Ammo x10', amount: 10, category: 'ammo' }
+  { id: 'ammo_sniper', type: 'sniper', price: 25, name: 'Sniper Ammo x10', amount: 10, category: 'ammo' },
+  { id: 'ammo_shotgun', type: 'shotgun', price: 30, name: 'Shotgun Ammo x12', amount: 12, category: 'ammo' }
 ];
 
 export const SHOP_ZONE = { x: 0, y: 2, z: -120, radius: 10 };

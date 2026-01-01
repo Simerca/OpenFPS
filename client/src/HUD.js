@@ -623,5 +623,45 @@ export class HUD {
       setTimeout(() => alertEl.remove(), 500);
     }, 3000);
   }
+
+  showBurnEffect(active) {
+    let overlay = document.getElementById('burn-overlay');
+    
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'burn-overlay';
+      overlay.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 50;
+        opacity: 0;
+        transition: opacity 0.3s;
+        background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 100, 0, 0.4) 100%);
+        box-shadow: inset 0 0 100px rgba(255, 50, 0, 0.5);
+      `;
+      document.getElementById('hud').appendChild(overlay);
+      
+      const style = document.createElement('style');
+      style.textContent = `
+        @keyframes burnPulse {
+          0%, 100% { opacity: 0.6; box-shadow: inset 0 0 100px rgba(255, 50, 0, 0.5); }
+          50% { opacity: 0.8; box-shadow: inset 0 0 150px rgba(255, 80, 0, 0.7); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+    
+    if (active) {
+      overlay.style.opacity = '1';
+      overlay.style.animation = 'burnPulse 0.5s ease-in-out infinite';
+    } else {
+      overlay.style.opacity = '0';
+      overlay.style.animation = 'none';
+    }
+  }
 }
 

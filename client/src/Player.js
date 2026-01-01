@@ -14,6 +14,7 @@ export class Player {
     
     this.health = 100;
     this.isAlive = true;
+    this.isShopOpen = false;
     
     this.moveSpeed = 12;
     this.jumpForce = 10;
@@ -37,6 +38,24 @@ export class Player {
     document.addEventListener('mousemove', (e) => this.onMouseMove(e));
     document.addEventListener('mousedown', (e) => this.onMouseDown(e));
     document.addEventListener('mouseup', (e) => this.onMouseUp(e));
+    document.addEventListener('wheel', (e) => this.onWheel(e));
+    
+    this.weaponList = ['pistol', 'smg', 'sniper', 'shotgun'];
+    this.currentWeaponIndex = 0;
+  }
+
+  onWheel(e) {
+    if (!this.isAlive || !this.weaponSystem) return;
+    
+    e.preventDefault();
+    
+    if (e.deltaY > 0) {
+      this.currentWeaponIndex = (this.currentWeaponIndex + 1) % this.weaponList.length;
+    } else {
+      this.currentWeaponIndex = (this.currentWeaponIndex - 1 + this.weaponList.length) % this.weaponList.length;
+    }
+    
+    this.weaponSystem.switchWeapon(this.weaponList[this.currentWeaponIndex]);
   }
 
   onKeyDown(e) {
@@ -53,9 +72,10 @@ export class Player {
       this.onCrouchChange?.(true);
     }
     
-    if (e.code === 'Digit1') this.weaponSystem?.switchWeapon('pistol');
-    if (e.code === 'Digit2') this.weaponSystem?.switchWeapon('smg');
-    if (e.code === 'Digit3') this.weaponSystem?.switchWeapon('sniper');
+    if (e.code === 'Digit1') { this.currentWeaponIndex = 0; this.weaponSystem?.switchWeapon('pistol'); }
+    if (e.code === 'Digit2') { this.currentWeaponIndex = 1; this.weaponSystem?.switchWeapon('smg'); }
+    if (e.code === 'Digit3') { this.currentWeaponIndex = 2; this.weaponSystem?.switchWeapon('sniper'); }
+    if (e.code === 'Digit4') { this.currentWeaponIndex = 3; this.weaponSystem?.switchWeapon('shotgun'); }
     if (e.code === 'KeyR') this.weaponSystem?.reload();
     if (e.code === 'Tab') {
       e.preventDefault();
@@ -95,6 +115,8 @@ export class Player {
   }
 
   onMouseDown(e) {
+    if (this.isShopOpen) return;
+    
     if (e.button === 0 && this.isAlive) {
       this.weaponSystem?.startShooting();
     }

@@ -30,7 +30,8 @@ export class Game {
     this.inventory = [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
-      { type: 'sniper', rarity: 'common' }
+      { type: 'sniper', rarity: 'common' },
+      { type: 'shotgun', rarity: 'common' }
     ];
     this.inShopZone = false;
     this.shopOpen = false;
@@ -426,6 +427,81 @@ export class Game {
     gain.connect(this.audioContext.destination);
     
     source.start(0);
+  }
+
+  startBurning() {
+    this.isBurning = true;
+    this.burnTimer = 3;
+    this.burnDamageTimer = 0;
+    
+    this.hud.showBurnEffect(true);
+    
+    this.burnParticles.forEach(p => {
+      if (p.parent) p.parent.remove(p);
+    });
+    this.burnParticles = [];
+    
+    for (let i = 0; i < 12; i++) {
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.03, 0.12, 4),
+        new THREE.MeshBasicMaterial({
+          color: Math.random() > 0.5 ? 0xff4400 : 0xffaa00,
+          transparent: true,
+          opacity: 0.8
+        })
+      );
+      flame.position.set(
+        (Math.random() - 0.5) * 0.4,
+        -0.3 + Math.random() * 0.3,
+        -0.5 + (Math.random() - 0.5) * 0.3
+      );
+      flame.rotation.x = Math.PI;
+      flame.userData = {
+        baseY: flame.position.y,
+        speed: 2 + Math.random() * 2,
+        offset: Math.random() * Math.PI * 2
+      };
+      this.camera.add(flame);
+      this.burnParticles.push(flame);
+    }
+  }
+
+  updateBurning(delta) {
+    if (!this.isBurning) return;
+    
+    this.burnTimer -= delta;
+    this.burnDamageTimer += delta;
+    
+    if (this.burnDamageTimer >= 1) {
+      this.burnDamageTimer = 0;
+      if (this.player.isAlive) {
+        this.player.health = Math.max(0, this.player.health - 5);
+        this.hud.updateHealth(this.player.health);
+        this.network.sendBurnDamage(5);
+      }
+    }
+    
+    const time = performance.now() * 0.001;
+    this.burnParticles.forEach(p => {
+      const d = p.userData;
+      p.position.y = d.baseY + Math.sin(time * d.speed + d.offset) * 0.05;
+      p.scale.y = 0.8 + Math.sin(time * d.speed * 2 + d.offset) * 0.3;
+      p.material.opacity = 0.5 + Math.sin(time * d.speed + d.offset) * 0.3;
+    });
+    
+    if (this.burnTimer <= 0) {
+      this.stopBurning();
+    }
+  }
+
+  stopBurning() {
+    this.isBurning = false;
+    this.hud.showBurnEffect(false);
+    
+    this.burnParticles.forEach(p => {
+      if (p.parent) p.parent.remove(p);
+    });
+    this.burnParticles = [];
   }
 
   async lockPointer() {
@@ -1210,6 +1286,7 @@ export class Game {
     if (!this.inShopZone) return;
     
     this.shopOpen = !this.shopOpen;
+    this.player.isShopOpen = this.shopOpen;
     this.hud.toggleShop(this.shopOpen);
     
     if (this.shopOpen) {
@@ -2432,6 +2509,20 @@ export class Game {
         angle = worldAngle - this.player.yaw;
       }
       this.hud.showDamageIndicator(angle);
+      
+      if (data.hitType === 'fireball') {
+        this.impactSounds.fireball.currentTime = 0;
+        this.impactSounds.fireball.play().catch(() => {});
+        this.impactSounds.punch.currentTime = 0;
+        this.impactSounds.punch.play().catch(() => {});
+        this.startBurning();
+      } else if (data.hitType === 'melee') {
+        this.impactSounds.punch.currentTime = 0;
+        this.impactSounds.punch.play().catch(() => {});
+      } else {
+        this.impactSounds.bullet.currentTime = 0;
+        this.impactSounds.bullet.play().catch(() => {});
+      }
     }
     
     if (data.attackerId === this.player.id) {
@@ -2635,6 +2726,7 @@ export class Game {
         this.hud.showShopHint(this.inShopZone && !this.shopOpen);
         if (!this.inShopZone && this.shopOpen) {
           this.shopOpen = false;
+          this.player.isShopOpen = false;
           this.hud.toggleShop(false);
           document.body.requestPointerLock();
         }
@@ -2651,6 +2743,7 @@ export class Game {
     this.animateRemotePlayers(delta);
     this.updateAOEZones(delta);
     this.updateSpellCooldown(delta);
+    this.updateBurning(delta);
     this.updateVisibility();
     this.updateVoiceChat();
     this.renderer.render(this.scene, this.camera);

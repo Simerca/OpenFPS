@@ -427,7 +427,8 @@ function updateMonsters() {
             health: nearestPlayer.health,
             attackerId: monster.id,
             attackerPosition: monster.position,
-            isHeadshot: false
+            isHeadshot: false,
+            hitType: 'melee'
           });
           
           if (nearestPlayer.health <= 0) {
@@ -733,7 +734,8 @@ function updateBoss() {
           maxHealth: nearestPlayer.maxHealth,
           attackerId: worldBoss.id,
           attackerPosition: worldBoss.position,
-          isHeadshot: false
+          isHeadshot: false,
+          hitType: 'melee'
         });
         
         if (nearestPlayer.health <= 0) {
@@ -887,7 +889,8 @@ function applyFireballDamage(player, damage) {
     maxHealth: player.maxHealth,
     attackerId: 'world_boss',
     attackerPosition: worldBoss ? worldBoss.position : { x: 0, y: 0, z: 0 },
-    isHeadshot: false
+    isHeadshot: false,
+    hitType: 'fireball'
   });
   
   if (player.health <= 0) {
@@ -937,7 +940,8 @@ io.on('connection', (socket) => {
     inventory: [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
-      { type: 'sniper', rarity: 'common' }
+      { type: 'sniper', rarity: 'common' },
+      { type: 'shotgun', rarity: 'common' }
     ]
   };
   
@@ -1085,7 +1089,8 @@ io.on('connection', (socket) => {
     
     const weapon = WEAPONS[player.weapon];
     const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
-    const damage = Math.floor(weapon.damage * rarityMult);
+    const pelletHits = data.pelletHits || 1;
+    const damage = Math.floor(weapon.damage * rarityMult * pelletHits);
     monster.health -= damage;
     
     io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage });
@@ -1138,12 +1143,14 @@ io.on('connection', (socket) => {
     if (data.hitPlayerId) {
       const target = gameState.getPlayer(data.hitPlayerId);
       if (target && target.isAlive && !isInShopZone(target.position) && !isInShopZone(player.position)) {
-        const damage = data.isHeadshot ? weapon.damage * 2 : weapon.damage;
+        const pelletHits = data.pelletHits || 1;
+        const baseDamage = data.isHeadshot ? weapon.damage * 2 : weapon.damage;
+        const damage = baseDamage * pelletHits;
         target.health -= damage;
         
         io.emit('playerHit', {
           targetId: data.hitPlayerId,
-          damage: data.isHeadshot ? weapon.damage * 2 : weapon.damage,
+          damage: damage,
           health: target.health,
           maxHealth: target.maxHealth,
           attackerId: socket.id,
@@ -1225,6 +1232,26 @@ io.on('connection', (socket) => {
           }, 3000);
         }
       }
+    }
+  });
+
+  socket.on('burnDamage', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    player.health -= data.damage;
+    
+    if (player.health <= 0) {
+      player.isAlive = false;
+      player.deaths++;
+      io.emit('playerDeath', {
+        playerId: socket.id,
+        killerId: 'world_boss',
+        killerName: 'Fire',
+        victimName: player.name,
+        isHeadshot: false
+      });
+      setTimeout(() => respawnPlayer(player), 3000);
     }
   });
   

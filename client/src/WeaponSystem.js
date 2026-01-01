@@ -18,11 +18,12 @@ export class WeaponSystem {
     this.ammo = {
       pistol: { current: 12, reserve: 48 },
       smg: { current: 30, reserve: 120 },
-      sniper: { current: 5, reserve: 20 }
+      sniper: { current: 5, reserve: 20 },
+      shotgun: { current: 6, reserve: 24 }
     };
     
     this.defaultFOV = 75;
-    this.aimFOV = { pistol: 65, smg: 60, sniper: 25 };
+    this.aimFOV = { pistol: 65, smg: 60, sniper: 25, shotgun: 55 };
     this.currentFOV = this.defaultFOV;
     this.targetFOV = this.defaultFOV;
     
@@ -51,6 +52,7 @@ export class WeaponSystem {
       pistol: new Audio('/src/Sound/pistol.mp3'),
       smg: new Audio('/src/Sound/assault-rifle.mp3'),
       sniper: new Audio('/src/Sound/sniper.mp3'),
+      shotgun: new Audio('/src/Sound/shotgun.mp3'),
       headshot: new Audio('/src/Sound/headshot.wav'),
       monsterkill: new Audio('/src/Sound/monsterkill.wav'),
       reload: new Audio('/src/Sound/reload.wav')
@@ -75,7 +77,8 @@ export class WeaponSystem {
     this.inventory = [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
-      { type: 'sniper', rarity: 'common' }
+      { type: 'sniper', rarity: 'common' },
+      { type: 'shotgun', rarity: 'common' }
     ];
     this.rarityColors = {
       common: 0x888888,
@@ -87,7 +90,8 @@ export class WeaponSystem {
     this.killCounts = {
       pistol: 0,
       smg: 0,
-      sniper: 0
+      sniper: 0,
+      shotgun: 0
     };
     
     this.isCastingSpell = false;
@@ -115,7 +119,8 @@ export class WeaponSystem {
     const soundFiles = {
       pistol: '/src/Sound/pistol.mp3',
       smg: '/src/Sound/assault-rifle.mp3',
-      sniper: '/src/Sound/sniper.mp3'
+      sniper: '/src/Sound/sniper.mp3',
+      shotgun: '/src/Sound/shotgun.mp3'
     };
     
     for (const [name, url] of Object.entries(soundFiles)) {
@@ -581,7 +586,8 @@ export class WeaponSystem {
     this.ammo = {
       pistol: { current: 12, reserve: 48 },
       smg: { current: 30, reserve: 120 },
-      sniper: { current: 5, reserve: 20 }
+      sniper: { current: 5, reserve: 20 },
+      shotgun: { current: 6, reserve: 24 }
     };
     this.currentWeapon = 'pistol';
     this.currentRarity = this.getBestRarity('pistol');
@@ -597,10 +603,11 @@ export class WeaponSystem {
     const scales = {
       pistol: { x: 1, y: 1, z: 1 },
       smg: { x: 1.2, y: 0.9, z: 1.5 },
-      sniper: { x: 0.8, y: 0.8, z: 2.5 }
+      sniper: { x: 0.8, y: 0.8, z: 2.5 },
+      shotgun: { x: 1.4, y: 1.2, z: 1.8 }
     };
     
-    const scale = scales[this.currentWeapon];
+    const scale = scales[this.currentWeapon] || { x: 1, y: 1, z: 1 };
     this.weaponGroup.scale.set(scale.x, scale.y, scale.z);
   }
 
@@ -628,7 +635,8 @@ export class WeaponSystem {
       el.classList.toggle('active', 
         (i === 0 && this.currentWeapon === 'pistol') ||
         (i === 1 && this.currentWeapon === 'smg') ||
-        (i === 2 && this.currentWeapon === 'sniper')
+        (i === 2 && this.currentWeapon === 'sniper') ||
+        (i === 3 && this.currentWeapon === 'shotgun')
       );
     });
   }
@@ -789,12 +797,11 @@ export class WeaponSystem {
   }
 
   shoot() {
-    const direction = new THREE.Vector3(0, 0, -1);
-    direction.applyQuaternion(this.camera.quaternion);
+    const weapon = this.weapons[this.currentWeapon];
+    const pellets = weapon?.pellets || 1;
+    const spread = weapon?.spread || 0;
     
     const origin = this.camera.position.clone();
-    
-    this.raycaster.set(origin, direction);
     
     const remotePlayers = this.network.game.getRemotePlayers();
     const playerMeshes = Array.from(remotePlayers.values());
@@ -824,93 +831,106 @@ export class WeaponSystem {
         if (child.isMesh) bossTargets.push(child);
       });
     }
-    
-    const playerIntersects = this.raycaster.intersectObjects(hitTargets, false);
-    const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, false);
-    const bossIntersects = this.raycaster.intersectObjects(bossTargets, false);
+
+    const worldObjects = this.scene.children.filter(obj => 
+      obj.isMesh && !playerMeshes.includes(obj) && obj !== this.camera
+    );
     
     let hitPlayerId = null;
     let hitMonsterId = null;
     let hitBoss = false;
     let hitBossWeakSpot = false;
     let isHeadshot = false;
+    let pelletHits = 0;
     
-    const playerDist = playerIntersects.length > 0 ? playerIntersects[0].distance : Infinity;
-    const monsterDist = monsterIntersects.length > 0 ? monsterIntersects[0].distance : Infinity;
-    const bossDist = bossIntersects.length > 0 ? bossIntersects[0].distance : Infinity;
-    
-    const minDist = Math.min(playerDist, monsterDist, bossDist);
-    
-    if (minDist === playerDist && playerIntersects.length > 0) {
-      const hitObject = playerIntersects[0].object;
+    for (let i = 0; i < pellets; i++) {
+      const direction = new THREE.Vector3(0, 0, -1);
       
-      if (hitObject.userData?.isHead) {
-        isHeadshot = true;
+      if (spread > 0) {
+        direction.x += (Math.random() - 0.5) * spread;
+        direction.y += (Math.random() - 0.5) * spread;
       }
       
-      let parent = hitObject;
-      while (parent && !parent.userData?.id) {
-        parent = parent.parent;
+      direction.applyQuaternion(this.camera.quaternion);
+      direction.normalize();
+      
+      this.raycaster.set(origin, direction);
+      
+      const playerIntersects = this.raycaster.intersectObjects(hitTargets, false);
+      const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, false);
+      const bossIntersects = this.raycaster.intersectObjects(bossTargets, false);
+      
+      const playerDist = playerIntersects.length > 0 ? playerIntersects[0].distance : Infinity;
+      const monsterDist = monsterIntersects.length > 0 ? monsterIntersects[0].distance : Infinity;
+      const bossDist = bossIntersects.length > 0 ? bossIntersects[0].distance : Infinity;
+      
+      const minDist = Math.min(playerDist, monsterDist, bossDist);
+      
+      if (minDist === playerDist && playerIntersects.length > 0) {
+        const hitObject = playerIntersects[0].object;
+        
+        if (hitObject.userData?.isHead) {
+          isHeadshot = true;
+        }
+        
+        let parent = hitObject;
+        while (parent && !parent.userData?.id) {
+          parent = parent.parent;
+        }
+        if (parent?.userData?.id) {
+          hitPlayerId = parent.userData.id;
+          pelletHits++;
+          this.createHitEffect(playerIntersects[0].point, isHeadshot ? 0xffcc00 : 0xff4444);
+        }
+      } else if (minDist === bossDist && bossIntersects.length > 0) {
+        hitBoss = true;
+        pelletHits++;
+        const hitObject = bossIntersects[0].object;
+        if (hitObject.userData?.isBossWeakSpot) {
+          hitBossWeakSpot = true;
+        }
+        this.createHitEffect(bossIntersects[0].point, hitBossWeakSpot ? 0xffff00 : 0xff4400);
+      } else if (monsterIntersects.length > 0) {
+        let hitObj = monsterIntersects[0].object;
+        while (hitObj.parent && !hitObj.userData?.id) {
+          hitObj = hitObj.parent;
+        }
+        if (hitObj.userData?.id) {
+          hitMonsterId = hitObj.userData.id;
+          pelletHits++;
+          this.createHitEffect(monsterIntersects[0].point, 0x442244);
+        }
       }
-      if (parent?.userData?.id) {
-        hitPlayerId = parent.userData.id;
+      
+      const worldIntersects = this.raycaster.intersectObjects(worldObjects, false);
+      if (worldIntersects.length > 0 && minDist === Infinity) {
+        const hit = worldIntersects[0];
+        if (hit.face) {
+          this.createImpact(hit.point, hit.face.normal);
+        }
       }
-    } else if (minDist === bossDist && bossIntersects.length > 0) {
-      hitBoss = true;
-      const hitObject = bossIntersects[0].object;
-      if (hitObject.userData?.isBossWeakSpot) {
-        hitBossWeakSpot = true;
-      }
-    } else if (monsterIntersects.length > 0) {
-      let hitObj = monsterIntersects[0].object;
-      while (hitObj.parent && !hitObj.userData?.id) {
-        hitObj = hitObj.parent;
-      }
-      if (hitObj.userData?.id) {
-        hitMonsterId = hitObj.userData.id;
-      }
-    }
-    
-    const worldObjects = this.scene.children.filter(obj => 
-      obj.isMesh && !playerMeshes.includes(obj) && obj !== this.camera
-    );
-    const worldIntersects = this.raycaster.intersectObjects(worldObjects, false);
-    
-    if (worldIntersects.length > 0 && !hitPlayerId) {
-      const hit = worldIntersects[0];
-      if (hit.face) {
-        this.createImpact(hit.point, hit.face.normal);
-      }
+      
+      this.createTracer(origin, direction);
     }
     
     if (hitBoss) {
       this.network.sendShootBoss(hitBossWeakSpot);
-      if (bossIntersects.length > 0) {
-        this.createHitEffect(bossIntersects[0].point, hitBossWeakSpot ? 0xffff00 : 0xff4400);
-      }
     }
     
     if (hitMonsterId) {
-      this.network.sendShootMonster(hitMonsterId);
+      this.network.sendShootMonster(hitMonsterId, pelletHits);
       this.network.game.hud.showHitmarker(false);
-      if (monsterIntersects.length > 0) {
-        this.createHitEffect(monsterIntersects[0].point, 0x442244);
-      }
-    }
-    
-    if (hitPlayerId && playerIntersects.length > 0) {
-      this.createHitEffect(playerIntersects[0].point, isHeadshot ? 0xffcc00 : 0xff4444);
     }
     
     this.network.sendShoot({
       origin: { x: origin.x, y: origin.y, z: origin.z },
-      direction: { x: direction.x, y: direction.y, z: direction.z },
+      direction: { x: 0, y: 0, z: -1 },
       hitPlayerId,
-      isHeadshot
+      isHeadshot,
+      pelletHits: pellets > 1 ? pelletHits : undefined
     });
     
     this.createMuzzleFlash();
-    this.createTracer(origin, direction);
     this.applyRecoil();
   }
 
@@ -982,6 +1002,8 @@ export class WeaponSystem {
       muzzleLocal.z = -1.8;
     } else if (this.currentWeapon === 'smg') {
       muzzleLocal.z = -1.4;
+    } else if (this.currentWeapon === 'shotgun') {
+      muzzleLocal.z = -1.5;
     }
     
     const muzzleWorld = muzzleLocal.clone();
@@ -1041,14 +1063,22 @@ export class WeaponSystem {
     const recoil = {
       pistol: 0.02,
       smg: 0.015,
-      sniper: 0.08
+      sniper: 0.08,
+      shotgun: 0.1
     };
     
-    this.weaponGroup.rotation.x -= recoil[this.currentWeapon];
+    const recoilAmount = recoil[this.currentWeapon] || 0.02;
+    this.weaponGroup.rotation.x -= recoilAmount;
     this.weaponGroup.position.z += 0.03;
   }
 
   updateWeaponSway(delta) {
+    if (isNaN(this.weaponGroup.rotation.x)) this.weaponGroup.rotation.x = 0;
+    if (isNaN(this.weaponGroup.rotation.z)) this.weaponGroup.rotation.z = 0;
+    if (isNaN(this.weaponGroup.position.x)) this.weaponGroup.position.x = this.weaponBasePos.x;
+    if (isNaN(this.weaponGroup.position.y)) this.weaponGroup.position.y = this.weaponBasePos.y;
+    if (isNaN(this.weaponGroup.position.z)) this.weaponGroup.position.z = this.weaponBasePos.z;
+    
     if (this.isReloading) {
       this.reloadAnimProgress += delta;
       const t = this.reloadAnimProgress / this.reloadAnimDuration;

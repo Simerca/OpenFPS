@@ -191,9 +191,9 @@ export class Network {
     }
   }
 
-  sendShootMonster(monsterId) {
+  sendShootMonster(monsterId, pelletHits = 1) {
     if (this.connected) {
-      this.socket.emit('shootMonster', { monsterId });
+      this.socket.emit('shootMonster', { monsterId, pelletHits });
     }
   }
 
@@ -212,6 +212,12 @@ export class Network {
   sendSpell(data) {
     if (this.connected) {
       this.socket.emit('castSpell', data);
+    }
+  }
+
+  sendBurnDamage(damage) {
+    if (this.connected) {
+      this.socket.emit('burnDamage', { damage });
     }
   }
 }
