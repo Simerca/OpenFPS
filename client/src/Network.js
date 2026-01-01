@@ -52,6 +52,32 @@ export class Network {
             }
           }
         });
+        
+        if (state.monsters) {
+          Object.entries(state.monsters).forEach(([id, data]) => {
+            this.game.updateMonster(id, data);
+          });
+        }
+      });
+
+      this.socket.on('monsterHit', (data) => {
+        this.game.onMonsterHit(data);
+      });
+
+      this.socket.on('monsterDeath', (data) => {
+        this.game.onMonsterDeath(data);
+      });
+
+      this.socket.on('monsterRespawn', (data) => {
+        this.game.onMonsterRespawn(data);
+      });
+
+      this.socket.on('xpGain', (data) => {
+        this.game.onXpGain(data);
+      });
+
+      this.socket.on('levelUp', (data) => {
+        this.game.onLevelUp(data);
       });
 
       this.socket.on('weaponSwitch', (data) => {
@@ -102,6 +128,12 @@ export class Network {
   sendWeaponSwitch(weapon) {
     if (this.connected) {
       this.socket.emit('switchWeapon', weapon);
+    }
+  }
+
+  sendShootMonster(monsterId) {
+    if (this.connected) {
+      this.socket.emit('shootMonster', { monsterId });
     }
   }
 }

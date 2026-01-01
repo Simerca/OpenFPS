@@ -219,6 +219,20 @@ export class WeaponSystem {
     if (this.ammoReserve) this.ammoReserve.textContent = ammoData.reserve;
   }
 
+  resetAmmo() {
+    this.ammo = {
+      pistol: { current: 12, reserve: 48 },
+      smg: { current: 30, reserve: 120 },
+      sniper: { current: 5, reserve: 20 }
+    };
+    this.currentWeapon = 'pistol';
+    this.isReloading = false;
+    this.reloadIndicator?.classList.remove('active');
+    this.updateAmmoHUD();
+    this.updateHUD();
+    this.updateWeaponModel();
+  }
+
   updateWeaponModel() {
     const scales = {
       pistol: { x: 1, y: 1, z: 1 },
@@ -347,11 +361,27 @@ export class WeaponSystem {
       });
     });
     
+    const monsterMeshes = Array.from(this.network.game.monsters.values());
+    const monsterTargets = [];
+    monsterMeshes.forEach(mesh => {
+      if (mesh.visible) {
+        mesh.children.forEach(child => {
+          if (child.isMesh) monsterTargets.push(child);
+        });
+      }
+    });
+    
     const playerIntersects = this.raycaster.intersectObjects(hitTargets, false);
+    const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, false);
     
     let hitPlayerId = null;
+    let hitMonsterId = null;
     let isHeadshot = false;
-    if (playerIntersects.length > 0) {
+    
+    const playerDist = playerIntersects.length > 0 ? playerIntersects[0].distance : Infinity;
+    const monsterDist = monsterIntersects.length > 0 ? monsterIntersects[0].distance : Infinity;
+    
+    if (playerDist < monsterDist && playerIntersects.length > 0) {
       const hitObject = playerIntersects[0].object;
       
       if (hitObject.geometry?.parameters?.width === 0.5) {
@@ -359,6 +389,14 @@ export class WeaponSystem {
         hitPlayerId = hitObject.parent?.userData?.id;
       } else if (hitObject.userData?.id) {
         hitPlayerId = hitObject.userData.id;
+      }
+    } else if (monsterIntersects.length > 0) {
+      let hitObj = monsterIntersects[0].object;
+      while (hitObj.parent && !hitObj.userData?.id) {
+        hitObj = hitObj.parent;
+      }
+      if (hitObj.userData?.id) {
+        hitMonsterId = hitObj.userData.id;
       }
     }
     
@@ -372,6 +410,18 @@ export class WeaponSystem {
       if (hit.face) {
         this.createImpact(hit.point, hit.face.normal);
       }
+    }
+    
+    if (hitMonsterId) {
+      this.network.sendShootMonster(hitMonsterId);
+      this.network.game.hud.showHitmarker(false);
+      if (monsterIntersects.length > 0) {
+        this.createHitEffect(monsterIntersects[0].point, 0x442244);
+      }
+    }
+    
+    if (hitPlayerId && playerIntersects.length > 0) {
+      this.createHitEffect(playerIntersects[0].point, isHeadshot ? 0xffcc00 : 0xff4444);
     }
     
     this.network.sendShoot({
@@ -694,6 +744,56 @@ export class WeaponSystem {
     setTimeout(() => {
       this.scene.remove(flash);
     }, 50);
+  }
+
+  createHitEffect(position, color) {
+    const particleCount = 8 + Math.floor(Math.random() * 6);
+    
+    for (let i = 0; i < particleCount; i++) {
+      const size = 0.03 + Math.random() * 0.05;
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(size, 4, 4),
+        new THREE.MeshBasicMaterial({ 
+          color: color,
+          transparent: true,
+          opacity: 1
+        })
+      );
+      
+      particle.position.copy(position);
+      
+      const velocity = new THREE.Vector3(
+        (Math.random() - 0.5) * 4,
+        Math.random() * 3,
+        (Math.random() - 0.5) * 4
+      );
+      
+      this.scene.add(particle);
+      
+      const startTime = performance.now();
+      const animate = () => {
+        const elapsed = (performance.now() - startTime) / 1000;
+        if (elapsed > 0.6) {
+          this.scene.remove(particle);
+          particle.geometry.dispose();
+          particle.material.dispose();
+          return;
+        }
+        
+        velocity.y -= 12 * 0.016;
+        particle.position.addScaledVector(velocity, 0.016);
+        particle.material.opacity = 1 - elapsed * 1.6;
+        particle.scale.multiplyScalar(0.97);
+        
+        requestAnimationFrame(animate);
+      };
+      animate();
+    }
+    
+    const flash = new THREE.PointLight(color, 3, 4);
+    flash.position.copy(position);
+    this.scene.add(flash);
+    setTimeout(() => this.scene.remove(flash), 80);
   }
 }
 

@@ -9,6 +9,50 @@ export class HUD {
     this.scoreboard = document.getElementById('scoreboard');
     this.scoreboardBody = document.getElementById('scoreboard-body');
     this.scores = [];
+    this.xpBar = document.querySelector('#xp-bar .bar-fill');
+    this.levelDisplay = document.getElementById('level-display');
+  }
+
+  updateXp(xp, level, gained) {
+    const xpForLevel = level * 100;
+    const percent = (xp / xpForLevel) * 100;
+    if (this.xpBar) this.xpBar.style.width = `${percent}%`;
+    if (this.levelDisplay) this.levelDisplay.textContent = `LVL ${level}`;
+    
+    this.showXpGain(gained);
+  }
+
+  showXpGain(amount) {
+    const popup = document.createElement('div');
+    popup.className = 'xp-popup';
+    popup.textContent = `+${amount} XP`;
+    document.getElementById('hud').appendChild(popup);
+    
+    setTimeout(() => popup.remove(), 1500);
+  }
+
+  showLevelUp(level) {
+    const popup = document.createElement('div');
+    popup.className = 'level-up-popup';
+    popup.textContent = `LEVEL UP! ${level}`;
+    document.getElementById('hud').appendChild(popup);
+    
+    setTimeout(() => popup.remove(), 3000);
+  }
+
+  updateHealth(health, maxHealth = 100) {
+    const clampedHealth = Math.max(0, Math.min(maxHealth, health));
+    const percent = (clampedHealth / maxHealth) * 100;
+    this.healthBar.style.width = `${percent}%`;
+    this.healthValue.textContent = Math.round(clampedHealth);
+    
+    if (percent < 30) {
+      this.healthBar.style.background = 'linear-gradient(90deg, #ff0033, #ff3366)';
+    } else if (percent < 60) {
+      this.healthBar.style.background = 'linear-gradient(90deg, #ff6600, #ffaa00)';
+    } else {
+      this.healthBar.style.background = 'linear-gradient(90deg, #ff3366, #ff6b35)';
+    }
   }
 
   showScoreboard() {
@@ -53,19 +97,6 @@ export class HUD {
     }
   }
 
-  updateHealth(health) {
-    const clampedHealth = Math.max(0, Math.min(100, health));
-    this.healthBar.style.width = `${clampedHealth}%`;
-    this.healthValue.textContent = Math.round(clampedHealth);
-    
-    if (clampedHealth < 30) {
-      this.healthBar.style.background = 'linear-gradient(90deg, #ff0033, #ff3366)';
-    } else if (clampedHealth < 60) {
-      this.healthBar.style.background = 'linear-gradient(90deg, #ff6600, #ffaa00)';
-    } else {
-      this.healthBar.style.background = 'linear-gradient(90deg, #ff3366, #ff6b35)';
-    }
-  }
 
   showDamageIndicator() {
     const indicator = document.createElement('div');

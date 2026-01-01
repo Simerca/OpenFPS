@@ -29,7 +29,7 @@ function spawnMonsters() {
     const id = `monster_${monsterIdCounter++}`;
     monsters.set(id, {
       id,
-      position: { x: pos.x, y: 1, z: pos.z },
+      position: { x: pos.x, y: 0, z: pos.z },
       rotation: Math.random() * Math.PI * 2,
       health: 50,
       maxHealth: 50,
@@ -191,6 +191,42 @@ io.on('connection', (socket) => {
     io.emit('weaponSwitch', { playerId: socket.id, weapon: weaponType });
   });
   
+  socket.on('shootMonster', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    const monster = monsters.get(data.monsterId);
+    if (!monster || monster.health <= 0) return;
+    
+    const weapon = WEAPONS[player.weapon];
+    monster.health -= weapon.damage;
+    
+    io.emit('monsterHit', { id: monster.id, health: monster.health, damage: weapon.damage });
+    
+    if (monster.health <= 0) {
+      player.xp += monster.xpReward;
+      
+      const xpForLevel = player.level * 100;
+      if (player.xp >= xpForLevel) {
+        player.xp -= xpForLevel;
+        player.level++;
+        player.maxHealth = 100 + (player.level - 1) * 20;
+        player.health = Math.min(player.health + 20, player.maxHealth);
+        
+        socket.emit('levelUp', { 
+          level: player.level, 
+          maxHealth: player.maxHealth,
+          health: player.health
+        });
+      }
+      
+      socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
+      io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
+      
+      setTimeout(() => respawnMonster(monster), 10000);
+    }
+  });
+
   socket.on('shoot', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
@@ -272,7 +308,7 @@ function getScoreboard() {
 function respawnPlayer(player) {
   const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
   player.position = { ...spawnPoint };
-  player.health = 100;
+  player.health = player.maxHealth;
   player.isAlive = true;
   player.weapon = 'pistol';
   
@@ -286,6 +322,7 @@ function respawnPlayer(player) {
 setInterval(() => {
   io.emit('gameState', {
     players: gameState.getPlayers(),
+    monsters: Object.fromEntries(monsters),
     timestamp: Date.now()
   });
 }, 1000 / TICK_RATE);

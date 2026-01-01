@@ -16,8 +16,12 @@ export class Game {
     this.weaponSystem = null;
     this.hud = null;
     this.remotePlayers = new Map();
+    this.monsters = new Map();
     this.isRunning = false;
     this.clock = new THREE.Clock();
+    this.playerLevel = 1;
+    this.playerXp = 0;
+    this.playerMaxHealth = 100;
   }
 
   init() {
@@ -91,6 +95,11 @@ export class Game {
     const startBtn = document.getElementById('start-btn');
     const usernameInput = document.getElementById('username');
     
+    const savedName = localStorage.getItem('mmofps_username');
+    if (savedName) {
+      usernameInput.value = savedName;
+    }
+    
     startBtn.addEventListener('click', () => this.startGame());
     usernameInput.addEventListener('keydown', (e) => {
       if (e.code === 'Enter') this.startGame();
@@ -99,8 +108,9 @@ export class Game {
 
   getUsername() {
     const input = document.getElementById('username');
-    const name = input.value.trim();
-    return name || `Player${Math.floor(Math.random() * 1000)}`;
+    const name = input.value.trim() || `Player${Math.floor(Math.random() * 1000)}`;
+    localStorage.setItem('mmofps_username', name);
+    return name;
   }
 
   async startGame() {
@@ -164,6 +174,137 @@ export class Game {
     
     this.hud.updatePlayerCount(Object.keys(data.players).length);
     this.hud.updateScoreboard(data.scoreboard);
+    
+    if (data.monsters) {
+      Object.values(data.monsters).forEach(m => this.addMonster(m));
+    }
+  }
+
+  addMonster(monsterData) {
+    if (this.monsters.has(monsterData.id)) return;
+    
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x442244,
+      emissive: 0x220022,
+      emissiveIntensity: 0.3,
+      metalness: 0.2,
+      roughness: 0.8
+    });
+    
+    const group = new THREE.Group();
+    
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.8, 1.8), bodyMat);
+    body.position.y = 0.7;
+    body.castShadow = true;
+    group.add(body);
+    
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), bodyMat);
+    head.position.set(0, 0.9, 1);
+    head.castShadow = true;
+    group.add(head);
+    
+    const legGeom = new THREE.BoxGeometry(0.25, 0.7, 0.25);
+    const legPositions = [
+      { x: 0.4, z: 0.6 }, { x: -0.4, z: 0.6 },
+      { x: 0.4, z: -0.6 }, { x: -0.4, z: -0.6 }
+    ];
+    
+    const legs = [];
+    legPositions.forEach(pos => {
+      const leg = new THREE.Mesh(legGeom, bodyMat);
+      leg.position.set(pos.x, 0.35, pos.z);
+      leg.castShadow = true;
+      group.add(leg);
+      legs.push(leg);
+    });
+    
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    const eyeGeom = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+    const eye1 = new THREE.Mesh(eyeGeom, eyeMat);
+    eye1.position.set(0.15, 1, 1.3);
+    group.add(eye1);
+    const eye2 = new THREE.Mesh(eyeGeom, eyeMat);
+    eye2.position.set(-0.15, 1, 1.3);
+    group.add(eye2);
+    
+    group.position.set(monsterData.position.x, monsterData.position.y, monsterData.position.z);
+    group.rotation.y = monsterData.rotation || 0;
+    
+    group.userData = {
+      id: monsterData.id,
+      health: monsterData.health,
+      maxHealth: monsterData.maxHealth,
+      legs: legs,
+      animTime: Math.random() * Math.PI * 2
+    };
+    
+    this.scene.add(group);
+    this.monsters.set(monsterData.id, group);
+  }
+
+  updateMonster(id, data) {
+    const monster = this.monsters.get(id);
+    if (!monster) {
+      this.addMonster(data);
+      return;
+    }
+    
+    if (data.health <= 0) {
+      monster.visible = false;
+      return;
+    }
+    
+    monster.visible = true;
+    monster.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.3);
+    monster.rotation.y = data.rotation;
+    monster.userData.health = data.health;
+    
+    monster.userData.animTime += 0.15;
+    const legs = monster.userData.legs;
+    if (legs) {
+      legs[0].position.y = 0.35 + Math.sin(monster.userData.animTime) * 0.08;
+      legs[1].position.y = 0.35 + Math.sin(monster.userData.animTime + Math.PI) * 0.08;
+      legs[2].position.y = 0.35 + Math.sin(monster.userData.animTime + Math.PI) * 0.08;
+      legs[3].position.y = 0.35 + Math.sin(monster.userData.animTime) * 0.08;
+    }
+  }
+
+  onMonsterHit(data) {
+    const monster = this.monsters.get(data.id);
+    if (monster) {
+      monster.userData.health = data.health;
+    }
+  }
+
+  onMonsterDeath(data) {
+    const monster = this.monsters.get(data.id);
+    if (monster) {
+      monster.visible = false;
+    }
+  }
+
+  onMonsterRespawn(data) {
+    const monster = this.monsters.get(data.id);
+    if (monster) {
+      monster.visible = true;
+      monster.position.set(data.position.x, data.position.y, data.position.z);
+      monster.userData.health = data.health;
+    }
+  }
+
+  onXpGain(data) {
+    this.playerXp = data.xp;
+    this.playerLevel = data.level;
+    this.hud.updateXp(data.xp, data.level, data.total);
+  }
+
+  onLevelUp(data) {
+    this.playerLevel = data.level;
+    this.playerMaxHealth = data.maxHealth;
+    this.player.health = data.health;
+    this.player.maxHealth = data.maxHealth;
+    this.hud.showLevelUp(data.level);
+    this.hud.updateHealth(data.health, data.maxHealth);
   }
 
   onScoreUpdate(data) {
@@ -357,7 +498,9 @@ export class Game {
       this.player.health = data.health;
       this.player.position.set(data.position.x, data.position.y, data.position.z);
       this.hud.hideDeathScreen();
-      this.hud.updateHealth(data.health);
+      this.hud.updateHealth(data.health, this.playerMaxHealth);
+      
+      this.weaponSystem.resetAmmo();
     }
     
     const mesh = this.remotePlayers.get(data.playerId);
