@@ -513,5 +513,115 @@ export class HUD {
       setTimeout(() => msgEl.remove(), 500);
     }, 8000);
   }
+
+  showServerAlert(data) {
+    let container = document.getElementById('server-alerts');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'server-alerts';
+      container.style.cssText = `
+        position: fixed;
+        top: 25%;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        z-index: 1000;
+        pointer-events: none;
+      `;
+      document.getElementById('hud').appendChild(container);
+    }
+    
+    const alertEl = document.createElement('div');
+    
+    let bgColor, textColor, borderColor, icon;
+    switch(data.type) {
+      case 'headshot':
+        bgColor = 'rgba(255, 50, 50, 0.9)';
+        textColor = '#fff';
+        borderColor = '#ff0000';
+        icon = '🎯';
+        break;
+      case 'doublekill':
+        bgColor = 'rgba(255, 165, 0, 0.9)';
+        textColor = '#fff';
+        borderColor = '#ffa500';
+        icon = '⚡';
+        break;
+      case 'triplekill':
+        bgColor = 'rgba(255, 100, 0, 0.9)';
+        textColor = '#fff';
+        borderColor = '#ff6400';
+        icon = '🔥';
+        break;
+      case 'ultrakill':
+        bgColor = 'rgba(200, 0, 255, 0.9)';
+        textColor = '#fff';
+        borderColor = '#c800ff';
+        icon = '💀';
+        break;
+      case 'monsterkill':
+        bgColor = 'rgba(255, 0, 0, 0.95)';
+        textColor = '#ffff00';
+        borderColor = '#ff0000';
+        icon = '👹';
+        break;
+      default:
+        bgColor = 'rgba(0, 200, 255, 0.9)';
+        textColor = '#fff';
+        borderColor = '#00c8ff';
+        icon = '⭐';
+    }
+    
+    alertEl.style.cssText = `
+      background: ${bgColor};
+      color: ${textColor};
+      padding: 12px 30px;
+      border-radius: 6px;
+      border: 2px solid ${borderColor};
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 24px;
+      font-weight: bold;
+      text-transform: uppercase;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+      box-shadow: 0 0 20px ${borderColor}, 0 0 40px ${borderColor}40;
+      animation: serverAlertPop 0.3s ease-out, serverAlertShake 0.5s ease-in-out 0.3s;
+      opacity: 0;
+    `;
+    
+    alertEl.innerHTML = `${icon} ${data.message} ${icon}`;
+    container.appendChild(alertEl);
+    
+    requestAnimationFrame(() => {
+      alertEl.style.opacity = '1';
+    });
+    
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes serverAlertPop {
+        0% { transform: scale(0.5); opacity: 0; }
+        70% { transform: scale(1.1); }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes serverAlertShake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-5px); }
+        75% { transform: translateX(5px); }
+      }
+    `;
+    if (!document.getElementById('server-alert-styles')) {
+      style.id = 'server-alert-styles';
+      document.head.appendChild(style);
+    }
+    
+    setTimeout(() => {
+      alertEl.style.transition = 'opacity 0.5s, transform 0.5s';
+      alertEl.style.opacity = '0';
+      alertEl.style.transform = 'scale(0.8) translateY(-20px)';
+      setTimeout(() => alertEl.remove(), 500);
+    }, 3000);
+  }
 }
 

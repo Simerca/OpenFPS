@@ -90,7 +90,13 @@ export class WeaponSystem {
       sniper: 0
     };
     
+    this.isCastingSpell = false;
+    this.spellCastProgress = 0;
+    this.spellCastDuration = 0.6;
+    this.spellCastCallback = null;
+    
     this.createWeaponModel();
+    this.createSpellHand();
     this.createKillCounter();
     this.updateAmmoHUD();
   }
@@ -230,6 +236,181 @@ export class WeaponSystem {
     this.weaponGroup.position.set(0.25, -0.2, -0.5);
     this.camera.add(this.weaponGroup);
     this.scene.add(this.camera);
+  }
+
+  createSpellHand() {
+    this.spellHandGroup = new THREE.Group();
+    
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0xdeb887,
+      roughness: 0.6,
+      metalness: 0
+    });
+    
+    const palmGeom = new THREE.BoxGeometry(0.12, 0.04, 0.15);
+    const palm = new THREE.Mesh(palmGeom, skinMat);
+    this.spellHandGroup.add(palm);
+    
+    const fingerGeom = new THREE.BoxGeometry(0.02, 0.02, 0.12);
+    const fingerPositions = [
+      { x: -0.04, y: 0, z: -0.12 },
+      { x: -0.015, y: 0, z: -0.13 },
+      { x: 0.015, y: 0, z: -0.13 },
+      { x: 0.04, y: 0, z: -0.12 }
+    ];
+    
+    this.spellFingers = [];
+    fingerPositions.forEach(pos => {
+      const finger = new THREE.Mesh(fingerGeom, skinMat);
+      finger.position.set(pos.x, pos.y, pos.z);
+      this.spellHandGroup.add(finger);
+      this.spellFingers.push(finger);
+    });
+    
+    const thumbGeom = new THREE.BoxGeometry(0.025, 0.025, 0.08);
+    const thumb = new THREE.Mesh(thumbGeom, skinMat);
+    thumb.position.set(0.07, 0, 0);
+    thumb.rotation.y = Math.PI / 4;
+    this.spellHandGroup.add(thumb);
+    
+    const orbMat = new THREE.MeshBasicMaterial({
+      color: 0x4488ff,
+      transparent: true,
+      opacity: 0.8
+    });
+    this.spellOrb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), orbMat);
+    this.spellOrb.position.set(0, 0.08, -0.15);
+    this.spellOrb.visible = false;
+    this.spellHandGroup.add(this.spellOrb);
+    
+    this.spellOrbGlow = new THREE.PointLight(0x4488ff, 0, 2);
+    this.spellOrbGlow.position.copy(this.spellOrb.position);
+    this.spellHandGroup.add(this.spellOrbGlow);
+    
+    this.spellParticles = [];
+    const sparkMat = new THREE.MeshBasicMaterial({
+      color: 0xaaccff,
+      transparent: true,
+      opacity: 0.9
+    });
+    for (let i = 0; i < 8; i++) {
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.015, 4, 4), sparkMat.clone());
+      spark.visible = false;
+      spark.userData = {
+        angle: (i / 8) * Math.PI * 2,
+        radius: 0.1,
+        speed: 3 + Math.random() * 2,
+        yOffset: (Math.random() - 0.5) * 0.1
+      };
+      this.spellHandGroup.add(spark);
+      this.spellParticles.push(spark);
+    }
+    
+    this.spellHandGroup.position.set(-0.35, -0.4, -0.5);
+    this.spellHandGroup.rotation.set(0.3, 0.2, 0);
+    this.spellHandGroup.visible = false;
+    this.camera.add(this.spellHandGroup);
+  }
+
+  startSpellCast(callback) {
+    if (this.isCastingSpell || this.isReloading) return false;
+    
+    this.isCastingSpell = true;
+    this.spellCastProgress = 0;
+    this.spellCastCallback = callback;
+    
+    this.weaponGroup.visible = false;
+    this.spellHandGroup.visible = true;
+    this.spellOrb.visible = true;
+    this.spellOrbGlow.intensity = 3;
+    
+    return true;
+  }
+
+  getSpellOriginWorld() {
+    const orbWorldPos = new THREE.Vector3();
+    this.spellOrb.getWorldPosition(orbWorldPos);
+    return orbWorldPos;
+  }
+
+  updateSpellCast(delta) {
+    if (!this.isCastingSpell) return;
+    
+    this.spellCastProgress += delta;
+    const t = this.spellCastProgress / this.spellCastDuration;
+    
+    const orbScale = 1 + Math.sin(t * Math.PI * 4) * 0.3;
+    this.spellOrb.scale.setScalar(orbScale);
+    this.spellOrbGlow.intensity = 3 + Math.sin(t * Math.PI * 6) * 2;
+    
+    this.spellFingers.forEach((finger, i) => {
+      finger.rotation.x = -0.3 + Math.sin(t * Math.PI * 2 + i * 0.5) * 0.2;
+    });
+    
+    if (t < 0.55) {
+      this.spellParticles.forEach((p, i) => {
+        p.visible = true;
+        const d = p.userData;
+        d.angle += delta * d.speed;
+        const r = d.radius * (1 + t);
+        p.position.x = this.spellOrb.position.x + Math.cos(d.angle) * r;
+        p.position.y = this.spellOrb.position.y + d.yOffset + Math.sin(d.angle * 2) * 0.05;
+        p.position.z = this.spellOrb.position.z + Math.sin(d.angle) * r;
+        p.material.opacity = 0.9 - t * 0.5;
+      });
+    } else {
+      this.spellParticles.forEach(p => p.visible = false);
+    }
+    
+    if (t <= 0.3) {
+      const phase = t / 0.3;
+      this.spellHandGroup.position.x = -0.35 + 0.15 * this.easeOutQuad(phase);
+      this.spellHandGroup.position.y = -0.4 + 0.25 * this.easeOutQuad(phase);
+      this.spellHandGroup.position.z = -0.5 - 0.1 * this.easeOutQuad(phase);
+      this.spellHandGroup.rotation.x = 0.3 - 0.5 * this.easeOutQuad(phase);
+    } else if (t <= 0.5) {
+      const phase = (t - 0.3) / 0.2;
+      this.spellOrb.scale.setScalar(1 + phase * 0.5);
+      this.spellOrbGlow.intensity = 5 + phase * 3;
+    } else if (t <= 0.55) {
+      if (!this.spellFired) {
+        this.spellFired = true;
+        if (this.spellCastCallback) {
+          this.spellCastCallback(this.getSpellOriginWorld());
+        }
+        this.spellOrb.visible = false;
+        this.spellOrbGlow.intensity = 0;
+      }
+    } else if (t <= 1.0) {
+      const phase = (t - 0.55) / 0.45;
+      this.spellHandGroup.position.x = -0.2 - 0.15 * this.easeInQuad(phase);
+      this.spellHandGroup.position.y = -0.15 - 0.25 * this.easeInQuad(phase);
+      this.spellHandGroup.position.z = -0.6 + 0.1 * this.easeInQuad(phase);
+      this.spellHandGroup.rotation.x = -0.2 + 0.5 * this.easeInQuad(phase);
+    }
+    
+    if (t >= 1.0) {
+      this.endSpellCast();
+    }
+  }
+
+  endSpellCast() {
+    this.isCastingSpell = false;
+    this.spellCastProgress = 0;
+    this.spellCastCallback = null;
+    this.spellFired = false;
+    
+    this.spellHandGroup.visible = false;
+    this.spellOrb.visible = false;
+    this.spellOrbGlow.intensity = 0;
+    this.spellParticles.forEach(p => p.visible = false);
+    
+    this.spellHandGroup.position.set(-0.35, -0.4, -0.5);
+    this.spellHandGroup.rotation.set(0.3, 0.2, 0);
+    
+    if (!this.isAiming || this.currentWeapon !== 'sniper') {
+      this.weaponGroup.visible = true;
+    }
   }
 
   createKillCounter() {
@@ -478,7 +659,7 @@ export class WeaponSystem {
   }
 
   update(delta) {
-    if (this.isShooting) {
+    if (this.isShooting && !this.isCastingSpell) {
       this.tryShoot();
     }
     
@@ -489,6 +670,7 @@ export class WeaponSystem {
     this.updateImpacts(delta);
     this.updateLegendaryEffect(delta);
     this.updateHitParticles(delta);
+    this.updateSpellCast(delta);
   }
 
   updateLegendaryEffect(delta) {

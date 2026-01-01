@@ -344,6 +344,13 @@ const SPELL_RADIUS = 5;
 const SPELL_DURATION = 5000;
 const SPELL_TICK_RATE = 500;
 
+function isInShopZone(position) {
+  const dx = position.x - SHOP_ZONE.x;
+  const dz = position.z - SHOP_ZONE.z;
+  const dist = Math.sqrt(dx * dx + dz * dz);
+  return dist <= SHOP_ZONE.radius + 5;
+}
+
 function spawnMonsters() {
   const spawnPositions = [
     { x: 35, z: 35 }, { x: -35, z: 35 }, { x: 35, z: -35 }, { x: -35, z: -35 },
@@ -375,7 +382,7 @@ function spawnMonsters() {
 
 function updateMonsters() {
   const players = gameState.getPlayers();
-  const playerList = Object.values(players).filter(p => p.isAlive);
+  const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position));
   
   monsters.forEach(monster => {
     if (monster.health <= 0) return;
@@ -493,7 +500,7 @@ function updateAOEZones() {
     }
     
     Object.values(players).forEach(player => {
-      if (!player.isAlive) return;
+      if (!player.isAlive || isInShopZone(player.position)) return;
       
       const dx = player.position.x - zone.position.x;
       const dz = player.position.z - zone.position.z;
@@ -616,7 +623,7 @@ function updateBoss() {
   
   const now = Date.now();
   const players = gameState.getPlayers();
-  const playerList = Object.values(players).filter(p => p.isAlive);
+  const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position));
   
   if (!worldBoss.attackPattern) worldBoss.attackPattern = 0;
   if (!worldBoss.lastRangedAttack) worldBoss.lastRangedAttack = now;
@@ -869,7 +876,7 @@ function bossFireballSpiral(count) {
 }
 
 function applyFireballDamage(player, damage) {
-  if (!player || !player.isAlive) return;
+  if (!player || !player.isAlive || isInShopZone(player.position)) return;
   
   player.health -= damage;
   
@@ -925,6 +932,8 @@ io.on('connection', (socket) => {
     level: 1,
     maxHealth: 100,
     coins: 0,
+    killStreak: 0,
+    lastKillTime: 0,
     inventory: [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
@@ -1055,7 +1064,7 @@ io.on('connection', (socket) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
     
-    const origin = { x: player.position.x, y: player.position.y + 1.5, z: player.position.z };
+    const origin = data.origin || { x: player.position.x, y: player.position.y + 1.5, z: player.position.z };
     const target = data.target;
     
     socket.broadcast.emit('spellCast', {
@@ -1128,7 +1137,7 @@ io.on('connection', (socket) => {
     
     if (data.hitPlayerId) {
       const target = gameState.getPlayer(data.hitPlayerId);
-      if (target && target.isAlive) {
+      if (target && target.isAlive && !isInShopZone(target.position) && !isInShopZone(player.position)) {
         const damage = data.isHeadshot ? weapon.damage * 2 : weapon.damage;
         target.health -= damage;
         
@@ -1145,11 +1154,59 @@ io.on('connection', (socket) => {
         if (target.health <= 0) {
           target.isAlive = false;
           target.deaths++;
+          target.killStreak = 0;
           
           const killer = gameState.getPlayer(socket.id);
           if (killer) {
             killer.kills++;
             if (data.isHeadshot) killer.headshots++;
+            
+            const now = Date.now();
+            if (now - killer.lastKillTime < 4000) {
+              killer.killStreak++;
+            } else {
+              killer.killStreak = 1;
+            }
+            killer.lastKillTime = now;
+            
+            if (data.isHeadshot) {
+              io.emit('serverAlert', {
+                type: 'headshot',
+                message: `${killer.name} a fait un HEADSHOT sur ${target.name}!`,
+                killerName: killer.name,
+                victimName: target.name
+              });
+            }
+            
+            if (killer.killStreak === 2) {
+              io.emit('serverAlert', {
+                type: 'doublekill',
+                message: `DOUBLE KILL! ${killer.name}`,
+                killerName: killer.name,
+                streak: 2
+              });
+            } else if (killer.killStreak === 3) {
+              io.emit('serverAlert', {
+                type: 'triplekill',
+                message: `TRIPLE KILL! ${killer.name}`,
+                killerName: killer.name,
+                streak: 3
+              });
+            } else if (killer.killStreak === 4) {
+              io.emit('serverAlert', {
+                type: 'ultrakill',
+                message: `ULTRA KILL! ${killer.name}`,
+                killerName: killer.name,
+                streak: 4
+              });
+            } else if (killer.killStreak >= 5) {
+              io.emit('serverAlert', {
+                type: 'monsterkill',
+                message: `M-M-M-MONSTER KILL! ${killer.name}`,
+                killerName: killer.name,
+                streak: killer.killStreak
+              });
+            }
           }
           
           const killerPlayer = gameState.getPlayer(socket.id);

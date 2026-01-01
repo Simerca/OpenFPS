@@ -100,6 +100,10 @@ export class Network {
         this.game.onAdminMessage(data);
       });
 
+      this.socket.on('serverAlert', (data) => {
+        this.game.onServerAlert(data);
+      });
+
       this.socket.on('spellCast', (data) => {
         this.game.onRemoteSpell(data);
       });

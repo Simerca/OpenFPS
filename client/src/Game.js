@@ -35,6 +35,27 @@ export class Game {
     this.inShopZone = false;
     this.shopOpen = false;
     
+    this.musicTracks = [];
+    this.currentTrackIndex = 0;
+    this.bossMusic = null;
+    this.isBossMusicPlaying = false;
+    this.musicVolume = 0.3;
+    
+    this.impactSounds = {
+      bullet: new Audio('/src/Sound/bullet-impact.mp3'),
+      fireball: new Audio('/src/Sound/fireball-impact.mp3'),
+      punch: new Audio('/src/Sound/punch-impact.mp3')
+    };
+    Object.values(this.impactSounds).forEach(s => s.volume = 0.5);
+    
+    this.fireballLaunchBuffer = null;
+    this.audioContext = null;
+    
+    this.isBurning = false;
+    this.burnTimer = 0;
+    this.burnDamageTimer = 0;
+    this.burnParticles = [];
+    
     this.particlePool = [];
     this.activeParticles = [];
     this.damageTextPool = [];
@@ -242,6 +263,7 @@ export class Game {
     });
     
     this.setupSettings();
+    this.setupMusic();
     
     this.isRunning = true;
   }
@@ -297,6 +319,112 @@ export class Game {
         localStorage.setItem('crosshair_color', color);
       });
     });
+  }
+
+  setupMusic() {
+    this.musicTracks = [
+      new Audio('/src/Sound/music-1.mp3'),
+      new Audio('/src/Sound/music-2.mp3')
+    ];
+    
+    this.bossMusic = new Audio('/src/Sound/music-3.mp3');
+    this.bossMusic.loop = true;
+    this.bossMusic.volume = this.musicVolume;
+    
+    this.musicTracks.forEach((track, index) => {
+      track.volume = this.musicVolume;
+      track.addEventListener('ended', () => {
+        if (!this.isBossMusicPlaying) {
+          this.playNextTrack();
+        }
+      });
+    });
+    
+    document.addEventListener('click', () => {
+      if (this.musicTracks[0].paused && !this.isBossMusicPlaying) {
+        this.playNextTrack();
+      }
+    }, { once: true });
+  }
+
+  playNextTrack() {
+    if (this.isBossMusicPlaying) return;
+    
+    this.musicTracks.forEach(t => {
+      t.pause();
+      t.currentTime = 0;
+    });
+    
+    const track = this.musicTracks[this.currentTrackIndex];
+    track.play().catch(() => {});
+    
+    this.currentTrackIndex = (this.currentTrackIndex + 1) % this.musicTracks.length;
+  }
+
+  playBossMusic() {
+    this.isBossMusicPlaying = true;
+    
+    this.musicTracks.forEach(t => {
+      t.pause();
+    });
+    
+    this.bossMusic.currentTime = 0;
+    this.bossMusic.play().catch(() => {});
+  }
+
+  stopBossMusic() {
+    this.isBossMusicPlaying = false;
+    this.bossMusic.pause();
+    this.bossMusic.currentTime = 0;
+    
+    this.playNextTrack();
+  }
+
+  setMusicVolume(volume) {
+    this.musicVolume = volume;
+    this.musicTracks.forEach(t => t.volume = volume);
+    this.bossMusic.volume = volume;
+  }
+
+  initSpatialAudio() {
+    if (this.audioContext) return;
+    
+    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    
+    fetch('/src/Sound/fireball-launch.mp3')
+      .then(res => res.arrayBuffer())
+      .then(buffer => this.audioContext.decodeAudioData(buffer))
+      .then(decoded => {
+        this.fireballLaunchBuffer = decoded;
+      })
+      .catch(() => {});
+  }
+
+  playSpatialFireballLaunch(position) {
+    if (!this.audioContext || !this.fireballLaunchBuffer) return;
+    
+    const source = this.audioContext.createBufferSource();
+    source.buffer = this.fireballLaunchBuffer;
+    
+    const panner = this.audioContext.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 5;
+    panner.maxDistance = 100;
+    panner.rolloffFactor = 1;
+    
+    panner.positionX.setValueAtTime(position.x, this.audioContext.currentTime);
+    panner.positionY.setValueAtTime(position.y, this.audioContext.currentTime);
+    panner.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
+    
+    const gain = this.audioContext.createGain();
+    gain.gain.value = 0.6;
+    
+    source.connect(panner);
+    panner.connect(gain);
+    gain.connect(this.audioContext.destination);
+    
+    source.start(0);
   }
 
   async lockPointer() {
@@ -562,6 +690,7 @@ export class Game {
     this.createBossMesh(data);
     this.hud.showBossHealth(data.health, data.maxHealth);
     this.hud.showBossAlert('WORLD BOSS SPAWNED!');
+    this.playBossMusic();
   }
 
   createBossMesh(bossData) {
@@ -865,6 +994,7 @@ export class Game {
     }
     this.hud.hideBossHealth();
     this.hud.showBossAlert(`BOSS DEFEATED BY ${data.killerName}!`);
+    this.stopBossMusic();
   }
 
   playBossDeathAnimation() {
@@ -954,6 +1084,15 @@ export class Game {
 
   onAdminMessage(data) {
     this.hud.showAdminMessage(data.message, data.type);
+  }
+
+  onServerAlert(data) {
+    this.hud.showServerAlert(data);
+    
+    if (data.type === 'monsterkill' && this.weaponSystem.sounds.monsterkill) {
+      this.weaponSystem.sounds.monsterkill.currentTime = 0;
+      this.weaponSystem.sounds.monsterkill.play().catch(() => {});
+    }
   }
 
   showDamageText(position, damage, isHeadshot, isCritical = false) {
@@ -1499,11 +1638,17 @@ export class Game {
 
   castSpell() {
     if (!this.player.isAlive || this.spellCooldown > 0) return;
+    if (this.weaponSystem.isCastingSpell || this.weaponSystem.isReloading) return;
     
     this.spellCooldown = this.spellCooldownMax;
     
-    const origin = this.player.position.clone();
-    origin.y += 1.5;
+    this.weaponSystem.startSpellCast((handWorldPos) => {
+      this.fireSpellFromHand(handWorldPos);
+    });
+  }
+
+  fireSpellFromHand(handWorldPos) {
+    const origin = handWorldPos.clone();
     
     const direction = new THREE.Vector3(0, 0, -1);
     direction.applyQuaternion(this.camera.quaternion);
@@ -1513,10 +1658,10 @@ export class Game {
     const targets = [];
     
     this.scene.children.forEach(obj => {
-      if (obj.isMesh && obj !== this.weaponSystem?.weaponGroup) {
+      if (obj.isMesh && obj !== this.weaponSystem?.weaponGroup && obj !== this.weaponSystem?.spellHandGroup) {
         targets.push(obj);
       }
-      if (obj.isGroup) {
+      if (obj.isGroup && obj !== this.weaponSystem?.weaponGroup && obj !== this.weaponSystem?.spellHandGroup) {
         obj.traverse(child => {
           if (child.isMesh) targets.push(child);
         });
@@ -1562,7 +1707,10 @@ export class Game {
     }
     
     this.createSpellProjectile(origin, targetPoint);
-    this.network.sendSpell({ target: { x: targetPoint.x, y: targetPoint.y, z: targetPoint.z } });
+    this.network.sendSpell({ 
+      origin: { x: origin.x, y: origin.y, z: origin.z },
+      target: { x: targetPoint.x, y: targetPoint.y, z: targetPoint.z } 
+    });
   }
 
   createSpellProjectile(origin, target) {
