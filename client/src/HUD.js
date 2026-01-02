@@ -21,6 +21,9 @@ export class HUD {
     this.inventory = [];
     this.onBuyCallback = null;
     this.mapDisplay = document.getElementById('map-display');
+    this.payloadContainer = document.getElementById('payload-container');
+    this.payloadRed = document.getElementById('payload-red');
+    this.payloadBlue = document.getElementById('payload-blue');
     this.createHpRing();
   }
 
@@ -436,8 +439,27 @@ export class HUD {
   }
 
   updateMapName(name) {
-    if (this.mapDisplay) {
-      this.mapDisplay.textContent = name;
+    if (this.mapDisplay) this.mapDisplay.textContent = name;
+    if (name === 'Nexus-Crossing') {
+      this.setPayloadMode(true);
+    } else {
+      this.setPayloadMode(false);
+    }
+  }
+
+  setPayloadMode(active) {
+    if (this.payloadContainer) {
+      this.payloadContainer.style.display = active ? 'flex' : 'none';
+    }
+  }
+
+  updatePayloadProgress(state) {
+    if (!this.payloadRed || !this.payloadBlue) return;
+    if (state.red) {
+      this.payloadRed.style.width = `${state.red.progress * 100}%`;
+    }
+    if (state.blue) {
+      this.payloadBlue.style.width = `${state.blue.progress * 100}%`;
     }
   }
 

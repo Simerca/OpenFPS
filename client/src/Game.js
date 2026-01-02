@@ -5,6 +5,12 @@ import { World } from './World.js';
 import { WeaponSystem } from './WeaponSystem.js';
 import { HUD } from './HUD.js';
 import { VoiceChat } from './VoiceChat.js';
+import { minecraftSkinManager, MinecraftSkin } from './MinecraftSkin.js';
+
+const AVAILABLE_SKINS = [
+  '/src/Graphics/Skins/93f87c6dad9d8bea.png',
+  '/src/Graphics/Skins/461c0775cae9de9e.png'
+];
 
 export class Game {
   constructor() {
@@ -557,6 +563,27 @@ export class Game {
       usernameInput.value = savedName;
     }
 
+    const savedSkin = localStorage.getItem('mmofps_skin');
+    if (savedSkin) {
+      const skinSelect = document.getElementById('skin-select');
+      if (skinSelect) skinSelect.value = savedSkin;
+      document.querySelectorAll('.skin-option').forEach(opt => {
+        opt.classList.toggle('active', opt.dataset.skin === savedSkin);
+      });
+    }
+
+    document.querySelectorAll('.skin-option').forEach(option => {
+      option.addEventListener('click', () => {
+        document.querySelectorAll('.skin-option').forEach(o => o.classList.remove('active'));
+        option.classList.add('active');
+        const skinSelect = document.getElementById('skin-select');
+        if (skinSelect) {
+          skinSelect.value = option.dataset.skin;
+          localStorage.setItem('mmofps_skin', option.dataset.skin);
+        }
+      });
+    });
+
     startBtn.addEventListener('click', () => this.startGame());
     usernameInput.addEventListener('keydown', (e) => {
       if (e.code === 'Enter') this.startGame();
@@ -579,16 +606,18 @@ export class Game {
     const mapSelect = document.getElementById('map-select');
     this.selectedMapId = mapSelect ? mapSelect.value : 'arena_1';
 
+    const skinSelect = document.getElementById('skin-select');
+    this.selectedSkin = skinSelect ? skinSelect.value : AVAILABLE_SKINS[0];
+
     document.getElementById('start-screen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
 
     await this.lockPointer();
 
-    // Initialize spatial audio on game start
     this.initSpatialAudio();
 
     this.network = new Network(this);
-    await this.network.connect(this.playerName, this.noMonstersMode, this.selectedMapId);
+    await this.network.connect(this.playerName, this.noMonstersMode, this.selectedMapId, this.selectedSkin);
 
     this.player = new Player(this.camera, this.scene, this.world);
     this.weaponSystem = new WeaponSystem(this.scene, this.camera, this.network);
@@ -1030,6 +1059,15 @@ export class Game {
 
     if (data.roundState) {
       this.hud.updateRoundTimer(data.roundState.timeRemaining, data.roundState.phase);
+    }
+
+    if (data.team) {
+      this.player.team = data.team;
+      this.hud.showNotification(`You are on the ${data.team.toUpperCase()} Team`, 'info');
+    }
+
+    if (data.payloadState && this.world) {
+      this.world.updatePayloadPositions(data.payloadState);
     }
   }
 
@@ -2692,109 +2730,21 @@ export class Game {
     return colors[index % colors.length];
   }
 
-  addRemotePlayer(playerData) {
+  async addRemotePlayer(playerData) {
     const colorIndex = playerData.colorIndex || 0;
     const color = this.getPlayerColor(colorIndex);
+    const skinUrl = playerData.skinUrl || AVAILABLE_SKINS[colorIndex % AVAILABLE_SKINS.length];
 
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: color,
-      emissive: color,
-      emissiveIntensity: 0.15,
-      metalness: 0.3,
-      roughness: 0.7
-    });
+    let group;
+    try {
+      group = await minecraftSkinManager.createPlayerModel(skinUrl, 1.0);
+    } catch (e) {
+      group = await minecraftSkinManager.createPlayerModel(AVAILABLE_SKINS[0], 1.0);
+    }
 
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xddaa88,
-      metalness: 0.1,
-      roughness: 0.8
-    });
+    group.position.set(playerData.position.x, playerData.position.y - 0.1, playerData.position.z);
 
-    const group = new THREE.Group();
-    group.position.set(playerData.position.x, playerData.position.y - 1.0, playerData.position.z);
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.3), bodyMat);
-    torso.position.y = 1.15;
-    torso.castShadow = true;
-    group.add(torso);
-
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 0.35), skinMat);
-    head.position.y = 1.7;
-    head.castShadow = true;
-    head.userData.isHead = true;
-    group.add(head);
-
-    const helmetMat = new THREE.MeshStandardMaterial({
-      color: color,
-      emissive: color,
-      emissiveIntensity: 0.2,
-      metalness: 0.5,
-      roughness: 0.4
-    });
-    const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.38), helmetMat);
-    helmet.position.y = 1.8;
-    group.add(helmet);
-
-    const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.36, 0.12, 0.1),
-      new THREE.MeshStandardMaterial({ color: 0x222244, metalness: 0.9, roughness: 0.1 })
-    );
-    visor.position.set(0, 1.72, 0.16);
-    group.add(visor);
-
-    const rightArmPivot = new THREE.Group();
-    rightArmPivot.position.set(0.35, 1.35, 0);
-    rightArmPivot.rotation.set(-1.2, 0, 0.2);
-    const rightUpperArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), bodyMat);
-    rightUpperArm.position.y = -0.18;
-    rightArmPivot.add(rightUpperArm);
-    const rightForearmPivot = new THREE.Group();
-    rightForearmPivot.position.y = -0.35;
-    rightForearmPivot.rotation.x = -0.4;
-    const rightForearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat);
-    rightForearm.position.y = -0.15;
-    rightForearmPivot.add(rightForearm);
-    rightArmPivot.add(rightForearmPivot);
-    group.add(rightArmPivot);
-
-    const leftArmPivot = new THREE.Group();
-    leftArmPivot.position.set(-0.35, 1.35, 0);
-    const leftUpperArm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.35, 0.15), bodyMat);
-    leftUpperArm.position.y = -0.18;
-    leftArmPivot.add(leftUpperArm);
-    const leftForearmPivot = new THREE.Group();
-    leftForearmPivot.position.y = -0.35;
-    const leftForearm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.12), skinMat);
-    leftForearm.position.y = -0.15;
-    leftForearmPivot.add(leftForearm);
-    leftArmPivot.add(leftForearmPivot);
-    group.add(leftArmPivot);
-
-    const rightLegPivot = new THREE.Group();
-    rightLegPivot.position.set(0.12, 0.8, 0);
-    const rightUpperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.4, 0.18), bodyMat);
-    rightUpperLeg.position.y = -0.2;
-    rightLegPivot.add(rightUpperLeg);
-    const rightLowerLegPivot = new THREE.Group();
-    rightLowerLegPivot.position.y = -0.4;
-    const rightLowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.4, 0.15), bodyMat);
-    rightLowerLeg.position.y = -0.2;
-    rightLowerLegPivot.add(rightLowerLeg);
-    rightLegPivot.add(rightLowerLegPivot);
-    group.add(rightLegPivot);
-
-    const leftLegPivot = new THREE.Group();
-    leftLegPivot.position.set(-0.12, 0.8, 0);
-    const leftUpperLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.4, 0.18), bodyMat);
-    leftUpperLeg.position.y = -0.2;
-    leftLegPivot.add(leftUpperLeg);
-    const leftLowerLegPivot = new THREE.Group();
-    leftLowerLegPivot.position.y = -0.4;
-    const leftLowerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.4, 0.15), bodyMat);
-    leftLowerLeg.position.y = -0.2;
-    leftLowerLegPivot.add(leftLowerLeg);
-    leftLegPivot.add(leftLowerLegPivot);
-    group.add(leftLegPivot);
+    const pivots = group.userData.pivots;
 
     const weaponMat = new THREE.MeshStandardMaterial({
       color: 0x333344,
@@ -2821,20 +2771,23 @@ export class Game {
     weaponGroup.add(weaponGlow);
     weaponGroup.userData.glow = weaponGlow;
 
-    rightForearm.add(weaponGroup);
-    weaponGroup.position.set(0.05, -0.12, 0.1);
-    weaponGroup.rotation.set(1.6, Math.PI, 0);
+    if (pivots.rightArm) {
+      pivots.rightArm.add(weaponGroup);
+      weaponGroup.position.set(0, -0.2, 0.1);
+      weaponGroup.rotation.set(0, Math.PI, 0);
+    }
 
     const nameSprite = this.createNameSprite(playerData.name || 'Player', color);
     nameSprite.position.y = 2.1;
     group.add(nameSprite);
 
     const voiceIndicator = this.createVoiceIndicator();
-    voiceIndicator.position.set(0.5, 2.1, 0);
+    voiceIndicator.position.set(0.4, 2.1, 0);
     voiceIndicator.visible = false;
     group.add(voiceIndicator);
 
     group.userData = {
+      ...group.userData,
       id: playerData.id,
       name: playerData.name || 'Player',
       health: playerData.health,
@@ -2844,17 +2797,15 @@ export class Game {
       nameSprite: nameSprite,
       voiceIndicator: voiceIndicator,
       color: color,
-      rightArmPivot: rightArmPivot,
-      leftArmPivot: leftArmPivot,
-      rightLegPivot: rightLegPivot,
-      leftLegPivot: leftLegPivot,
-      rightForearmPivot: rightForearmPivot,
-      leftForearmPivot: leftForearmPivot,
-      rightLowerLegPivot: rightLowerLegPivot,
-      leftLowerLegPivot: leftLowerLegPivot,
+      rightArmPivot: pivots.rightArm,
+      leftArmPivot: pivots.leftArm,
+      rightLegPivot: pivots.rightLeg,
+      leftLegPivot: pivots.leftLeg,
+      headPivot: pivots.head,
       animTime: Math.random() * Math.PI * 2,
       lastPos: group.position.clone(),
-      isMoving: false
+      isMoving: false,
+      isMinecraftSkin: true
     };
 
     this.updateRemoteWeaponModel(group, playerData.weapon || 'pistol', playerData.weaponRarity || 'common');
@@ -3090,27 +3041,50 @@ export class Game {
       }
 
       const walkCycle = Math.sin(ud.animTime);
-      const walkAmp = ud.isMoving ? 0.6 : 0.05;
+      const walkAmp = ud.isMoving ? 0.8 : 0.05;
 
-      if (ud.rightLegPivot) {
-        ud.rightLegPivot.rotation.x = walkCycle * walkAmp;
-        ud.leftLegPivot.rotation.x = -walkCycle * walkAmp;
-      }
+      if (ud.isMinecraftSkin) {
+        if (ud.rightLegPivot) {
+          ud.rightLegPivot.rotation.x = walkCycle * walkAmp;
+          ud.leftLegPivot.rotation.x = -walkCycle * walkAmp;
+        }
 
-      if (ud.rightLowerLegPivot) {
-        const kneeAngle = Math.max(0, -walkCycle) * walkAmp * 0.8;
-        ud.rightLowerLegPivot.rotation.x = kneeAngle;
-        ud.leftLowerLegPivot.rotation.x = Math.max(0, walkCycle) * walkAmp * 0.8;
-      }
+        if (ud.leftArmPivot) {
+          ud.leftArmPivot.rotation.x = walkCycle * walkAmp * 0.6;
+          ud.leftArmPivot.rotation.z = -0.15;
+        }
 
-      if (ud.leftArmPivot) {
-        ud.leftArmPivot.rotation.x = walkCycle * walkAmp * 0.5;
-      }
+        if (ud.rightArmPivot) {
+          ud.rightArmPivot.rotation.x = -1.4;
+          ud.rightArmPivot.rotation.z = 0.25;
+        }
 
-      if (ud.rightArmPivot) {
-        ud.rightArmPivot.rotation.x = -1.2;
-        ud.rightArmPivot.rotation.z = 0.2;
-        ud.rightForearmPivot.rotation.x = -0.4;
+        if (ud.headPivot && ud.isMoving) {
+          ud.headPivot.rotation.y = Math.sin(ud.animTime * 0.5) * 0.08;
+        }
+      } else {
+        if (ud.rightLegPivot) {
+          ud.rightLegPivot.rotation.x = walkCycle * walkAmp;
+          ud.leftLegPivot.rotation.x = -walkCycle * walkAmp;
+        }
+
+        if (ud.rightLowerLegPivot) {
+          const kneeAngle = Math.max(0, -walkCycle) * walkAmp * 0.8;
+          ud.rightLowerLegPivot.rotation.x = kneeAngle;
+          ud.leftLowerLegPivot.rotation.x = Math.max(0, walkCycle) * walkAmp * 0.8;
+        }
+
+        if (ud.leftArmPivot) {
+          ud.leftArmPivot.rotation.x = walkCycle * walkAmp * 0.5;
+        }
+
+        if (ud.rightArmPivot) {
+          ud.rightArmPivot.rotation.x = -1.2;
+          ud.rightArmPivot.rotation.z = 0.2;
+          if (ud.rightForearmPivot) {
+            ud.rightForearmPivot.rotation.x = -0.4;
+          }
+        }
       }
 
       if (ud.weaponRarity === 'legendary' && ud.weaponGroup?.userData?.glow) {
@@ -4804,6 +4778,13 @@ export class Game {
 
   getRemotePlayers() {
     return this.remotePlayers;
+  }
+
+  updatePayloads(payloadState) {
+    if (this.world && this.world.config.mode === 'payload') {
+      this.world.updatePayloadPositions(payloadState);
+      this.hud.updatePayloadProgress(payloadState);
+    }
   }
 }
 

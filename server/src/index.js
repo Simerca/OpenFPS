@@ -5,6 +5,10 @@ import { WEAPONS, MAPS, SHOP_ITEMS, WEAPON_RARITIES } from './constants.js';
 
 let currentMapId = 'arena_1';
 let currentMap = MAPS[currentMapId];
+let payloadState = {
+  red: { progress: 0, position: { x: 0, y: 0, z: 0 } },
+  blue: { progress: 0, position: { x: 0, y: 0, z: 0 } }
+};
 
 const PORT = 3001;
 const ADMIN_KEY = process.env.ADMIN_KEY || 'mmofps-admin-2026';
@@ -499,6 +503,26 @@ function switchMap(mapId) {
 
   io.emit('mapChange', { mapId });
   io.emit('adminMessage', { message: `Map changed to ${currentMapId}`, type: 'warning' });
+
+  if (currentMapId === 'arena_3') {
+    resetPayloadState();
+    // Re-assign teams for all players
+    const players = gameState.getPlayers();
+    let count = 0;
+    Object.values(players).forEach(p => {
+      p.team = count % 2 === 0 ? 'red' : 'blue';
+      count++;
+    });
+  }
+}
+
+function resetPayloadState() {
+  if (currentMapId === 'arena_3' && currentMap.PAYLOAD_PATHS) {
+    payloadState = {
+      red: { progress: 0, position: { ...currentMap.PAYLOAD_PATHS.red[0] } },
+      blue: { progress: 0, position: { ...currentMap.PAYLOAD_PATHS.blue[0] } }
+    };
+  }
 }
 
 let worldBoss = null;
@@ -1327,10 +1351,16 @@ function applyFireballDamage(player, damage) {
 
 let colorCounter = 0;
 
+const AVAILABLE_SKINS = [
+  '/src/Graphics/Skins/93f87c6dad9d8bea.png',
+  '/src/Graphics/Skins/461c0775cae9de9e.png'
+];
+
 io.on('connection', (socket) => {
   const playerName = socket.handshake.query.name || `Player${Math.floor(Math.random() * 1000)}`;
   const noMonsters = socket.handshake.query.noMonsters === 'true';
   const requestedMapId = socket.handshake.query.mapId;
+  const skinUrl = socket.handshake.query.skinUrl || AVAILABLE_SKINS[Math.floor(Math.random() * AVAILABLE_SKINS.length)];
 
   if (requestedMapId && MAPS[requestedMapId] && gameState.getPlayerCount() === 0) {
     console.log(`First player requested map: ${requestedMapId}. Switching.`);
@@ -1347,6 +1377,7 @@ io.on('connection', (socket) => {
     id: socket.id,
     name: playerName,
     colorIndex: colorIndex,
+    skinUrl: skinUrl,
     position: { ...initialSpawn },
     rotation: { x: 0, y: 0 },
     velocity: { x: 0, y: 0, z: 0 },
@@ -1365,6 +1396,7 @@ io.on('connection', (socket) => {
     killStreak: 0,
     lastKillTime: 0,
     noMonsters: noMonsters,
+    team: gameState.getPlayerCount() % 2 === 0 ? 'red' : 'blue',
     inventory: [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
@@ -1394,6 +1426,8 @@ io.on('connection', (socket) => {
     healthPickups: Object.fromEntries(healthPickups),
     noMonsters: noMonsters,
     mapId: currentMapId,
+    team: player.team,
+    payloadState: currentMapId === 'arena_3' ? payloadState : null,
     roundState: {
       phase: roundState.phase,
       timeRemaining: roundState.phase === 'playing' ? roundState.timeRemaining : roundState.intermissionTime
@@ -2018,10 +2052,53 @@ setInterval(() => {
       airdropTimer: activeAirdrop ? null : airdropTimer,
       timestamp: timestamp,
       roundPhase: roundState.phase,
-      mapId: currentMapId
+      mapId: currentMapId,
+      payloadState: currentMapId === 'arena_3' ? payloadState : null
     });
   });
 }, 1000 / TICK_RATE);
+
+function updatePayloads() {
+  if (currentMapId !== 'arena_3' || !currentMap.PAYLOAD_PATHS) return;
+
+  const players = Object.values(gameState.getPlayers());
+  const PROXIMITY = 10;
+  const MOVE_SPEED = 0.0005; // Adjust for track length
+
+  ['red', 'blue'].forEach(team => {
+    const state = payloadState[team];
+    if (state.progress >= 1) return;
+
+    const path = currentMap.PAYLOAD_PATHS[team];
+    const teamPlayersNearby = players.filter(p => p.team === team && p.isAlive &&
+      Math.sqrt(Math.pow(p.position.x - state.position.x, 2) + Math.pow(p.position.z - state.position.z, 2)) < PROXIMITY);
+
+    if (teamPlayersNearby.length > 0) {
+      state.progress = Math.min(1, state.progress + MOVE_SPEED * teamPlayersNearby.length);
+
+      // Interpolate position
+      const segmentCount = path.length - 1;
+      const index = Math.min(segmentCount - 1, Math.floor(state.progress * segmentCount));
+      const t = (state.progress * segmentCount) % 1;
+
+      const p1 = path[index];
+      const p2 = path[index + 1];
+
+      state.position = {
+        x: p1.x + (p2.x - p1.x) * t,
+        y: p1.y + (p2.y - p1.y) * t,
+        z: p1.z + (p2.z - p1.z) * t
+      };
+
+      if (state.progress >= 1) {
+        io.emit('adminMessage', { message: `TEAM ${team.toUpperCase()} HAS WON THE RACE!`, type: 'victory' });
+        setTimeout(() => switchMap(currentMapId), 5000); // Reset map
+      }
+    }
+  });
+}
+
+setInterval(updatePayloads, 16);
 
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`MMOFPS Server running on port ${PORT}`);

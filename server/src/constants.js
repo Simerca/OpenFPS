@@ -169,6 +169,42 @@ export const MAPS = {
       { x: 30, z: 0 }, { x: -30, z: 0 }, { x: 0, z: 30 }, { x: 0, z: -30 },
       { x: 75, z: 25 }, { x: -75, z: 25 }, { x: 75, z: -25 }, { x: -75, z: -25 }
     ]
+  },
+  arena_3: {
+    SPAWN_POINTS: [
+      { x: 130, y: 6, z: 0 },
+      { x: -130, y: 6, z: 0 },
+      { x: 120, y: 6, z: 20 },
+      { x: -120, y: 6, z: -20 }
+    ],
+    JUMP_ZONES: [
+      { x: 60, y: 0.5, z: 30, radius: 3, force: 25 },
+      { x: -60, y: 0.5, z: -30, radius: 3, force: 25 }
+    ],
+    SHOP_ZONE: { x: 0, y: 8, z: 30, radius: 8 },
+    TELEPORTERS: [],
+    HEALTH_PICKUPS: [
+      { id: 'h1', x: 0, y: 9, z: 0, healAmount: 100, respawnTime: 30000 },
+      { id: 'h2', x: 60, y: 13, z: 30, healAmount: 50, respawnTime: 20000 },
+      { id: 'h3', x: -60, y: 13, z: -30, healAmount: 50, respawnTime: 20000 }
+    ],
+    MONSTER_SPAWNS: [
+      { x: 0, z: 50 }, { x: 0, z: -50 }
+    ],
+    PAYLOAD_PATHS: {
+      red: [
+        { x: 120, y: 6, z: 0 },
+        { x: 80, y: 4, z: 10 },
+        { x: 40, y: 4, z: 0 },
+        { x: 0, y: 8, z: 0 }
+      ],
+      blue: [
+        { x: -120, y: 6, z: 0 },
+        { x: -80, y: 4, z: -10 },
+        { x: -40, y: 4, z: 0 },
+        { x: 0, y: 8, z: 0 }
+      ]
+    }
   }
 };
 

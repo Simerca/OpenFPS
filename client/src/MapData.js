@@ -206,5 +206,61 @@ export const MAPS = {
                 { pos: [-100, 30, 100], color: 0xff4400, intensity: 25, distance: 120 },
             ]
         }
+    },
+    arena_3: {
+        name: "Nexus-Crossing",
+        mode: "payload",
+        ground: { size: [300, 1, 150], color: 0x24243e },
+        platforms: [
+            { pos: [120, 5, 0], size: [30, 1, 40] },
+            { pos: [-120, 5, 0], size: [30, 1, 40] },
+            { pos: [0, 8, 0], size: [40, 1, 20] },
+            { pos: [60, 12, 30], size: [15, 1, 15] },
+            { pos: [-60, 12, 30], size: [15, 1, 15] },
+            { pos: [60, 12, -30], size: [15, 1, 15] },
+            { pos: [-60, 12, -30], size: [15, 1, 15] },
+        ],
+        walls: [
+            { pos: [150, 10, 0], size: [2, 20, 150] },
+            { pos: [-150, 10, 0], size: [2, 20, 150] },
+            { pos: [0, 10, 75], size: [300, 20, 2] },
+            { pos: [0, 10, -75], size: [300, 20, 2] },
+            { pos: [80, 5, 20], size: [60, 10, 2] },
+            { pos: [-80, 5, 20], size: [60, 10, 2] },
+            { pos: [80, 5, -20], size: [60, 10, 2] },
+            { pos: [-80, 5, -20], size: [60, 10, 2] },
+        ],
+        towers: [
+            { pos: [40, 15, 40], size: [8, 30, 8] },
+            { pos: [-40, 15, 40], size: [8, 30, 8] },
+            { pos: [40, 15, -40], size: [8, 30, 8] },
+            { pos: [-40, 15, -40], size: [8, 30, 8] },
+        ],
+        ramps: [
+            { pos: [30, 4, 0], rot: [0.26, 0, 0], size: [20, 0.5, 10] },
+            { pos: [-30, 4, 0], rot: [0.26, 0, 0], size: [20, 0.5, 10] },
+        ],
+        wallrides: [
+            { pos: [0, 15, 50], size: [100, 20, 1], stripe: true },
+            { pos: [0, 15, -50], size: [100, 20, 1], stripe: true },
+        ],
+        wallridePlatforms: [
+            { pos: [40, 25, 40], size: [10, 1, 10] },
+            { pos: [-40, 25, 40], size: [10, 1, 10] },
+        ],
+        pillars: [
+            { pos: [100, 10, 50], size: [4, 20, 4], top: true },
+            { pos: [-100, 10, 50], size: [4, 20, 4], top: true },
+        ],
+        decorations: {
+            positions: [
+                [10, 0.25, 10], [-10, 0.25, 10], [140, 0.25, 0], [-140, 0.25, 0]
+            ],
+            lights: [
+                { pos: [0, 40, 0], color: 0xffffff, intensity: 50, distance: 300 },
+                { pos: [120, 20, 0], color: 0xff3333, intensity: 30, distance: 150 },
+                { pos: [-120, 20, 0], color: 0x3333ff, intensity: 30, distance: 150 },
+            ]
+        }
     }
 };

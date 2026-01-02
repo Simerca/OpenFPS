@@ -727,6 +727,59 @@
       color: #556;
     }
 
+    #skin-selector {
+      margin-top: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .skin-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      color: #00ffcc;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .skin-options {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .skin-option {
+      width: 64px;
+      height: 64px;
+      border: 2px solid #334;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.5);
+      image-rendering: pixelated;
+    }
+
+    .skin-option img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      image-rendering: pixelated;
+      transform: scale(2);
+      transform-origin: 12.5% 12.5%;
+    }
+
+    .skin-option:hover {
+      border-color: #00ffcc88;
+      transform: scale(1.05);
+    }
+
+    .skin-option.active {
+      border-color: #00ffcc;
+      box-shadow: 0 0 15px rgba(0, 255, 204, 0.4);
+    }
+
     #game-options {
       margin: 20px 0;
       display: flex;
@@ -1017,6 +1070,62 @@
       background: #00ffcc;
       border-radius: 50%;
       cursor: pointer;
+    }
+
+    /* Payload Mode UI */
+    #payload-container {
+      position: absolute;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 400px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(0, 255, 204, 0.3);
+      border-radius: 5px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .payload-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .payload-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .payload-bar {
+      height: 100%;
+      width: 0%;
+      transition: width 0.1s ease-out;
+    }
+
+    #payload-red {
+      background: #ff3333;
+      box-shadow: 0 0 10px #ff0000;
+    }
+
+    #payload-blue {
+      background: #3333ff;
+      box-shadow: 0 0 10px #0000ff;
+    }
+
+    .payload-label {
+      font-size: 10px;
+      color: #fff;
+      text-transform: uppercase;
+      font-family: 'Orbitron', sans-serif;
+      letter-spacing: 1px;
     }
 
     .setting-colors {
@@ -2054,6 +2163,23 @@
       <div id="player-count">Players: 1</div>
       <div id="map-display">Hyper-Arena</div>
 
+      <div id="payload-container">
+        <div class="payload-row">
+          <div class="payload-label">Red Payload</div>
+          <div class="payload-track">
+            <div id="payload-red" class="payload-bar"></div>
+          </div>
+        </div>
+        <div class="payload-row">
+          <div class="payload-label">Blue Payload</div>
+          <div class="payload-track">
+            <div id="payload-blue" class="payload-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-message" class="hidden"></div>
+
       <div id="settings-btn"></div>
 
       <div id="settings-panel">
@@ -2103,7 +2229,20 @@
         <select id="map-select">
           <option value="arena_1">Arena 1: Hyper-Arena</option>
           <option value="arena_2">Arena 2: Neo-Citadel</option>
+          <option value="arena_3">Arena 3: Nexus-Crossing (Payload)</option>
         </select>
+        <div id="skin-selector">
+          <span class="skin-label">Select Skin</span>
+          <div class="skin-options">
+            <div class="skin-option active" data-skin="/src/Graphics/Skins/93f87c6dad9d8bea.png">
+              <img src="/src/Graphics/Skins/93f87c6dad9d8bea.png" alt="Skin 1">
+            </div>
+            <div class="skin-option" data-skin="/src/Graphics/Skins/461c0775cae9de9e.png">
+              <img src="/src/Graphics/Skins/461c0775cae9de9e.png" alt="Skin 2">
+            </div>
+          </div>
+          <input type="hidden" id="skin-select" value="/src/Graphics/Skins/93f87c6dad9d8bea.png">
+        </div>
       </div>
       <div id="game-options">
         <label class="option-toggle">

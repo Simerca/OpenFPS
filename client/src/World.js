@@ -15,6 +15,7 @@ export class World {
     this.teleporterMeshes = [];
     this.teleportCooldown = 0;
     this.meshes = []; // Track all meshes for cleanup
+    this.payloads = { red: null, blue: null };
 
     this.buildWorld();
   }
@@ -46,6 +47,11 @@ export class World {
     this.createRamps();
     this.createWallrideStructures();
     this.createDecorations();
+
+    if (this.config.mode === 'payload') {
+      this.createPayloadTracks();
+      this.createPayloads();
+    }
   }
 
   createGround() {
@@ -318,14 +324,106 @@ export class World {
       }
     });
 
-    this.config.decorations.lights.forEach(l => {
-      const light = new THREE.PointLight(l.color, l.intensity, l.distance);
-      light.position.set(...l.pos);
-      this.scene.add(light);
-      this.meshes.push(light);
+    if (this.config.decorations.lights) {
+      this.config.decorations.lights.forEach(l => {
+        const light = new THREE.PointLight(l.color, l.intensity, l.distance);
+        light.position.set(...l.pos);
+        this.scene.add(light);
+        this.meshes.push(light);
+      });
+    }
+  }
+
+  createPayloadTracks() {
+    // These paths match the server's PAYLOAD_PATHS for arena_3
+    const paths = {
+      red: [
+        [120, 5.5, 0], [80, 4.5, 10], [40, 4.5, 0], [0, 8.5, 0]
+      ],
+      blue: [
+        [-120, 5.5, 0], [-80, 4.5, -10], [-40, 4.5, 0], [0, 8.5, 0]
+      ]
+    };
+
+    const trackMat = new THREE.MeshStandardMaterial({
+      color: 0x444444,
+      metalness: 0.8,
+      roughness: 0.2
+    });
+
+    Object.entries(paths).forEach(([team, points]) => {
+      for (let i = 0; i < points.length - 1; i++) {
+        const start = new THREE.Vector3(...points[i]);
+        const end = new THREE.Vector3(...points[i + 1]);
+        const direction = new THREE.Vector3().subVectors(end, start);
+        const length = direction.length();
+
+        const geom = new THREE.BoxGeometry(0.8, 0.2, length);
+        const mesh = new THREE.Mesh(geom, trackMat);
+
+        mesh.position.addVectors(start, end).multiplyScalar(0.5);
+        mesh.lookAt(end);
+
+        this.scene.add(mesh);
+        this.meshes.push(mesh);
+
+        // Visual indicators on tracks
+        const glow = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 0.1, 1),
+          new THREE.MeshBasicMaterial({ color: team === 'red' ? 0xff3333 : 0x3333ff })
+        );
+        glow.position.copy(mesh.position);
+        glow.rotation.copy(mesh.rotation);
+        this.scene.add(glow);
+        this.meshes.push(glow);
+      }
     });
   }
 
+  createPayloads() {
+    const payloadGeom = new THREE.BoxGeometry(3, 3, 3);
+
+    // Red Payload
+    const redMat = new THREE.MeshStandardMaterial({
+      color: 0xff3333,
+      emissive: 0xff0000,
+      emissiveIntensity: 0.2,
+      metalness: 0.5,
+      roughness: 0.5
+    });
+    const redPayload = new THREE.Mesh(payloadGeom, redMat);
+    redPayload.position.set(120, 7, 0);
+    this.scene.add(redPayload);
+    this.meshes.push(redPayload);
+    this.payloads.red = redPayload;
+
+    // Blue Payload
+    const blueMat = new THREE.MeshStandardMaterial({
+      color: 0x3333ff,
+      emissive: 0x0000ff,
+      emissiveIntensity: 0.2,
+      metalness: 0.5,
+      roughness: 0.5
+    });
+    const bluePayload = new THREE.Mesh(payloadGeom, blueMat);
+    bluePayload.position.set(-120, 7, 0);
+    this.scene.add(bluePayload);
+    this.meshes.push(bluePayload);
+    this.payloads.blue = bluePayload;
+  }
+
+  updatePayloadPositions(data) {
+    if (!this.payloads.red || !this.payloads.blue) return;
+
+    if (data.red && data.red.position) {
+      const p = data.red.position;
+      this.payloads.red.position.set(p.x, p.y + 1.5, p.z);
+    }
+    if (data.blue && data.blue.position) {
+      const p = data.blue.position;
+      this.payloads.blue.position.set(p.x, p.y + 1.5, p.z);
+    }
+  }
   setJumpZones(zones) {
     this.jumpZones = zones;
 

@@ -7,7 +7,7 @@ export class Network {
     this.connected = false;
   }
 
-  connect(playerName, noMonsters = false, mapId = 'arena_1') {
+  connect(playerName, noMonsters = false, mapId = 'arena_1', skinUrl = null) {
     return new Promise((resolve, reject) => {
       const serverUrl = window.location.hostname === 'localhost'
         ? 'http://localhost:3001'
@@ -18,7 +18,8 @@ export class Network {
         query: {
           name: playerName,
           noMonsters: noMonsters ? 'true' : 'false',
-          mapId: mapId
+          mapId: mapId,
+          skinUrl: skinUrl || ''
         }
       });
 
@@ -69,6 +70,10 @@ export class Network {
           this.game.hud.updateBossTimer(state.bossTimer);
         } else if (state.worldBoss) {
           this.game.hud.updateBossTimer(null);
+        }
+
+        if (state.payloadState) {
+          this.game.updatePayloads(state.payloadState);
         }
       });
 
