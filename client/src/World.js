@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { MAPS } from './MapData.js';
 
 export class World {
-  constructor(scene) {
+  constructor(scene, mapId = 'arena_1') {
     this.scene = scene;
+    this.mapId = mapId;
+    this.config = MAPS[mapId] || MAPS['arena_1'];
     this.colliders = [];
     this.jumpZones = [];
     this.jumpPadMeshes = [];
@@ -11,8 +14,28 @@ export class World {
     this.teleporters = [];
     this.teleporterMeshes = [];
     this.teleportCooldown = 0;
+    this.meshes = []; // Track all meshes for cleanup
 
     this.buildWorld();
+  }
+
+  cleanup() {
+    this.meshes.forEach(m => {
+      this.scene.remove(m);
+      if (m.geometry) m.geometry.dispose();
+      if (m.material) {
+        if (Array.isArray(m.material)) {
+          m.material.forEach(mat => mat.dispose());
+        } else {
+          m.material.dispose();
+        }
+      }
+    });
+    this.meshes = [];
+    this.colliders = [];
+    this.jumpPadMeshes = [];
+    this.shopMeshes = [];
+    this.teleporterMeshes = [];
   }
 
   buildWorld() {
@@ -26,20 +49,23 @@ export class World {
   }
 
   createGround() {
-    const groundGeom = new THREE.BoxGeometry(160, 1, 160);
+    const { size, color } = this.config.ground;
+    const groundGeom = new THREE.BoxGeometry(...size);
     const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x3a3a4a,
+      color: color || 0x3a3a4a,
       metalness: 0.3,
       roughness: 0.7
     });
     const ground = new THREE.Mesh(groundGeom, groundMat);
-    ground.position.y = -0.5;
+    ground.position.y = -size[1] / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
+    this.meshes.push(ground);
 
-    const gridHelper = new THREE.GridHelper(160, 80, 0x00ffcc, 0x334455);
+    const gridHelper = new THREE.GridHelper(size[0], size[0] / 2, 0x00ffcc, 0x334455);
     gridHelper.position.y = 0.01;
     this.scene.add(gridHelper);
+    this.meshes.push(gridHelper);
   }
 
   createPlatforms() {
@@ -49,38 +75,15 @@ export class World {
       roughness: 0.6
     });
 
-    const platforms = [
-      { pos: [0, 5, 0], size: [12, 1, 12] },
-      { pos: [0, 10, 0], size: [6, 1, 6] },
-      { pos: [25, 3, 25], size: [10, 1, 10] },
-      { pos: [-25, 3, 25], size: [10, 1, 10] },
-      { pos: [25, 3, -25], size: [10, 1, 10] },
-      { pos: [-25, 3, -25], size: [10, 1, 10] },
-      { pos: [25, 6, 25], size: [5, 1, 5] },
-      { pos: [-25, 6, -25], size: [5, 1, 5] },
-      { pos: [0, 3, 30], size: [8, 1, 8] },
-      { pos: [0, 3, -30], size: [8, 1, 8] },
-      { pos: [30, 3, 0], size: [8, 1, 8] },
-      { pos: [-30, 3, 0], size: [8, 1, 8] },
-      { pos: [50, 3, 50], size: [12, 1, 12] },
-      { pos: [-50, 3, 50], size: [12, 1, 12] },
-      { pos: [50, 3, -50], size: [12, 1, 12] },
-      { pos: [-50, 3, -50], size: [12, 1, 12] },
-      { pos: [60, 5, 0], size: [10, 1, 10] },
-      { pos: [-60, 5, 0], size: [10, 1, 10] },
-      { pos: [0, 5, 60], size: [10, 1, 10] },
-      { pos: [0, 5, -55], size: [10, 1, 10] },
-      { pos: [50, 7, 50], size: [6, 1, 6] },
-      { pos: [-50, 7, -50], size: [6, 1, 6] },
-    ];
-
-    platforms.forEach(p => {
+    this.config.platforms.forEach(p => {
       const geom = new THREE.BoxGeometry(...p.size);
       const mesh = new THREE.Mesh(geom, platformMat);
       mesh.position.set(...p.pos);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
+      this.meshes.push(mesh);
       this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
     });
   }
@@ -92,31 +95,15 @@ export class World {
       roughness: 0.6
     });
 
-    const walls = [
-      { pos: [10, 2, 10], size: [1, 4, 6] },
-      { pos: [-10, 2, 10], size: [1, 4, 6] },
-      { pos: [10, 2, -10], size: [1, 4, 6] },
-      { pos: [-10, 2, -10], size: [1, 4, 6] },
-      { pos: [20, 1.5, 0], size: [1, 3, 10] },
-      { pos: [-20, 1.5, 0], size: [1, 3, 10] },
-      { pos: [0, 1.5, 20], size: [10, 3, 1] },
-      { pos: [0, 1.5, -20], size: [10, 3, 1] },
-      { pos: [45, 2.5, 45], size: [1, 5, 8] },
-      { pos: [-45, 2.5, 45], size: [1, 5, 8] },
-      { pos: [45, 2.5, -45], size: [1, 5, 8] },
-      { pos: [-45, 2.5, -45], size: [1, 5, 8] },
-      { pos: [55, 1.5, 0], size: [1, 3, 12] },
-      { pos: [-55, 1.5, 0], size: [1, 3, 12] },
-      { pos: [0, 1.5, 55], size: [12, 3, 1] },
-    ];
-
-    walls.forEach(w => {
+    this.config.walls.forEach(w => {
       const geom = new THREE.BoxGeometry(...w.size);
       const mesh = new THREE.Mesh(geom, wallMat);
       mesh.position.set(...w.pos);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
+      this.meshes.push(mesh);
       this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
     });
   }
@@ -128,32 +115,25 @@ export class World {
       roughness: 0.5
     });
 
-    const towers = [
-      { pos: [40, 4, 40], size: [4, 8, 4] },
-      { pos: [-40, 4, 40], size: [4, 8, 4] },
-      { pos: [40, 4, -40], size: [4, 8, 4] },
-      { pos: [-40, 4, -40], size: [4, 8, 4] },
-      { pos: [70, 5, 70], size: [5, 10, 5] },
-      { pos: [-70, 5, 70], size: [5, 10, 5] },
-      { pos: [70, 5, -70], size: [5, 10, 5] },
-      { pos: [-70, 5, -70], size: [5, 10, 5] },
-    ];
-
-    towers.forEach(t => {
+    this.config.towers.forEach(t => {
       const geom = new THREE.BoxGeometry(...t.size);
       const mesh = new THREE.Mesh(geom, towerMat);
       mesh.position.set(...t.pos);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
+      this.meshes.push(mesh);
       this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
 
-      const topGeom = new THREE.BoxGeometry(6, 1, 6);
+      const topGeom = new THREE.BoxGeometry(t.size[0] + 2, 1, t.size[2] + 2);
       const top = new THREE.Mesh(topGeom, towerMat);
-      top.position.set(t.pos[0], 8.5, t.pos[2]);
+      top.position.set(t.pos[0], t.pos[1] + t.size[1] / 2 + 0.5, t.pos[2]);
+      top.updateMatrixWorld(true);
       top.castShadow = true;
       top.receiveShadow = true;
       this.scene.add(top);
+      this.meshes.push(top);
       this.colliders.push({ mesh: top, box: new THREE.Box3().setFromObject(top) });
     });
   }
@@ -165,32 +145,22 @@ export class World {
       roughness: 0.7
     });
 
-    const ramps = [
-      { pos: [6, 2.5, 0], rot: [0, 0, -0.4], size: [8, 0.5, 4] },
-      { pos: [-6, 2.5, 0], rot: [0, 0, 0.4], size: [8, 0.5, 4] },
-      { pos: [0, 2.5, 6], rot: [0.4, 0, 0], size: [4, 0.5, 8] },
-      { pos: [0, 2.5, -6], rot: [-0.4, 0, 0], size: [4, 0.5, 8] },
-      { pos: [50, 1.5, 44], rot: [0.3, 0, 0], size: [6, 0.5, 6] },
-      { pos: [-50, 1.5, 44], rot: [0.3, 0, 0], size: [6, 0.5, 6] },
-      { pos: [50, 1.5, -44], rot: [-0.3, 0, 0], size: [6, 0.5, 6] },
-      { pos: [-50, 1.5, -44], rot: [-0.3, 0, 0], size: [6, 0.5, 6] },
-      { pos: [66, 2.5, 0], rot: [0, 0, -0.35], size: [6, 0.5, 4] },
-      { pos: [-66, 2.5, 0], rot: [0, 0, 0.35], size: [6, 0.5, 4] },
-    ];
-
-    ramps.forEach(r => {
+    this.config.ramps.forEach(r => {
       const geom = new THREE.BoxGeometry(...r.size);
       const mesh = new THREE.Mesh(geom, rampMat);
       mesh.position.set(...r.pos);
-      mesh.rotation.set(...r.rot);
+      if (r.rot) mesh.rotation.set(...r.rot);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
+      this.meshes.push(mesh);
+      // Ramps are usually for movement, but let's add them to colliders if they are big enough
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
     });
   }
 
   createWallrideStructures() {
-    // Material for wallride-friendly surfaces (cyan accent)
     const wallrideMat = new THREE.MeshStandardMaterial({
       color: 0x3a4a5a,
       emissive: 0x00ffcc,
@@ -207,279 +177,121 @@ export class World {
       roughness: 0.3
     });
 
-    // === WALLRIDE CORRIDOR 1 (East side) ===
-    // Two parallel tall walls for chaining wallrides
-    const corridor1Walls = [
-      { pos: [35, 5, 15], size: [1, 10, 20] },
-      { pos: [42, 5, 15], size: [1, 10, 20] }
-    ];
-    corridor1Walls.forEach(w => {
+    this.config.wallrides.forEach(w => {
       const geom = new THREE.BoxGeometry(...w.size);
       const mesh = new THREE.Mesh(geom, wallrideMat);
       mesh.position.set(...w.pos);
       mesh.castShadow = true;
+      mesh.updateMatrixWorld(true);
       this.scene.add(mesh);
+      this.meshes.push(mesh);
       this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
 
-      // Accent stripe
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.3, w.size[2]),
-        accentMat
-      );
-      stripe.position.set(w.pos[0] + (w.size[0] > 1 ? 0 : 0.5), 3, w.pos[2]);
-      this.scene.add(stripe);
-    });
-
-    // Reward platform at the end (high, only reachable by wallride)
-    const corridor1Platform = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 1, 6),
-      wallrideMat
-    );
-    corridor1Platform.position.set(38.5, 9, 28);
-    corridor1Platform.castShadow = true;
-    this.scene.add(corridor1Platform);
-    this.colliders.push({ mesh: corridor1Platform, box: new THREE.Box3().setFromObject(corridor1Platform) });
-
-    // === WALLRIDE CORRIDOR 2 (West side, mirrored) ===
-    const corridor2Walls = [
-      { pos: [-35, 5, -15], size: [1, 10, 20] },
-      { pos: [-42, 5, -15], size: [1, 10, 20] }
-    ];
-    corridor2Walls.forEach(w => {
-      const geom = new THREE.BoxGeometry(...w.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...w.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.3, w.size[2]),
-        accentMat
-      );
-      stripe.position.set(w.pos[0] - 0.5, 3, w.pos[2]);
-      this.scene.add(stripe);
-    });
-
-    const corridor2Platform = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 1, 6),
-      wallrideMat
-    );
-    corridor2Platform.position.set(-38.5, 9, -28);
-    corridor2Platform.castShadow = true;
-    this.scene.add(corridor2Platform);
-    this.colliders.push({ mesh: corridor2Platform, box: new THREE.Box3().setFromObject(corridor2Platform) });
-
-    // === VERTICAL PILLARS (for spiral wallrides) ===
-    const pillars = [
-      { pos: [15, 7, 40], size: [3, 14, 3] },
-      { pos: [-15, 7, -40], size: [3, 14, 3] },
-      { pos: [60, 6, 30], size: [2.5, 12, 2.5] },
-      { pos: [-60, 6, -30], size: [2.5, 12, 2.5] }
-    ];
-
-    pillars.forEach(p => {
-      const geom = new THREE.BoxGeometry(...p.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...p.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-
-      // Top platform
-      const top = new THREE.Mesh(
-        new THREE.BoxGeometry(p.size[0] + 2, 0.5, p.size[2] + 2),
-        wallrideMat
-      );
-      top.position.set(p.pos[0], p.pos[1] + p.size[1] / 2 + 0.25, p.pos[2]);
-      this.scene.add(top);
-      this.colliders.push({ mesh: top, box: new THREE.Box3().setFromObject(top) });
-
-      // Accent rings
-      for (let i = 0; i < 3; i++) {
-        const ring = new THREE.Mesh(
-          new THREE.BoxGeometry(p.size[0] + 0.2, 0.2, p.size[2] + 0.2),
-          accentMat
-        );
-        ring.position.set(p.pos[0], p.pos[1] - p.size[1] / 2 + 3 + i * 4, p.pos[2]);
-        this.scene.add(ring);
-      }
-    });
-
-    // === WALL GAP CHALLENGE (jump between walls) ===
-    const gapChallenge = [
-      { pos: [0, 6, 45], size: [1, 12, 8] },
-      { pos: [6, 6, 45], size: [1, 12, 8] },
-      { pos: [12, 6, 45], size: [1, 12, 8] }
-    ];
-
-    gapChallenge.forEach((w, i) => {
-      const geom = new THREE.BoxGeometry(...w.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...w.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-
-      // Number indicator
-      const canvas = document.createElement('canvas');
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#00ffcc';
-      ctx.font = 'bold 48px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText((i + 1).toString(), 32, 48);
-      const texture = new THREE.CanvasTexture(canvas);
-      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-      label.position.set(w.pos[0], w.pos[1] + 4, w.pos[2] + 4.5);
-      label.scale.set(2, 2, 1);
-      this.scene.add(label);
-    });
-
-    // Final platform for gap challenge
-    const gapPlatform = new THREE.Mesh(
-      new THREE.BoxGeometry(6, 1, 6),
-      wallrideMat
-    );
-    gapPlatform.position.set(18, 11, 45);
-    gapPlatform.castShadow = true;
-    this.scene.add(gapPlatform);
-    this.colliders.push({ mesh: gapPlatform, box: new THREE.Box3().setFromObject(gapPlatform) });
-
-    // === L-SHAPED WALLRIDE CORNER ===
-    const cornerWalls = [
-      { pos: [-15, 5, 50], size: [1, 10, 15] },
-      { pos: [-22, 5, 57], size: [15, 10, 1] }
-    ];
-
-    cornerWalls.forEach(w => {
-      const geom = new THREE.BoxGeometry(...w.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...w.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-    });
-
-    // Corner platform (reward)
-    const cornerPlatform = new THREE.Mesh(
-      new THREE.BoxGeometry(5, 1, 5),
-      wallrideMat
-    );
-    cornerPlatform.position.set(-28, 9, 57);
-    cornerPlatform.castShadow = true;
-    this.scene.add(cornerPlatform);
-    this.colliders.push({ mesh: cornerPlatform, box: new THREE.Box3().setFromObject(cornerPlatform) });
-
-    // === ASCENDING WALL STAIRCASE ===
-    const stairWalls = [
-      { pos: [55, 3, -15], size: [1, 6, 8], height: 3 },
-      { pos: [55, 5, -25], size: [1, 6, 8], height: 5 },
-      { pos: [55, 7, -35], size: [1, 6, 8], height: 7 },
-      { pos: [55, 9, -45], size: [1, 6, 8], height: 9 }
-    ];
-
-    stairWalls.forEach((w, i) => {
-      const geom = new THREE.BoxGeometry(...w.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...w.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-
-      // Arrow indicator pointing up
-      const arrow = new THREE.Mesh(
-        new THREE.ConeGeometry(0.3, 0.8, 4),
-        accentMat
-      );
-      arrow.position.set(w.pos[0] + 0.6, w.pos[1], w.pos[2]);
-      arrow.rotation.z = -Math.PI / 2;
-      this.scene.add(arrow);
-    });
-
-    // Top reward platform
-    const stairPlatform = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 1, 8),
-      wallrideMat
-    );
-    stairPlatform.position.set(60, 13, -50);
-    stairPlatform.castShadow = true;
-    this.scene.add(stairPlatform);
-    this.colliders.push({ mesh: stairPlatform, box: new THREE.Box3().setFromObject(stairPlatform) });
-
-    // === CENTRAL ARENA PILLARS (for combat wallrides) ===
-    const arenaPillars = [
-      { pos: [8, 4, 0], size: [2, 8, 2] },
-      { pos: [-8, 4, 0], size: [2, 8, 2] },
-      { pos: [0, 4, 8], size: [2, 8, 2] },
-      { pos: [0, 4, -8], size: [2, 8, 2] }
-    ];
-
-    arenaPillars.forEach(p => {
-      const geom = new THREE.BoxGeometry(...p.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...p.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-
-      // Glowing top accent
-      const topAccent = new THREE.Mesh(
-        new THREE.BoxGeometry(p.size[0] + 0.2, 0.3, p.size[2] + 0.2),
-        accentMat
-      );
-      topAccent.position.set(p.pos[0], p.pos[1] + p.size[1] / 2 - 0.15, p.pos[2]);
-      this.scene.add(topAccent);
-    });
-
-    // === HALFPIPE WALLS (for back-and-forth wallrides) ===
-    const halfpipeWalls = [
-      { pos: [-55, 5, 20], size: [1, 10, 25] },
-      { pos: [-65, 5, 20], size: [1, 10, 25] }
-    ];
-
-    halfpipeWalls.forEach(w => {
-      const geom = new THREE.BoxGeometry(...w.size);
-      const mesh = new THREE.Mesh(geom, wallrideMat);
-      mesh.position.set(...w.pos);
-      mesh.castShadow = true;
-      this.scene.add(mesh);
-      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
-
-      // Multiple accent stripes
-      for (let i = 0; i < 4; i++) {
+      if (w.stripe) {
         const stripe = new THREE.Mesh(
-          new THREE.BoxGeometry(0.1, 0.2, w.size[2]),
+          new THREE.BoxGeometry(w.size[0] + 0.1, 0.3, w.size[2]),
           accentMat
         );
-        stripe.position.set(
-          w.pos[0] + (w.pos[0] < -60 ? -0.55 : 0.55),
-          1 + i * 2.5,
-          w.pos[2]
-        );
+        stripe.position.set(w.pos[0], w.pos[1], w.pos[2]);
         this.scene.add(stripe);
+        this.meshes.push(stripe);
+      }
+
+      if (w.multiStripe) {
+        for (let i = 0; i < 4; i++) {
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(w.size[0] + 0.1, 0.2, w.size[2]),
+            accentMat
+          );
+          stripe.position.set(w.pos[0], w.pos[1] - w.size[1] / 2 + (i + 1) * (w.size[1] / 5), w.pos[2]);
+          this.scene.add(stripe);
+          this.meshes.push(stripe);
+        }
+      }
+
+      if (w.topAccent) {
+        const topAccent = new THREE.Mesh(
+          new THREE.BoxGeometry(w.size[0] + 0.2, 0.3, w.size[2] + 0.2),
+          accentMat
+        );
+        topAccent.position.set(w.pos[0], w.pos[1] + w.size[1] / 2 - 0.15, w.pos[2]);
+        this.scene.add(topAccent);
+        this.meshes.push(topAccent);
+      }
+
+      if (w.label) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#00ffcc';
+        ctx.font = 'bold 48px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(w.label, 32, 48);
+        const texture = new THREE.CanvasTexture(canvas);
+        const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+        label.position.set(w.pos[0], w.pos[1] + w.size[1] / 2 - 1, w.pos[2] + w.size[2] / 2 + 0.5);
+        label.scale.set(2, 2, 1);
+        this.scene.add(label);
+        this.meshes.push(label);
+      }
+
+      if (w.arrow) {
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 4), accentMat);
+        arrow.position.set(w.pos[0] + w.size[0] / 2 + 0.1, w.pos[1], w.pos[2]);
+        arrow.rotation.z = -Math.PI / 2;
+        this.scene.add(arrow);
+        this.meshes.push(arrow);
       }
     });
 
-    // Halfpipe entrance ramp
-    const halfpipeRamp = new THREE.Mesh(
-      new THREE.BoxGeometry(12, 0.5, 8),
-      wallrideMat
-    );
-    halfpipeRamp.position.set(-60, 1.5, 5);
-    halfpipeRamp.rotation.x = 0.25;
-    this.scene.add(halfpipeRamp);
+    if (this.config.wallridePlatforms) {
+      this.config.wallridePlatforms.forEach(p => {
+        const geom = new THREE.BoxGeometry(...p.size);
+        const mesh = new THREE.Mesh(geom, wallrideMat);
+        mesh.position.set(...p.pos);
+        mesh.castShadow = true;
+        mesh.updateMatrixWorld(true);
+        this.scene.add(mesh);
+        this.meshes.push(mesh);
+        this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+      });
+    }
 
-    // Halfpipe top platform
-    const halfpipeTop = new THREE.Mesh(
-      new THREE.BoxGeometry(12, 1, 6),
-      wallrideMat
-    );
-    halfpipeTop.position.set(-60, 9, 35);
-    halfpipeTop.castShadow = true;
-    this.scene.add(halfpipeTop);
-    this.colliders.push({ mesh: halfpipeTop, box: new THREE.Box3().setFromObject(halfpipeTop) });
+    if (this.config.pillars) {
+      this.config.pillars.forEach(p => {
+        const geom = new THREE.BoxGeometry(...p.size);
+        const mesh = new THREE.Mesh(geom, wallrideMat);
+        mesh.position.set(...p.pos);
+        mesh.updateMatrixWorld(true);
+        this.scene.add(mesh);
+        this.meshes.push(mesh);
+        this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+        if (p.top) {
+          const top = new THREE.Mesh(
+            new THREE.BoxGeometry(p.size[0] + 2, 0.5, p.size[2] + 2),
+            wallrideMat
+          );
+          top.position.set(p.pos[0], p.pos[1] + p.size[1] / 2 + 0.25, p.pos[2]);
+          top.updateMatrixWorld(true);
+          this.scene.add(top);
+          this.meshes.push(top);
+          this.colliders.push({ mesh: top, box: new THREE.Box3().setFromObject(top) });
+        }
+
+        if (p.rings) {
+          for (let i = 0; i < p.rings; i++) {
+            const ring = new THREE.Mesh(
+              new THREE.BoxGeometry(p.size[0] + 0.2, 0.2, p.size[2] + 0.2),
+              accentMat
+            );
+            ring.position.set(p.pos[0], p.pos[1] - p.size[1] / 2 + 3 + i * 4, p.pos[2]);
+            this.scene.add(ring);
+            this.meshes.push(ring);
+          }
+        }
+      });
+    }
   }
 
   createDecorations() {
@@ -491,36 +303,26 @@ export class World {
       roughness: 0.2
     });
 
-    const decorPositions = [
-      [15, 0.25, 15], [-15, 0.25, 15], [15, 0.25, -15], [-15, 0.25, -15],
-      [35, 0.25, 0], [-35, 0.25, 0], [0, 0.25, 35], [0, 0.25, -35],
-      [55, 0.25, 55], [-55, 0.25, 55], [55, 0.25, -55], [-55, 0.25, -55],
-      [70, 0.25, 0], [-70, 0.25, 0], [0, 0.25, 70], [0, 0.25, -55]
-    ];
-
-    const sharedGeom = new THREE.BoxGeometry(0.5, 0.5, 0.5);
-    decorPositions.forEach((pos, i) => {
+    this.config.decorations.positions.forEach((pos, i) => {
+      const sharedGeom = new THREE.BoxGeometry(0.5, 0.5, 0.5);
       const mesh = new THREE.Mesh(sharedGeom, glowMat);
       mesh.position.set(...pos);
       this.scene.add(mesh);
+      this.meshes.push(mesh);
 
-      if (i % 6 === 0) { // Reduced light frequency from % 3 to % 6
+      if (i % 6 === 0) {
         const light = new THREE.PointLight(0x00ffcc, 6, 15);
         light.position.set(pos[0], pos[1] + 1, pos[2]);
         this.scene.add(light);
+        this.meshes.push(light);
       }
     });
 
-    const areaLights = [
-      { pos: [0, 18, 0], color: 0xffffff, intensity: 20, distance: 80 },
-      { pos: [50, 15, 50], color: 0x88aaff, intensity: 15, distance: 60 },
-      { pos: [-50, 15, -50], color: 0xffaa88, intensity: 15, distance: 60 },
-    ];
-
-    areaLights.forEach(l => {
+    this.config.decorations.lights.forEach(l => {
       const light = new THREE.PointLight(l.color, l.intensity, l.distance);
       light.position.set(...l.pos);
       this.scene.add(light);
+      this.meshes.push(light);
     });
   }
 
@@ -543,6 +345,7 @@ export class World {
       mesh.position.set(zone.x, zone.y, zone.z);
       mesh.receiveShadow = true;
       this.scene.add(mesh);
+      this.meshes.push(mesh);
       this.jumpPadMeshes.push(mesh);
 
       const ringGeom = new THREE.RingGeometry(zone.radius - 0.2, zone.radius, 32);
@@ -556,6 +359,7 @@ export class World {
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(zone.x, zone.y + 0.2, zone.z);
       this.scene.add(ring);
+      this.meshes.push(ring);
       this.jumpPadMeshes.push(ring);
 
       // REMOVED PointLight from jump zones for performance
@@ -575,6 +379,7 @@ export class World {
     shopGround.position.set(zone.x, zone.y - 1, zone.z);
     shopGround.receiveShadow = true;
     this.scene.add(shopGround);
+    this.meshes.push(shopGround);
     this.colliders.push({ mesh: shopGround, box: new THREE.Box3().setFromObject(shopGround) });
 
     this.shopGroundY = zone.y;
@@ -592,6 +397,7 @@ export class World {
     const floor = new THREE.Mesh(floorGeom, floorMat);
     floor.position.set(zone.x, zone.y + 0.1, zone.z);
     this.scene.add(floor);
+    this.meshes.push(floor);
     this.shopMeshes.push(floor);
 
     const pillarMat = new THREE.MeshStandardMaterial({
@@ -611,6 +417,7 @@ export class World {
       pillar.position.set(px, zone.y + 3, pz);
       pillar.castShadow = true;
       this.scene.add(pillar);
+      this.meshes.push(pillar);
       this.shopMeshes.push(pillar);
     }
 
@@ -627,11 +434,13 @@ export class World {
     const roof = new THREE.Mesh(roofGeom, roofMat);
     roof.position.set(zone.x, zone.y + 8, zone.z);
     this.scene.add(roof);
+    this.meshes.push(roof);
     this.shopMeshes.push(roof);
 
     const shopLight = new THREE.PointLight(0x44ffaa, 15, 30);
     shopLight.position.set(zone.x, zone.y + 5, zone.z);
     this.scene.add(shopLight);
+    this.meshes.push(shopLight);
 
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -650,6 +459,7 @@ export class World {
     sign.scale.set(8, 2, 1);
     sign.position.set(zone.x, zone.y + 10, zone.z);
     this.scene.add(sign);
+    this.meshes.push(sign);
     this.shopMeshes.push(sign);
 
     const borderMat = new THREE.MeshStandardMaterial({
@@ -666,6 +476,7 @@ export class World {
       const border = new THREE.Mesh(borderGeom, borderMat);
       border.position.set(b.x, zone.y + 1, b.z);
       this.scene.add(border);
+      this.meshes.push(border);
     });
     const sideBorderGeom = new THREE.BoxGeometry(1, 2, 30);
     const sideBorders = [
@@ -676,6 +487,7 @@ export class World {
       const border = new THREE.Mesh(sideBorderGeom, borderMat);
       border.position.set(b.x, zone.y + 1, b.z);
       this.scene.add(border);
+      this.meshes.push(border);
     });
   }
 
@@ -699,6 +511,7 @@ export class World {
       const pad = new THREE.Mesh(padGeom, padMat);
       pad.position.set(tp.x, tp.y, tp.z);
       this.scene.add(pad);
+      this.meshes.push(pad);
       this.teleporterMeshes.push(pad);
 
       const ringGeom = new THREE.RingGeometry(tp.radius - 0.3, tp.radius, 32);
@@ -712,6 +525,7 @@ export class World {
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(tp.x, tp.y + 0.2, tp.z);
       this.scene.add(ring);
+      this.meshes.push(ring);
       this.teleporterMeshes.push(ring);
 
       const portalGeom = new THREE.CylinderGeometry(tp.radius * 0.8, tp.radius * 0.8, 3, 16, 1, true);
@@ -724,11 +538,13 @@ export class World {
       const portal = new THREE.Mesh(portalGeom, portalMat);
       portal.position.set(tp.x, tp.y + 1.5, tp.z);
       this.scene.add(portal);
+      this.meshes.push(portal);
       this.teleporterMeshes.push(portal);
 
       const light = new THREE.PointLight(color, 5, 10);
       light.position.set(tp.x, tp.y + 2, tp.z);
       this.scene.add(light);
+      this.meshes.push(light);
 
       const labelText = isToShop ? 'SHOP' : 'ARENA';
       const canvas = document.createElement('canvas');
@@ -746,6 +562,7 @@ export class World {
       label.scale.set(2, 1, 1);
       label.position.set(tp.x, tp.y + 3.5, tp.z);
       this.scene.add(label);
+      this.meshes.push(label);
       this.teleporterMeshes.push(label);
     });
   }
@@ -827,7 +644,8 @@ export class World {
       const inY = overlapY > 0;
 
       if (inX && inZ) {
-        if (feetY <= box.max.y + 0.2 && feetY >= box.max.y - 0.5) {
+        // More generous grounding check (0.4 units instead of 0.2)
+        if (feetY <= box.max.y + 0.4 && feetY >= box.max.y - 0.6) {
           result.grounded = true;
           result.groundY = Math.max(result.groundY, box.max.y);
         }
@@ -843,7 +661,11 @@ export class World {
       }
     }
 
-    if (feetY <= 0.1 && position.x > -80 && position.x < 80 && position.z > -80 && position.z < 80) {
+    const groundHalfWidth = this.config.ground.size[0] / 2;
+    const groundHalfDepth = this.config.ground.size[2] / 2;
+
+    if (feetY <= 0.1 && position.x > -groundHalfWidth && position.x < groundHalfWidth &&
+      position.z > -groundHalfDepth && position.z < groundHalfDepth) {
       result.grounded = true;
       result.groundY = Math.max(result.groundY, 0);
     }

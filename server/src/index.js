@@ -1,7 +1,10 @@
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { GameState } from './GameState.js';
-import { WEAPONS, SPAWN_POINTS, JUMP_ZONES, SHOP_ZONE, SHOP_ITEMS, WEAPON_RARITIES, TELEPORTERS, HEALTH_PICKUPS } from './constants.js';
+import { WEAPONS, MAPS, SHOP_ITEMS, WEAPON_RARITIES } from './constants.js';
+
+let currentMapId = 'arena_1';
+let currentMap = MAPS[currentMapId];
 
 const PORT = 3001;
 const ADMIN_KEY = process.env.ADMIN_KEY || 'mmofps-admin-2026';
@@ -18,7 +21,7 @@ let roundState = {
 function updateRoundTimer() {
   if (roundState.phase === 'playing') {
     roundState.timeRemaining--;
-    
+
     if (roundState.timeRemaining <= 0) {
       endRound();
     } else {
@@ -26,12 +29,12 @@ function updateRoundTimer() {
     }
   } else if (roundState.phase === 'intermission') {
     roundState.intermissionTime--;
-    
-    io.emit('roundTimer', { 
-      timeRemaining: roundState.intermissionTime, 
-      phase: 'intermission' 
+
+    io.emit('roundTimer', {
+      timeRemaining: roundState.intermissionTime,
+      phase: 'intermission'
     });
-    
+
     if (roundState.intermissionTime <= 0) {
       startNewRound();
     }
@@ -40,7 +43,7 @@ function updateRoundTimer() {
 
 function endRound() {
   roundState.phase = 'ended';
-  
+
   const players = gameState.getPlayers();
   const rankings = Object.values(players)
     .map(p => ({
@@ -52,9 +55,9 @@ function endRound() {
       score: p.kills * 100 + p.headshots * 50 - p.deaths * 25
     }))
     .sort((a, b) => b.score - a.score);
-  
+
   io.emit('roundEnd', { rankings });
-  
+
   roundState.phase = 'intermission';
   roundState.intermissionTime = INTERMISSION_DURATION;
 }
@@ -62,7 +65,7 @@ function endRound() {
 function startNewRound() {
   roundState.phase = 'playing';
   roundState.timeRemaining = ROUND_DURATION;
-  
+
   const players = gameState.getPlayers();
   Object.values(players).forEach(player => {
     player.kills = 0;
@@ -86,16 +89,16 @@ function startNewRound() {
       { type: 'raygun', rarity: 'common' },
       { type: 'katana', rarity: 'common' }
     ];
-    
-    const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+
+    const spawnPoint = currentMap.SPAWN_POINTS[Math.floor(Math.random() * currentMap.SPAWN_POINTS.length)];
     player.position = { ...spawnPoint };
   });
-  
-  io.emit('roundStart', { 
+
+  io.emit('roundStart', {
     timeRemaining: ROUND_DURATION,
     players: gameState.getPlayers()
   });
-  
+
   io.emit('scoreUpdate', getScoreboard());
 }
 
@@ -103,51 +106,51 @@ setInterval(updateRoundTimer, 1000);
 
 const httpServer = createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
-  
+
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Key');
-  
+
   if (req.method === 'OPTIONS') {
     res.writeHead(200);
     res.end();
     return;
   }
-  
+
   const adminKey = req.headers['x-admin-key'];
-  
+
   if (url.pathname === '/admin/spawn-boss' && req.method === 'POST') {
     if (adminKey !== ADMIN_KEY) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
-    
+
     if (worldBoss && worldBoss.health > 0) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Boss already active' }));
       return;
     }
-    
+
     forceSpawnBoss();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ success: true, message: 'World Boss spawned' }));
     return;
   }
-  
+
   if (url.pathname === '/admin/kill-boss' && req.method === 'POST') {
     if (adminKey !== ADMIN_KEY) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
-    
+
     if (!worldBoss) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'No boss active' }));
       return;
     }
-    
+
     io.emit('bossDeath', { killerId: 'admin', killerName: 'ADMIN' });
     worldBoss = null;
     bossSpawnTimer = BOSS_SPAWN_INTERVAL;
@@ -155,14 +158,14 @@ const httpServer = createServer((req, res) => {
     res.end(JSON.stringify({ success: true, message: 'Boss killed' }));
     return;
   }
-  
+
   if (url.pathname === '/admin/message' && req.method === 'POST') {
     if (adminKey !== ADMIN_KEY) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
-    
+
     let body = '';
     req.on('data', chunk => body += chunk);
     req.on('end', () => {
@@ -173,7 +176,7 @@ const httpServer = createServer((req, res) => {
           res.end(JSON.stringify({ error: 'Message required' }));
           return;
         }
-        
+
         io.emit('adminMessage', { message, type: type || 'info' });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true, message: 'Message sent' }));
@@ -184,14 +187,14 @@ const httpServer = createServer((req, res) => {
     });
     return;
   }
-  
+
   if (url.pathname === '/admin/status' && req.method === 'GET') {
     if (adminKey !== ADMIN_KEY) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'Unauthorized' }));
       return;
     }
-    
+
     const players = gameState.getPlayers();
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
@@ -203,13 +206,42 @@ const httpServer = createServer((req, res) => {
     }));
     return;
   }
-  
+
+  if (url.pathname === '/admin/switch-map' && req.method === 'POST') {
+    if (adminKey !== ADMIN_KEY) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Unauthorized' }));
+      return;
+    }
+
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      try {
+        const { mapId } = JSON.parse(body);
+        if (!MAPS[mapId]) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Invalid Map ID' }));
+          return;
+        }
+
+        switchMap(mapId);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: `Switched to ${mapId}` }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid JSON' }));
+      }
+    });
+    return;
+  }
+
   if (url.pathname === '/admin') {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end(getAdminPanel());
     return;
   }
-  
+
   res.writeHead(404, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ error: 'Not found' }));
 });
@@ -341,6 +373,15 @@ function getAdminPanel() {
   </div>
   
   <div class="panel">
+    <h2>MAP CONTROL</h2>
+    <select id="map-select">
+      <option value="arena_1">Arena 1: Hyper-Arena</option>
+      <option value="arena_2">Arena 2: Neo-Citadel</option>
+    </select>
+    <button onclick="switchMap()">SWITCH MAP</button>
+  </div>
+  
+  <div class="panel">
     <h2>BOSS CONTROL</h2>
     <button onclick="spawnBoss()">SPAWN BOSS</button>
     <button class="danger" onclick="killBoss()">KILL BOSS</button>
@@ -410,6 +451,13 @@ function getAdminPanel() {
       document.getElementById('msg-text').value = '';
     }
     
+    async function switchMap() {
+      const mapId = document.getElementById('map-select').value;
+      const r = await api('/switch-map', 'POST', { mapId });
+      log(r.message || r.error, r.success ? 'success' : 'error');
+      refreshStatus();
+    }
+    
     refreshStatus();
     setInterval(refreshStatus, 2000);
   </script>
@@ -427,6 +475,32 @@ const gameState = new GameState();
 const monsters = new Map();
 let monsterIdCounter = 0;
 
+function switchMap(mapId) {
+  currentMapId = mapId;
+  currentMap = MAPS[mapId];
+
+  // Clear monsters and health pickups
+  monsters.clear();
+  monsterIdCounter = 0;
+  spawnMonsters();
+  initHealthPickups();
+
+  // Reset world boss and airdrops
+  worldBoss = null;
+  bossSpawnTimer = BOSS_SPAWN_INTERVAL;
+  activeAirdrop = null;
+  airdropTimer = AIRDROP_SPAWN_INTERVAL;
+
+  // Respawn all players
+  const players = gameState.getPlayers();
+  Object.values(players).forEach(player => {
+    respawnPlayer(player);
+  });
+
+  io.emit('mapChange', { mapId });
+  io.emit('adminMessage', { message: `Map changed to ${currentMapId}`, type: 'warning' });
+}
+
 let worldBoss = null;
 let bossSpawnTimer = 120;
 const BOSS_SPAWN_INTERVAL = 180;
@@ -439,23 +513,15 @@ const SPELL_DURATION = 5000;
 const SPELL_TICK_RATE = 500;
 
 function isInShopZone(position) {
-  const dx = position.x - SHOP_ZONE.x;
-  const dz = position.z - SHOP_ZONE.z;
+  const dx = position.x - currentMap.SHOP_ZONE.x;
+  const dz = position.z - currentMap.SHOP_ZONE.z;
   const dist = Math.sqrt(dx * dx + dz * dz);
-  return dist <= SHOP_ZONE.radius + 5;
+  return dist <= currentMap.SHOP_ZONE.radius + 5;
 }
 
 function spawnMonsters() {
-  const spawnPositions = [
-    { x: 35, z: 35 }, { x: -35, z: 35 }, { x: 35, z: -35 }, { x: -35, z: -35 },
-    { x: 0, z: 40 }, { x: 0, z: -40 }, { x: 40, z: 0 }, { x: -40, z: 0 },
-    { x: 20, z: 20 }, { x: -20, z: 20 }, { x: 20, z: -20 }, { x: -20, z: -20 },
-    { x: 55, z: 55 }, { x: -55, z: 55 }, { x: 55, z: -55 }, { x: -55, z: -55 },
-    { x: 0, z: 60 }, { x: 0, z: -60 }, { x: 60, z: 0 }, { x: -60, z: 0 },
-    { x: 65, z: 30 }, { x: -65, z: 30 }, { x: 65, z: -30 }, { x: -65, z: -30 },
-    { x: 30, z: 65 }, { x: -30, z: 65 }, { x: 30, z: -65 }, { x: -30, z: -65 }
-  ];
-  
+  const spawnPositions = currentMap.MONSTER_SPAWNS;
+
   spawnPositions.forEach(pos => {
     const id = `monster_${monsterIdCounter++}`;
     monsters.set(id, {
@@ -481,55 +547,55 @@ function spawnMonsters() {
 function updateMonsters() {
   const players = gameState.getPlayers();
   const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position) && !p.noMonsters);
-  
+
   monsters.forEach(monster => {
     if (monster.health <= 0) return;
-    
+
     let nearestPlayer = null;
     let nearestDist = 15;
-    
+
     playerList.forEach(player => {
       const dx = player.position.x - monster.position.x;
       const dy = player.position.y - monster.position.y;
       const dz = player.position.z - monster.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      
+
       if (dist < nearestDist && Math.abs(dy) < 3) {
         nearestDist = dist;
         nearestPlayer = player;
       }
     });
-    
+
     if (nearestPlayer) {
       monster.state = 'chase';
       monster.target = nearestPlayer.id;
-      
+
       const dx = nearestPlayer.position.x - monster.position.x;
       const dz = nearestPlayer.position.z - monster.position.z;
       monster.rotation = Math.atan2(dx, dz);
-      
+
       const dy = nearestPlayer.position.y - monster.position.y;
       const canAttack = nearestDist <= 2.5 && Math.abs(dy) < 2;
-      
+
       monster.strafeTimer = (monster.strafeTimer || 0) + 0.016;
       monster.lungeTimer = (monster.lungeTimer || 0) + 0.016;
-      
+
       if (monster.strafeTimer > 0.8 + Math.random() * 0.5) {
         monster.strafeTimer = 0;
         monster.strafeDir = -monster.strafeDir;
       }
-      
+
       if (nearestDist > 2.5) {
         let speed = monster.speed * 0.016;
-        
+
         if (monster.lungeTimer > 2 + Math.random() * 2 && nearestDist < 8) {
           speed *= 2.5;
           monster.lungeTimer = 0;
         }
-        
+
         monster.position.x += Math.sin(monster.rotation) * speed;
         monster.position.z += Math.cos(monster.rotation) * speed;
-        
+
         if (nearestDist < 10) {
           const strafeSpeed = speed * 0.4 * monster.strafeDir;
           monster.position.x += Math.cos(monster.rotation) * strafeSpeed;
@@ -550,7 +616,7 @@ function updateMonsters() {
             isHeadshot: false,
             hitType: 'melee'
           });
-          
+
           if (nearestPlayer.health <= 0) {
             nearestPlayer.isAlive = false;
             nearestPlayer.deaths++;
@@ -568,16 +634,16 @@ function updateMonsters() {
     } else {
       monster.state = 'patrol';
       monster.target = null;
-      
+
       monster.patrolAngle += 0.02 + Math.sin(Date.now() * 0.001) * 0.01;
       const patrolRadius = 6 + Math.sin(Date.now() * 0.0005) * 3;
       const targetX = monster.patrolCenter.x + Math.cos(monster.patrolAngle) * patrolRadius;
       const targetZ = monster.patrolCenter.z + Math.sin(monster.patrolAngle) * patrolRadius;
-      
+
       const dx = targetX - monster.position.x;
       const dz = targetZ - monster.position.z;
       monster.rotation = Math.atan2(dx, dz);
-      
+
       const speed = monster.speed * 0.4 * 0.016;
       monster.position.x += Math.sin(monster.rotation) * speed;
       monster.position.z += Math.cos(monster.rotation) * speed;
@@ -590,7 +656,7 @@ function respawnMonster(monster) {
   monster.position.x = monster.patrolCenter.x;
   monster.position.z = monster.patrolCenter.z;
   monster.state = 'patrol';
-  
+
   const allPlayers = gameState.getPlayers();
   io.sockets.sockets.forEach((socket) => {
     const player = allPlayers[socket.id];
@@ -603,7 +669,7 @@ function respawnMonster(monster) {
 function checkAndApplyLevelUp(player, socket) {
   let leveledUp = false;
   let xpForLevel = player.level * 100;
-  
+
   // Loop to handle multiple level ups at once
   while (player.xp >= xpForLevel) {
     player.xp -= xpForLevel;
@@ -611,31 +677,31 @@ function checkAndApplyLevelUp(player, socket) {
     player.maxHealth = 100 + (player.level - 1) * 20;
     player.health = Math.min(player.health + 20, player.maxHealth);
     leveledUp = true;
-    
+
     // Recalculate XP needed for next level
     xpForLevel = player.level * 100;
   }
-  
+
   // Send level up event once with final values
   if (leveledUp) {
     if (socket) {
-      socket.emit('levelUp', { 
-        level: player.level, 
+      socket.emit('levelUp', {
+        level: player.level,
         maxHealth: player.maxHealth,
         health: player.health
       });
     } else {
       const sock = io.sockets.sockets.get(player.id);
       if (sock) {
-        sock.emit('levelUp', { 
-          level: player.level, 
+        sock.emit('levelUp', {
+          level: player.level,
           maxHealth: player.maxHealth,
           health: player.health
         });
       }
     }
   }
-  
+
   return leveledUp;
 }
 
@@ -648,7 +714,8 @@ setInterval(updateAOEZones, SPELL_TICK_RATE);
 const healthPickups = new Map();
 
 function initHealthPickups() {
-  HEALTH_PICKUPS.forEach(pickup => {
+  healthPickups.clear();
+  currentMap.HEALTH_PICKUPS.forEach(pickup => {
     healthPickups.set(pickup.id, {
       ...pickup,
       isActive: true
@@ -658,36 +725,36 @@ function initHealthPickups() {
 
 function checkHealthPickups() {
   const players = gameState.getPlayers();
-  
+
   healthPickups.forEach((pickup, id) => {
     if (!pickup.isActive) return;
-    
+
     Object.values(players).forEach(player => {
       if (!player.isAlive) return;
       if (player.health >= player.maxHealth) return;
-      
+
       const dx = player.position.x - pickup.x;
       const dy = player.position.y - pickup.y;
       const dz = player.position.z - pickup.z;
-      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-      
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
       if (dist < 2) {
         pickup.isActive = false;
-        
+
         const healAmount = Math.min(pickup.healAmount, player.maxHealth - player.health);
         player.health += healAmount;
-        
+
         const sock = io.sockets.sockets.get(player.id);
         if (sock) {
-          sock.emit('healthPickup', { 
-            pickupId: id, 
-            health: player.health, 
-            healAmount 
+          sock.emit('healthPickup', {
+            pickupId: id,
+            health: player.health,
+            healAmount
           });
         }
-        
+
         io.emit('pickupCollected', { pickupId: id });
-        
+
         setTimeout(() => {
           pickup.isActive = true;
           io.emit('pickupRespawn', { pickupId: id });
@@ -702,7 +769,7 @@ setInterval(checkHealthPickups, 100);
 
 // Airdrop system
 const LEGENDARY_WEAPONS = [
-  'pistol_legendary', 'smg_legendary', 'sniper_legendary', 
+  'pistol_legendary', 'smg_legendary', 'sniper_legendary',
   'shotgun_legendary', 'rocket_legendary'
 ];
 const AIRDROP_SPAWN_INTERVAL = 120; // 2 minutes
@@ -716,13 +783,13 @@ let airdropTimer = 60; // First airdrop after 1 minute
 
 function updateAirdropTimer() {
   if (activeAirdrop) return;
-  
+
   airdropTimer--;
-  
+
   if (airdropTimer <= 10 && airdropTimer > 0) {
     io.emit('airdropWarning', { timeLeft: airdropTimer });
   }
-  
+
   if (airdropTimer <= 0) {
     spawnAirdrop();
     airdropTimer = AIRDROP_SPAWN_INTERVAL;
@@ -733,7 +800,7 @@ function spawnAirdrop() {
   const x = AIRDROP_SPAWN_AREA.minX + Math.random() * (AIRDROP_SPAWN_AREA.maxX - AIRDROP_SPAWN_AREA.minX);
   const z = AIRDROP_SPAWN_AREA.minZ + Math.random() * (AIRDROP_SPAWN_AREA.maxZ - AIRDROP_SPAWN_AREA.minZ);
   const weapon = LEGENDARY_WEAPONS[Math.floor(Math.random() * LEGENDARY_WEAPONS.length)];
-  
+
   activeAirdrop = {
     id: `airdrop_${Date.now()}`,
     position: { x, y: AIRDROP_START_HEIGHT, z },
@@ -743,32 +810,32 @@ function spawnAirdrop() {
     isFalling: true,
     spawnTime: Date.now()
   };
-  
+
   io.emit('airdropSpawn', {
     id: activeAirdrop.id,
     position: activeAirdrop.position,
     weapon: activeAirdrop.weapon,
     weaponType: activeAirdrop.weaponType
   });
-  
+
   console.log(`Airdrop spawned at (${x.toFixed(1)}, ${z.toFixed(1)}) with ${weapon}`);
 }
 
 function updateAirdrop() {
   if (!activeAirdrop) return;
-  
+
   if (activeAirdrop.isFalling) {
     activeAirdrop.position.y -= AIRDROP_FALL_SPEED * 0.016;
-    
+
     if (activeAirdrop.position.y <= activeAirdrop.targetY) {
       activeAirdrop.position.y = activeAirdrop.targetY;
       activeAirdrop.isFalling = false;
       io.emit('airdropLanded', { id: activeAirdrop.id, position: activeAirdrop.position });
     }
-    
+
     io.emit('airdropUpdate', { id: activeAirdrop.id, position: activeAirdrop.position });
   }
-  
+
   // Timeout after 60 seconds on ground
   if (!activeAirdrop.isFalling && Date.now() - activeAirdrop.spawnTime > 70000) {
     io.emit('airdropExpired', { id: activeAirdrop.id });
@@ -778,16 +845,16 @@ function updateAirdrop() {
 
 function checkAirdropPickup() {
   if (!activeAirdrop || activeAirdrop.isFalling) return;
-  
+
   const players = gameState.getPlayers();
-  
+
   for (const player of Object.values(players)) {
     if (!player.isAlive) continue;
-    
+
     const dx = player.position.x - activeAirdrop.position.x;
     const dz = player.position.z - activeAirdrop.position.z;
     const distance = Math.sqrt(dx * dx + dz * dz);
-    
+
     if (distance < AIRDROP_PICKUP_RADIUS) {
       // Give legendary weapon to player - add to inventory
       const alreadyHasLegendary = player.inventory.some(
@@ -796,11 +863,11 @@ function checkAirdropPickup() {
       if (!alreadyHasLegendary) {
         player.inventory.push({ type: activeAirdrop.weaponType, rarity: 'legendary' });
       }
-      
+
       // Auto-equip the legendary weapon
       player.weapon = activeAirdrop.weaponType;
       player.weaponRarity = 'legendary';
-      
+
       io.emit('airdropCollected', {
         id: activeAirdrop.id,
         playerId: player.id,
@@ -809,13 +876,13 @@ function checkAirdropPickup() {
         weaponType: activeAirdrop.weaponType,
         inventory: player.inventory
       });
-      
+
       io.emit('serverAlert', {
         type: 'airdrop',
         message: `${player.name} a récupéré ${activeAirdrop.weaponType.toUpperCase()} LEGENDARY!`,
         icon: 'gift'
       });
-      
+
       console.log(`${player.name} collected airdrop: ${activeAirdrop.weapon}`);
       activeAirdrop = null;
       break;
@@ -839,25 +906,25 @@ function createAOEZone(casterId, position) {
 function updateAOEZones() {
   const now = Date.now();
   const players = gameState.getPlayers();
-  
+
   for (let i = activeAOEZones.length - 1; i >= 0; i--) {
     const zone = activeAOEZones[i];
-    
+
     if (now - zone.startTime >= SPELL_DURATION) {
       activeAOEZones.splice(i, 1);
       continue;
     }
-    
+
     Object.values(players).forEach(player => {
       if (!player.isAlive || isInShopZone(player.position)) return;
-      
+
       const dx = player.position.x - zone.position.x;
       const dz = player.position.z - zone.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      
+
       if (dist <= SPELL_RADIUS) {
         player.health -= SPELL_DAMAGE;
-        
+
         io.emit('spellDamage', {
           targetId: player.id,
           damage: SPELL_DAMAGE,
@@ -865,16 +932,16 @@ function updateAOEZones() {
           maxHealth: player.maxHealth,
           casterId: zone.casterId
         });
-        
+
         if (player.health <= 0) {
           player.isAlive = false;
           player.deaths++;
-          
+
           const caster = gameState.getPlayer(zone.casterId);
           if (caster) {
             caster.kills++;
           }
-          
+
           io.emit('playerDeath', {
             playerId: player.id,
             killerId: zone.casterId,
@@ -882,51 +949,51 @@ function updateAOEZones() {
             victimName: player.name,
             isHeadshot: false
           });
-          
+
           setTimeout(() => respawnPlayer(player), 3000);
         }
       }
     });
-    
+
     monsters.forEach(monster => {
       if (monster.health <= 0) return;
-      
+
       const dx = monster.position.x - zone.position.x;
       const dz = monster.position.z - zone.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      
+
       if (dist <= SPELL_RADIUS) {
         monster.health -= SPELL_DAMAGE;
-        
+
         io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage: SPELL_DAMAGE, attackerId: zone.casterId });
-        
+
         if (monster.health <= 0) {
           const caster = gameState.getPlayer(zone.casterId);
           if (caster) {
             caster.xp += monster.xpReward;
             const coinReward = 10 + Math.floor(Math.random() * 10);
             caster.coins += coinReward;
-            
+
             const sock = io.sockets.sockets.get(zone.casterId);
             if (sock) {
               sock.emit('xpGain', { xp: caster.xp, total: monster.xpReward, level: caster.level });
               sock.emit('coinGain', { coins: caster.coins, gained: coinReward });
             }
-            
+
             checkAndApplyLevelUp(caster);
           }
-          
+
           io.emit('monsterDeath', { id: monster.id, killerId: zone.casterId });
           setTimeout(() => respawnMonster(monster), 80000);
         }
       }
     });
-    
+
     if (worldBoss && worldBoss.health > 0) {
       const dx = worldBoss.position.x - zone.position.x;
       const dz = worldBoss.position.z - zone.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      
+
       if (dist <= SPELL_RADIUS) {
         worldBoss.health -= SPELL_DAMAGE;
         io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage: SPELL_DAMAGE, attackerId: zone.casterId });
@@ -950,19 +1017,19 @@ function spawnWorldBoss() {
     xpReward: 500,
     coinReward: 200
   };
-  
+
   io.emit('bossSpawn', worldBoss);
 }
 
 function updateBossTimer() {
   if (worldBoss) return;
-  
+
   bossSpawnTimer--;
-  
+
   if (bossSpawnTimer <= BOSS_WARNING_TIME && bossSpawnTimer > 0) {
     io.emit('bossWarning', { timeLeft: bossSpawnTimer });
   }
-  
+
   if (bossSpawnTimer <= 0) {
     spawnWorldBoss();
     bossSpawnTimer = BOSS_SPAWN_INTERVAL;
@@ -971,49 +1038,49 @@ function updateBossTimer() {
 
 function updateBoss() {
   if (!worldBoss || worldBoss.health <= 0) return;
-  
+
   const now = Date.now();
   const players = gameState.getPlayers();
   const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position) && !p.noMonsters);
-  
+
   if (!worldBoss.attackPattern) worldBoss.attackPattern = 0;
   if (!worldBoss.lastRangedAttack) worldBoss.lastRangedAttack = now;
   if (!worldBoss.animState) worldBoss.animState = 'idle';
-  
+
   let nearestPlayer = null;
   let nearestDist = 50;
-  
+
   playerList.forEach(player => {
     const dx = player.position.x - worldBoss.position.x;
     const dy = player.position.y - worldBoss.position.y;
     const dz = player.position.z - worldBoss.position.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
-    
+
     if (dist < nearestDist && Math.abs(dy) < 8) {
       nearestDist = dist;
       nearestPlayer = player;
     }
   });
-  
+
   if (nearestPlayer) {
     const dx = nearestPlayer.position.x - worldBoss.position.x;
     const dz = nearestPlayer.position.z - worldBoss.position.z;
     worldBoss.rotation = Math.atan2(dx, dz);
     worldBoss.target = nearestPlayer.id;
-    
+
     const dy = nearestPlayer.position.y - worldBoss.position.y;
     const canMeleeAttack = nearestDist <= 5 && Math.abs(dy) < 3;
-    
+
     if (now - worldBoss.lastRangedAttack > 3000 && nearestDist > 8) {
       worldBoss.lastRangedAttack = now;
       worldBoss.attackPattern = (worldBoss.attackPattern + 1) % 4;
-      
+
       worldBoss.animState = 'casting';
       io.emit('bossAnimation', { anim: 'cast', pattern: worldBoss.attackPattern });
-      
+
       setTimeout(() => {
         if (!worldBoss || worldBoss.health <= 0) return;
-        
+
         switch (worldBoss.attackPattern) {
           case 0:
             bossFireballTargeted(nearestPlayer);
@@ -1028,18 +1095,18 @@ function updateBoss() {
             bossFireballSpiral(12);
             break;
         }
-        
+
         worldBoss.animState = 'idle';
       }, 500);
-      
+
     } else if (nearestDist > 5) {
       worldBoss.state = 'chase';
       worldBoss.animState = 'walk';
-      
+
       if (!worldBoss.lastJump) worldBoss.lastJump = 0;
       if (!worldBoss.jumpVelocity) worldBoss.jumpVelocity = 0;
       if (!worldBoss.isJumping) worldBoss.isJumping = false;
-      
+
       if (!worldBoss.isJumping && nearestDist > 15 && now - worldBoss.lastJump > 4000 && Math.random() < 0.02) {
         worldBoss.isJumping = true;
         worldBoss.jumpVelocity = 12;
@@ -1047,15 +1114,15 @@ function updateBoss() {
         worldBoss.animState = 'jump';
         io.emit('bossAnimation', { anim: 'jump' });
       }
-      
+
       if (worldBoss.isJumping) {
         worldBoss.jumpVelocity -= 0.4;
         worldBoss.position.y += worldBoss.jumpVelocity * 0.016;
-        
+
         const jumpSpeed = worldBoss.speed * 2.5 * 0.016;
         worldBoss.position.x += Math.sin(worldBoss.rotation) * jumpSpeed;
         worldBoss.position.z += Math.cos(worldBoss.rotation) * jumpSpeed;
-        
+
         if (worldBoss.position.y <= 0) {
           worldBoss.position.y = 0;
           worldBoss.isJumping = false;
@@ -1067,16 +1134,16 @@ function updateBoss() {
         worldBoss.position.x += Math.sin(worldBoss.rotation) * speed;
         worldBoss.position.z += Math.cos(worldBoss.rotation) * speed;
       }
-      
+
     } else if (canMeleeAttack) {
       worldBoss.state = 'attack';
       if (!worldBoss.lastAttack || now - worldBoss.lastAttack > 2000) {
         worldBoss.lastAttack = now;
         worldBoss.animState = 'melee';
         io.emit('bossAnimation', { anim: 'melee' });
-        
+
         nearestPlayer.health -= worldBoss.damage;
-        
+
         io.emit('playerHit', {
           targetId: nearestPlayer.id,
           damage: worldBoss.damage,
@@ -1087,7 +1154,7 @@ function updateBoss() {
           isHeadshot: false,
           hitType: 'melee'
         });
-        
+
         if (nearestPlayer.health <= 0) {
           nearestPlayer.isAlive = false;
           nearestPlayer.deaths++;
@@ -1111,18 +1178,18 @@ function updateBoss() {
 
 function bossFireballTargeted(target) {
   if (!worldBoss || !target || target.noMonsters) return;
-  
+
   const origin = { x: worldBoss.position.x, y: worldBoss.position.y + 3, z: worldBoss.position.z };
   const dest = { x: target.position.x, y: target.position.y + 1, z: target.position.z };
-  
+
   io.emit('bossFireball', { origin, target: dest, type: 'targeted' });
-  
+
   setTimeout(() => {
     if (!target.isAlive) return;
     const dx = target.position.x - dest.x;
     const dz = target.position.z - dest.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
-    
+
     if (dist < 3) {
       applyFireballDamage(target, 20);
     }
@@ -1131,9 +1198,9 @@ function bossFireballTargeted(target) {
 
 function bossFireballSpread(count) {
   if (!worldBoss) return;
-  
+
   const origin = { x: worldBoss.position.x, y: worldBoss.position.y + 3, z: worldBoss.position.z };
-  
+
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
     const distance = 15;
@@ -1142,17 +1209,17 @@ function bossFireballSpread(count) {
       y: 0,
       z: worldBoss.position.z + Math.sin(angle) * distance
     };
-    
+
     io.emit('bossFireball', { origin, target: dest, type: 'spread', delay: i * 50 });
   }
-  
+
   setTimeout(() => {
     const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive && !p.noMonsters);
     players.forEach(player => {
       const dx = player.position.x - worldBoss.position.x;
       const dz = player.position.z - worldBoss.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      
+
       if (dist > 5 && dist < 18) {
         applyFireballDamage(player, 15);
       }
@@ -1162,28 +1229,28 @@ function bossFireballSpread(count) {
 
 function bossFireballBarrage(target, count) {
   if (!worldBoss || !target || target.noMonsters) return;
-  
+
   const origin = { x: worldBoss.position.x, y: worldBoss.position.y + 3, z: worldBoss.position.z };
-  
+
   for (let i = 0; i < count; i++) {
     setTimeout(() => {
       if (!worldBoss || !target.isAlive) return;
-      
+
       const spread = 2;
       const dest = {
         x: target.position.x + (Math.random() - 0.5) * spread,
         y: 0,
         z: target.position.z + (Math.random() - 0.5) * spread
       };
-      
+
       io.emit('bossFireball', { origin, target: dest, type: 'barrage' });
-      
+
       setTimeout(() => {
         if (!target.isAlive) return;
         const dx = target.position.x - dest.x;
         const dz = target.position.z - dest.z;
         const dist = Math.sqrt(dx * dx + dz * dz);
-        
+
         if (dist < 2.5) {
           applyFireballDamage(target, 18);
         }
@@ -1194,13 +1261,13 @@ function bossFireballBarrage(target, count) {
 
 function bossFireballSpiral(count) {
   if (!worldBoss) return;
-  
+
   const origin = { x: worldBoss.position.x, y: worldBoss.position.y + 3, z: worldBoss.position.z };
-  
+
   for (let i = 0; i < count; i++) {
     setTimeout(() => {
       if (!worldBoss) return;
-      
+
       const angle = (i / count) * Math.PI * 4 + worldBoss.rotation;
       const distance = 12 + (i / count) * 8;
       const dest = {
@@ -1208,11 +1275,11 @@ function bossFireballSpiral(count) {
         y: 0,
         z: worldBoss.position.z + Math.sin(angle) * distance
       };
-      
+
       io.emit('bossFireball', { origin, target: dest, type: 'spiral' });
     }, i * 100);
   }
-  
+
   setTimeout(() => {
     if (!worldBoss) return;
     const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive && !p.noMonsters);
@@ -1220,7 +1287,7 @@ function bossFireballSpiral(count) {
       const dx = player.position.x - worldBoss.position.x;
       const dz = player.position.z - worldBoss.position.z;
       const dist = Math.sqrt(dx * dx + dz * dz);
-      
+
       if (dist > 8 && dist < 25) {
         applyFireballDamage(player, 12);
       }
@@ -1230,9 +1297,9 @@ function bossFireballSpiral(count) {
 
 function applyFireballDamage(player, damage) {
   if (!player || !player.isAlive || isInShopZone(player.position) || player.noMonsters) return;
-  
+
   player.health -= damage;
-  
+
   io.emit('playerHit', {
     targetId: player.id,
     damage: damage,
@@ -1243,7 +1310,7 @@ function applyFireballDamage(player, damage) {
     isHeadshot: false,
     hitType: 'fireball'
   });
-  
+
   if (player.health <= 0) {
     player.isAlive = false;
     player.deaths++;
@@ -1263,11 +1330,19 @@ let colorCounter = 0;
 io.on('connection', (socket) => {
   const playerName = socket.handshake.query.name || `Player${Math.floor(Math.random() * 1000)}`;
   const noMonsters = socket.handshake.query.noMonsters === 'true';
+  const requestedMapId = socket.handshake.query.mapId;
+
+  if (requestedMapId && MAPS[requestedMapId] && gameState.getPlayerCount() === 0) {
+    console.log(`First player requested map: ${requestedMapId}. Switching.`);
+    switchMap(requestedMapId);
+  }
+
   console.log(`Player connected: ${playerName} (${socket.id})${noMonsters ? ' [No Monsters Mode]' : ''}`);
-  
-  const initialSpawn = { x: (Math.random() - 0.5) * 10, y: 3.5, z: -120 + (Math.random() - 0.5) * 10 };
+
+  const spawnPoint = currentMap.SPAWN_POINTS[Math.floor(Math.random() * currentMap.SPAWN_POINTS.length)];
+  const initialSpawn = { ...spawnPoint };
   const colorIndex = colorCounter++;
-  
+
   const player = {
     id: socket.id,
     name: playerName,
@@ -1300,54 +1375,55 @@ io.on('connection', (socket) => {
       { type: 'katana', rarity: 'common' }
     ]
   };
-  
+
   gameState.addPlayer(player);
-  
+
   socket.emit('init', {
     id: socket.id,
     players: gameState.getPlayers(),
     weapons: WEAPONS,
-    spawnPoints: SPAWN_POINTS,
-    jumpZones: JUMP_ZONES,
-    shopZone: SHOP_ZONE,
+    spawnPoints: currentMap.SPAWN_POINTS,
+    jumpZones: currentMap.JUMP_ZONES,
+    shopZone: currentMap.SHOP_ZONE,
     shopItems: SHOP_ITEMS,
-    teleporters: TELEPORTERS,
+    teleporters: currentMap.TELEPORTERS,
     scoreboard: getScoreboard(),
     monsters: noMonsters ? {} : Object.fromEntries(monsters),
     worldBoss: noMonsters ? null : worldBoss,
     bossTimer: noMonsters ? null : bossSpawnTimer,
     healthPickups: Object.fromEntries(healthPickups),
     noMonsters: noMonsters,
+    mapId: currentMapId,
     roundState: {
       phase: roundState.phase,
       timeRemaining: roundState.phase === 'playing' ? roundState.timeRemaining : roundState.intermissionTime
     }
   });
-  
+
   socket.broadcast.emit('playerJoined', player);
-  
+
   socket.on('playerUpdate', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     player.position = data.position;
     player.rotation = data.rotation;
     player.velocity = data.velocity;
     player.isCrouching = data.isCrouching || false;
   });
-  
+
   socket.on('switchWeapon', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player) return;
-    
+
     const weaponType = typeof data === 'string' ? data : data.type;
     const rarity = typeof data === 'string' ? 'common' : (data.rarity || 'common');
-    
+
     if (!WEAPONS[weaponType]) return;
-    
+
     const hasWeapon = player.inventory.some(w => w.type === weaponType && w.rarity === rarity);
     if (!hasWeapon && !(weaponType === 'pistol' && rarity === 'common')) return;
-    
+
     player.weapon = weaponType;
     player.weaponRarity = rarity;
     io.emit('weaponSwitch', { playerId: socket.id, weapon: weaponType, rarity: rarity });
@@ -1356,26 +1432,26 @@ io.on('connection', (socket) => {
   socket.on('buyItem', (itemId) => {
     const player = gameState.getPlayer(socket.id);
     if (!player) return;
-    
+
     const item = SHOP_ITEMS.find(i => i.id === itemId);
     if (!item) return;
-    
+
     if (player.coins < item.price) {
       socket.emit('shopError', { message: 'Not enough coins' });
       return;
     }
-    
+
     if (item.category === 'weapon') {
       const alreadyOwned = player.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
       if (alreadyOwned) {
         socket.emit('shopError', { message: 'Already owned' });
         return;
       }
-      
+
       player.coins -= item.price;
       player.inventory.push({ type: item.type, rarity: item.rarity });
-      
-      socket.emit('purchaseSuccess', { 
+
+      socket.emit('purchaseSuccess', {
         itemId: itemId,
         coins: player.coins,
         inventory: player.inventory,
@@ -1383,8 +1459,8 @@ io.on('connection', (socket) => {
       });
     } else if (item.category === 'ammo') {
       player.coins -= item.price;
-      
-      socket.emit('purchaseSuccess', { 
+
+      socket.emit('purchaseSuccess', {
         itemId: itemId,
         coins: player.coins,
         category: 'ammo',
@@ -1393,36 +1469,36 @@ io.on('connection', (socket) => {
       });
     }
   });
-  
+
   socket.on('shootBoss', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive || !worldBoss || worldBoss.health <= 0) return;
-    
+
     const weapon = WEAPONS[player.weapon];
     const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
     const isWeakSpot = data?.isWeakSpot || false;
     const weakSpotMult = isWeakSpot ? 2 : 1;
     const damage = Math.floor(weapon.damage * rarityMult * weakSpotMult);
     worldBoss.health -= damage;
-    
+
     io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot, attackerId: socket.id });
-    
+
     if (worldBoss.health <= 0) {
       const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
-      
+
       alivePlayers.forEach(p => {
         p.xp += Math.floor(worldBoss.xpReward / alivePlayers.length);
         p.coins += Math.floor(worldBoss.coinReward / alivePlayers.length);
-        
+
         const sock = io.sockets.sockets.get(p.id);
         if (sock) {
           sock.emit('xpGain', { xp: p.xp, total: Math.floor(worldBoss.xpReward / alivePlayers.length), level: p.level });
           sock.emit('coinGain', { coins: p.coins, gained: Math.floor(worldBoss.coinReward / alivePlayers.length) });
         }
-        
+
         checkAndApplyLevelUp(p);
       });
-      
+
       io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
       worldBoss = null;
     }
@@ -1431,38 +1507,38 @@ io.on('connection', (socket) => {
   socket.on('rocketExplosion', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     const weapon = WEAPONS.rocket;
     if (!weapon) return;
-    
+
     const explosionPos = { x: data.x, y: data.y, z: data.z };
     const radius = data.radius || weapon.explosionRadius;
     const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
     const baseDamage = weapon.damage * rarityMult;
-    
-    io.emit('rocketExplosion', { 
-      x: explosionPos.x, 
-      y: explosionPos.y, 
-      z: explosionPos.z, 
+
+    io.emit('rocketExplosion', {
+      x: explosionPos.x,
+      y: explosionPos.y,
+      z: explosionPos.z,
       radius,
       shooterId: socket.id
     });
-    
+
     Object.values(gameState.getPlayers()).forEach(target => {
       if (target.id === socket.id || !target.isAlive || isInShopZone(target.position)) return;
-      
+
       const dx = target.position.x - explosionPos.x;
       const dy = target.position.y - explosionPos.y;
       const dz = target.position.z - explosionPos.z;
-      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-      
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
       if (dist <= radius) {
         const falloff = 1 - (dist / radius);
         const damage = Math.floor(baseDamage * falloff);
-        
+
         if (damage > 0) {
           target.health -= damage;
-          
+
           io.emit('playerHit', {
             targetId: target.id,
             damage,
@@ -1473,17 +1549,17 @@ io.on('connection', (socket) => {
             isHeadshot: false,
             hitType: 'explosion'
           });
-          
+
           if (target.health <= 0) {
             target.isAlive = false;
             target.deaths++;
             target.killStreak = 0;
-            
+
             const killer = gameState.getPlayer(socket.id);
             if (killer && killer.id !== target.id) {
               killer.kills++;
             }
-            
+
             io.emit('playerDeath', {
               playerId: target.id,
               killerId: socket.id,
@@ -1491,76 +1567,76 @@ io.on('connection', (socket) => {
               victimName: target.name,
               isHeadshot: false
             });
-            
+
             io.emit('scoreUpdate', getScoreboard());
             setTimeout(() => respawnPlayer(target), 3000);
           }
         }
       }
     });
-    
+
     monsters.forEach(monster => {
       if (monster.health <= 0) return;
-      
+
       const dx = monster.position.x - explosionPos.x;
       const dy = monster.position.y - explosionPos.y;
       const dz = monster.position.z - explosionPos.z;
-      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-      
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
       if (dist <= radius) {
         const falloff = 1 - (dist / radius);
         const damage = Math.floor(baseDamage * falloff);
-        
+
         if (damage > 0) {
           monster.health -= damage;
           io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage, attackerId: socket.id });
-          
+
           if (monster.health <= 0) {
             player.xp += monster.xpReward;
             player.coins += monster.coinReward;
-            
+
             socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
             socket.emit('coinGain', { coins: player.coins, gained: monster.coinReward });
-            
+
             checkAndApplyLevelUp(player, socket);
-            
+
             io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
-            
+
             setTimeout(() => respawnMonster(monster), 30000);
           }
         }
       }
     });
-    
+
     if (worldBoss && worldBoss.health > 0) {
       const dx = worldBoss.position.x - explosionPos.x;
       const dy = worldBoss.position.y - explosionPos.y;
       const dz = worldBoss.position.z - explosionPos.z;
-      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
-      
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
       if (dist <= radius + 5) {
         const falloff = Math.max(0.3, 1 - (dist / (radius + 5)));
         const damage = Math.floor(baseDamage * falloff);
-        
+
         worldBoss.health -= damage;
         io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot: false, attackerId: socket.id });
-        
+
         if (worldBoss.health <= 0) {
           const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
-          
+
           alivePlayers.forEach(p => {
             p.xp += Math.floor(worldBoss.xpReward / alivePlayers.length);
             p.coins += Math.floor(worldBoss.coinReward / alivePlayers.length);
-            
+
             const sock = io.sockets.sockets.get(p.id);
             if (sock) {
               sock.emit('xpGain', { xp: p.xp, total: Math.floor(worldBoss.xpReward / alivePlayers.length), level: p.level });
               sock.emit('coinGain', { coins: p.coins, gained: Math.floor(worldBoss.coinReward / alivePlayers.length) });
             }
-            
+
             checkAndApplyLevelUp(p);
           });
-          
+
           io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
           worldBoss = null;
         }
@@ -1572,7 +1648,7 @@ io.on('connection', (socket) => {
   socket.on('raygunStart', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     socket.broadcast.emit('raygunStart', {
       playerId: socket.id,
       position: player.position
@@ -1588,47 +1664,47 @@ io.on('connection', (socket) => {
   socket.on('castSpell', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     const origin = data.origin || { x: player.position.x, y: player.position.y + 1.5, z: player.position.z };
     const target = data.target;
-    
+
     socket.broadcast.emit('spellCast', {
       playerId: socket.id,
       origin: origin,
       target: target
     });
-    
+
     createAOEZone(socket.id, target);
   });
 
   socket.on('shootMonster', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     const monster = monsters.get(data.monsterId);
     if (!monster || monster.health <= 0) return;
-    
+
     const weapon = WEAPONS[player.weapon];
     const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
     const pelletHits = data.pelletHits || 1;
     const damage = Math.floor(weapon.damage * rarityMult * pelletHits);
     monster.health -= damage;
-    
+
     io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage, attackerId: socket.id });
-    
+
     if (monster.health <= 0) {
       player.xp += monster.xpReward;
-      
+
       const coinReward = 10 + Math.floor(Math.random() * 10);
       player.coins += coinReward;
-      
+
       socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
       socket.emit('coinGain', { coins: player.coins, gained: coinReward });
-      
+
       checkAndApplyLevelUp(player, socket);
-      
+
       io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
-      
+
       setTimeout(() => respawnMonster(monster), 30000);
     }
   });
@@ -1636,22 +1712,22 @@ io.on('connection', (socket) => {
   socket.on('shoot', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     const weapon = WEAPONS[player.weapon];
     const now = Date.now();
-    
+
     // Add tolerance for network latency (50ms buffer)
     const fireRateTolerance = Math.max(weapon.fireRate - 50, weapon.fireRate * 0.8);
     if (now - player.lastShot < fireRateTolerance) return;
     player.lastShot = now;
-    
+
     io.emit('playerShot', {
       playerId: socket.id,
       origin: data.origin,
       direction: data.direction,
       weapon: player.weapon
     });
-    
+
     // Broadcast rocket projectile to other players
     if (data.isRocket) {
       socket.broadcast.emit('rocketFired', {
@@ -1660,7 +1736,7 @@ io.on('connection', (socket) => {
         direction: data.direction
       });
     }
-    
+
     if (data.hitPlayerId) {
       const target = gameState.getPlayer(data.hitPlayerId);
       if (target && target.isAlive && !isInShopZone(target.position) && !isInShopZone(player.position)) {
@@ -1669,7 +1745,7 @@ io.on('connection', (socket) => {
         const baseDamage = data.isHeadshot ? weapon.damage * 2 : weapon.damage;
         const damage = Math.floor(baseDamage * rarityMult * pelletHits);
         target.health -= damage;
-        
+
         io.emit('playerHit', {
           targetId: data.hitPlayerId,
           damage: damage,
@@ -1679,17 +1755,17 @@ io.on('connection', (socket) => {
           attackerPosition: player.position,
           isHeadshot: data.isHeadshot
         });
-        
+
         if (target.health <= 0) {
           target.isAlive = false;
           target.deaths++;
           target.killStreak = 0;
-          
+
           const killer = gameState.getPlayer(socket.id);
           if (killer) {
             killer.kills++;
             if (data.isHeadshot) killer.headshots++;
-            
+
             const now = Date.now();
             if (now - killer.lastKillTime < 4000) {
               killer.killStreak++;
@@ -1697,7 +1773,7 @@ io.on('connection', (socket) => {
               killer.killStreak = 1;
             }
             killer.lastKillTime = now;
-            
+
             if (data.isHeadshot) {
               io.emit('serverAlert', {
                 type: 'headshot',
@@ -1706,7 +1782,7 @@ io.on('connection', (socket) => {
                 victimName: target.name
               });
             }
-            
+
             if (killer.killStreak === 2) {
               io.emit('serverAlert', {
                 type: 'doublekill',
@@ -1737,7 +1813,7 @@ io.on('connection', (socket) => {
               });
             }
           }
-          
+
           const killerPlayer = gameState.getPlayer(socket.id);
           io.emit('playerDeath', {
             playerId: data.hitPlayerId,
@@ -1746,9 +1822,9 @@ io.on('connection', (socket) => {
             victimName: target.name || 'Unknown',
             isHeadshot: data.isHeadshot
           });
-          
+
           io.emit('scoreUpdate', getScoreboard());
-          
+
           setTimeout(() => {
             respawnPlayer(target);
           }, 3000);
@@ -1760,17 +1836,17 @@ io.on('connection', (socket) => {
   socket.on('meleeAttack', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     const weapon = WEAPONS.katana;
     const now = Date.now();
-    
+
     // Add tolerance for network latency
     const fireRateTolerance = Math.max(weapon.fireRate - 100, weapon.fireRate * 0.7);
     if (now - player.lastShot < fireRateTolerance) return;
     player.lastShot = now;
-    
+
     io.emit('playerMelee', { playerId: socket.id });
-    
+
     // Check for player hits
     if (data.hitPlayerId) {
       const target = gameState.getPlayer(data.hitPlayerId);
@@ -1778,7 +1854,7 @@ io.on('connection', (socket) => {
         const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
         const damage = Math.floor(weapon.damage * rarityMult);
         target.health -= damage;
-        
+
         io.emit('playerHit', {
           targetId: data.hitPlayerId,
           damage: damage,
@@ -1789,24 +1865,24 @@ io.on('connection', (socket) => {
           isHeadshot: false,
           hitType: 'melee'
         });
-        
+
         if (target.health <= 0) {
           target.isAlive = false;
           target.deaths++;
           target.killStreak = 0;
-          
+
           const killer = gameState.getPlayer(socket.id);
           if (killer) {
             killer.kills++;
             killer.xp += 50;
             killer.coins += 25;
             killer.killStreak++;
-            
+
             checkAndApplyLevelUp(killer, socket);
             socket.emit('xpGain', { xp: killer.xp, total: 50, level: killer.level });
             socket.emit('coinGain', { coins: killer.coins, gained: 25 });
           }
-          
+
           io.emit('playerDeath', {
             playerId: data.hitPlayerId,
             killerId: socket.id,
@@ -1814,13 +1890,13 @@ io.on('connection', (socket) => {
             victimName: target.name || 'Unknown',
             isHeadshot: false
           });
-          
+
           io.emit('scoreUpdate', getScoreboard());
           setTimeout(() => respawnPlayer(target), 3000);
         }
       }
     }
-    
+
     // Check for monster hits
     if (data.hitMonsterId) {
       const monster = monsters.get(data.hitMonsterId);
@@ -1828,31 +1904,31 @@ io.on('connection', (socket) => {
         const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
         const damage = Math.floor(weapon.damage * rarityMult);
         monster.health -= damage;
-        
+
         io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage, attackerId: socket.id });
-        
+
         if (monster.health <= 0) {
           player.xp += monster.xpReward;
           player.coins += monster.coinReward;
-          
+
           socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
           socket.emit('coinGain', { coins: player.coins, gained: monster.coinReward });
-          
+
           checkAndApplyLevelUp(player, socket);
           io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
           setTimeout(() => respawnMonster(monster), 30000);
         }
       }
     }
-    
+
     // Check for boss hits
     if (data.hitBoss && worldBoss && worldBoss.health > 0) {
       const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
       const damage = Math.floor(weapon.damage * rarityMult);
       worldBoss.health -= damage;
-      
+
       io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot: false, attackerId: socket.id });
-      
+
       if (worldBoss.health <= 0) {
         const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
         alivePlayers.forEach(p => {
@@ -1865,7 +1941,7 @@ io.on('connection', (socket) => {
             checkAndApplyLevelUp(p, playerSocket);
           }
         });
-        
+
         io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
         worldBoss = null;
       }
@@ -1875,9 +1951,9 @@ io.on('connection', (socket) => {
   socket.on('burnDamage', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
-    
+
     player.health -= data.damage;
-    
+
     if (player.health <= 0) {
       player.isAlive = false;
       player.deaths++;
@@ -1891,7 +1967,7 @@ io.on('connection', (socket) => {
       setTimeout(() => respawnPlayer(player), 3000);
     }
   });
-  
+
   socket.on('disconnect', () => {
     console.log(`Player disconnected: ${socket.id}`);
     gameState.removePlayer(socket.id);
@@ -1911,12 +1987,12 @@ function getScoreboard() {
 }
 
 function respawnPlayer(player) {
-  const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+  const spawnPoint = currentMap.SPAWN_POINTS[Math.floor(Math.random() * currentMap.SPAWN_POINTS.length)];
   player.position = { ...spawnPoint };
   player.health = player.maxHealth;
   player.isAlive = true;
   player.weapon = 'pistol';
-  
+
   io.emit('playerRespawn', {
     playerId: player.id,
     position: player.position,
@@ -1928,11 +2004,11 @@ setInterval(() => {
   const allPlayers = gameState.getPlayers();
   const monstersData = Object.fromEntries(monsters);
   const timestamp = Date.now();
-  
+
   io.sockets.sockets.forEach((socket) => {
     const player = allPlayers[socket.id];
     const hideMonsters = player && player.noMonsters;
-    
+
     socket.emit('gameState', {
       players: allPlayers,
       monsters: hideMonsters ? {} : monstersData,
@@ -1941,7 +2017,8 @@ setInterval(() => {
       airdrop: activeAirdrop,
       airdropTimer: activeAirdrop ? null : airdropTimer,
       timestamp: timestamp,
-      roundPhase: roundState.phase
+      roundPhase: roundState.phase,
+      mapId: currentMapId
     });
   });
 }, 1000 / TICK_RATE);

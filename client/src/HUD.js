@@ -20,6 +20,7 @@ export class HUD {
     this.shopData = [];
     this.inventory = [];
     this.onBuyCallback = null;
+    this.mapDisplay = document.getElementById('map-display');
     this.createHpRing();
   }
 
@@ -33,7 +34,7 @@ export class HUD {
       </svg>
     `;
     document.getElementById('hud').appendChild(this.hpRing);
-    
+
     this.createLowHealthVignette();
   }
 
@@ -57,7 +58,7 @@ export class HUD {
         rgba(80, 0, 0, 0.7) 100%);
     `;
     document.body.appendChild(this.lowHealthVignette);
-    
+
     // Pulsing animation style
     if (!document.getElementById('vignette-pulse-style')) {
       const style = document.createElement('style');
@@ -77,15 +78,15 @@ export class HUD {
 
   updateLowHealthVignette(healthPercent) {
     if (!this.lowHealthVignette) return;
-    
+
     if (healthPercent <= 50) {
       // Calculate intensity: 0 at 50%, max at 0%
       const intensity = 1 - (healthPercent / 50);
       const baseOpacity = Math.min(1, intensity * 0.9);
-      
+
       this.lowHealthVignette.style.setProperty('--vignette-base-opacity', baseOpacity);
       this.lowHealthVignette.style.opacity = baseOpacity;
-      
+
       // Add pulsing when very low health (< 25%)
       if (healthPercent <= 25) {
         this.lowHealthVignette.classList.add('pulsing');
@@ -103,7 +104,7 @@ export class HUD {
     const percent = (xp / xpForLevel) * 100;
     if (this.xpBar) this.xpBar.style.width = `${percent}%`;
     if (this.levelDisplay) this.levelDisplay.textContent = `LVL ${level}`;
-    
+
     this.showXpGain(gained);
   }
 
@@ -112,7 +113,7 @@ export class HUD {
     popup.className = 'xp-popup';
     popup.textContent = `+${amount} XP`;
     document.getElementById('hud').appendChild(popup);
-    
+
     setTimeout(() => popup.remove(), 1500);
   }
 
@@ -121,7 +122,7 @@ export class HUD {
     popup.className = 'level-up-popup';
     popup.textContent = `LEVEL UP! ${level}`;
     document.getElementById('hud').appendChild(popup);
-    
+
     setTimeout(() => popup.remove(), 3000);
   }
 
@@ -130,7 +131,7 @@ export class HUD {
     const percent = (clampedHealth / maxHealth) * 100;
     this.healthBar.style.width = `${percent}%`;
     this.healthValue.textContent = Math.round(clampedHealth);
-    
+
     if (percent < 30) {
       this.healthBar.style.background = 'linear-gradient(90deg, #ff0033, #ff3366)';
     } else if (percent < 60) {
@@ -138,7 +139,7 @@ export class HUD {
     } else {
       this.healthBar.style.background = 'linear-gradient(90deg, #ff3366, #ff6b35)';
     }
-    
+
     this.updateLowHealthVignette(percent);
   }
 
@@ -161,7 +162,7 @@ export class HUD {
       animation: healFloat 1.5s ease-out forwards;
     `;
     document.body.appendChild(healText);
-    
+
     if (!document.getElementById('heal-style')) {
       const style = document.createElement('style');
       style.id = 'heal-style';
@@ -173,9 +174,9 @@ export class HUD {
       `;
       document.head.appendChild(style);
     }
-    
+
     setTimeout(() => healText.remove(), 1500);
-    
+
     const flash = document.createElement('div');
     flash.style.cssText = `
       position: fixed;
@@ -189,7 +190,7 @@ export class HUD {
       animation: healFlash 0.5s ease-out forwards;
     `;
     document.body.appendChild(flash);
-    
+
     if (!document.getElementById('heal-flash-style')) {
       const style = document.createElement('style');
       style.id = 'heal-flash-style';
@@ -201,7 +202,7 @@ export class HUD {
       `;
       document.head.appendChild(style);
     }
-    
+
     setTimeout(() => flash.remove(), 500);
   }
 
@@ -216,15 +217,15 @@ export class HUD {
   updateScoreboard(data) {
     this.scores = data;
     if (!this.scoreboardBody) return;
-    
+
     this.scoreboardBody.innerHTML = '';
     data.forEach((player, index) => {
       const row = document.createElement('div');
       row.className = 'score-row';
-      
+
       const kd = player.deaths > 0 ? (player.kills / player.deaths).toFixed(2) : player.kills.toFixed(2);
       const displayName = player.name || player.id.substring(0, 8);
-      
+
       row.innerHTML = `
         <span class="score-rank">${index + 1}</span>
         <span class="score-name">${displayName}</span>
@@ -233,7 +234,7 @@ export class HUD {
         <span class="score-hs">${player.headshots}</span>
         <span class="score-kd">${kd}</span>
       `;
-      
+
       this.scoreboardBody.appendChild(row);
     });
   }
@@ -245,7 +246,7 @@ export class HUD {
     if (isHeadshot) {
       this.hitmarker.classList.add('headshot');
     }
-    
+
     if (hpPercent !== null && this.hpRing) {
       this.showHpRing(hpPercent);
     }
@@ -255,10 +256,10 @@ export class HUD {
     const ring = this.hpRing.querySelector('.ring-fill');
     const circumference = 2 * Math.PI * 42;
     const offset = circumference * (1 - percent / 100);
-    
+
     ring.style.strokeDasharray = `${circumference}`;
     ring.style.strokeDashoffset = `${offset}`;
-    
+
     if (percent <= 0) {
       ring.style.stroke = '#ff0000';
     } else if (percent < 30) {
@@ -268,7 +269,7 @@ export class HUD {
     } else {
       ring.style.stroke = '#44ff44';
     }
-    
+
     this.hpRing.classList.remove('active');
     void this.hpRing.offsetWidth;
     this.hpRing.classList.add('active');
@@ -288,17 +289,17 @@ export class HUD {
       animation: damageFlash 0.3s ease-out forwards;
       z-index: 99;
     `;
-    
+
     if (angle !== null) {
       const indicator = document.createElement('div');
       const size = 80;
       const distance = Math.min(window.innerWidth, window.innerHeight) * 0.35;
-      
+
       const centerX = window.innerWidth / 2;
       const centerY = window.innerHeight / 2;
       const x = centerX + Math.sin(angle) * distance - size / 2;
       const y = centerY - Math.cos(angle) * distance - size / 2;
-      
+
       indicator.style.cssText = `
         position: fixed;
         left: ${x}px;
@@ -309,7 +310,7 @@ export class HUD {
         z-index: 100;
         animation: damageArrowFade 0.8s ease-out forwards;
       `;
-      
+
       const arrow = document.createElement('div');
       // Arrow points inward (toward center/player) - add 180 degrees to point toward damage source
       const rotationDeg = (angle * (180 / Math.PI)) + 180;
@@ -320,19 +321,19 @@ export class HUD {
         position: relative;
         transform: rotate(${rotationDeg}deg);
       `;
-      
+
       arrow.innerHTML = `
         <svg viewBox="0 0 100 100" style="width:100%;height:100%;filter:drop-shadow(0 0 8px rgba(255,0,0,0.8));">
           <polygon points="50,10 20,70 50,55 80,70" fill="rgba(255,50,50,0.9)" stroke="rgba(255,100,100,1)" stroke-width="2"/>
         </svg>
       `;
-      
+
       indicator.appendChild(arrow);
       document.body.appendChild(indicator);
-      
+
       setTimeout(() => indicator.remove(), 800);
     }
-    
+
     const style = document.createElement('style');
     style.id = 'damage-indicator-style';
     if (!document.getElementById('damage-indicator-style')) {
@@ -349,7 +350,7 @@ export class HUD {
       `;
       document.head.appendChild(style);
     }
-    
+
     document.body.appendChild(overlay);
     setTimeout(() => overlay.remove(), 300);
   }
@@ -358,14 +359,14 @@ export class HUD {
     const entry = document.createElement('div');
     entry.className = 'kill-entry';
     if (isHeadshot) entry.classList.add('headshot');
-    
+
     const hsText = isHeadshot ? ' [HEADSHOT]' : '';
     entry.textContent = `${killerName} eliminated ${victimName}${hsText}`;
-    
+
     this.killFeed.insertBefore(entry, this.killFeed.firstChild);
-    
+
     setTimeout(() => entry.remove(), 4000);
-    
+
     while (this.killFeed.children.length > 5) {
       this.killFeed.lastChild.remove();
     }
@@ -373,13 +374,13 @@ export class HUD {
 
   showDeathScreen(killerName) {
     this.deathScreen.style.display = 'flex';
-    
+
     // Hide vignette when dead
     if (this.lowHealthVignette) {
       this.lowHealthVignette.style.opacity = 0;
       this.lowHealthVignette.classList.remove('pulsing');
     }
-    
+
     let spectateInfo = this.deathScreen.querySelector('.spectate-info');
     if (!spectateInfo) {
       spectateInfo = document.createElement('div');
@@ -408,14 +409,14 @@ export class HUD {
       `;
       document.getElementById('hud').appendChild(spellUI);
     }
-    
+
     const fill = spellUI.querySelector('.spell-fill');
     const text = spellUI.querySelector('.spell-text');
     const icon = spellUI.querySelector('.spell-icon');
-    
+
     const percent = ((max - current) / max) * 100;
     fill.style.width = `${percent}%`;
-    
+
     if (current > 0) {
       text.textContent = current.toFixed(1) + 's';
       icon.classList.add('on-cooldown');
@@ -434,6 +435,12 @@ export class HUD {
     }
   }
 
+  updateMapName(name) {
+    if (this.mapDisplay) {
+      this.mapDisplay.textContent = name;
+    }
+  }
+
   updatePlayerCount(count) {
     this.playerCount.textContent = `Players: ${count}`;
   }
@@ -442,7 +449,7 @@ export class HUD {
     this.coins = coins;
     if (this.coinsDisplay) this.coinsDisplay.textContent = coins;
     if (this.shopCoins) this.shopCoins.textContent = coins;
-    
+
     if (gained) {
       this.showCoinGain(gained);
     }
@@ -487,34 +494,34 @@ export class HUD {
 
   renderShopItems() {
     if (!this.shopItems) return;
-    
+
     this.shopItems.innerHTML = '';
-    
+
     const weapons = this.shopData.filter(i => i.category === 'weapon');
     const ammo = this.shopData.filter(i => i.category === 'ammo');
-    
+
     if (weapons.length > 0) {
       const header = document.createElement('div');
       header.className = 'shop-section-header';
       header.textContent = 'WEAPONS';
       this.shopItems.appendChild(header);
     }
-    
+
     weapons.forEach(item => {
       const owned = this.inventory.some(w => w.type === item.type && w.rarity === item.rarity);
       const canAfford = this.coins >= item.price;
-      
+
       const div = document.createElement('div');
       div.className = `shop-item ${item.rarity}`;
       if (owned) div.classList.add('owned');
       if (!canAfford && !owned) div.classList.add('cant-afford');
-      
+
       div.innerHTML = `
         <div class="item-name ${item.rarity}">${item.name}</div>
         <div class="item-rarity ${item.rarity}">${item.rarity.toUpperCase()}</div>
         <div class="item-price">${item.price}</div>
       `;
-      
+
       if (!owned && canAfford) {
         div.addEventListener('click', () => {
           if (this.onBuyCallback) {
@@ -522,30 +529,30 @@ export class HUD {
           }
         });
       }
-      
+
       this.shopItems.appendChild(div);
     });
-    
+
     if (ammo.length > 0) {
       const header = document.createElement('div');
       header.className = 'shop-section-header';
       header.textContent = 'AMMUNITION';
       this.shopItems.appendChild(header);
     }
-    
+
     ammo.forEach(item => {
       const canAfford = this.coins >= item.price;
-      
+
       const div = document.createElement('div');
       div.className = 'shop-item ammo';
       if (!canAfford) div.classList.add('cant-afford');
-      
+
       div.innerHTML = `
         <div class="item-name ammo">${item.name}</div>
         <div class="item-rarity ammo">CONSUMABLE</div>
         <div class="item-price">${item.price}</div>
       `;
-      
+
       if (canAfford) {
         div.addEventListener('click', () => {
           if (this.onBuyCallback) {
@@ -553,7 +560,7 @@ export class HUD {
           }
         });
       }
-      
+
       this.shopItems.appendChild(div);
     });
   }
@@ -576,7 +583,7 @@ export class HUD {
       `;
       document.getElementById('hud').appendChild(container);
     }
-    
+
     container.style.display = 'block';
     const fill = container.querySelector('.boss-health-fill');
     const text = container.querySelector('.boss-health-text');
@@ -592,27 +599,27 @@ export class HUD {
 
   updateBossTimer(seconds) {
     let timerEl = document.getElementById('boss-timer');
-    
+
     if (seconds === null) {
       if (timerEl) timerEl.style.display = 'none';
       return;
     }
-    
+
     if (!timerEl) {
       timerEl = document.createElement('div');
       timerEl.id = 'boss-timer';
       document.getElementById('hud').appendChild(timerEl);
     }
-    
+
     timerEl.style.display = 'block';
-    
+
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     timerEl.innerHTML = `
       <div class="timer-label">BOSS SPAWN</div>
       <div class="timer-value">${mins}:${secs.toString().padStart(2, '0')}</div>
     `;
-    
+
     if (seconds <= 30) {
       timerEl.classList.add('warning');
     } else {
@@ -627,10 +634,10 @@ export class HUD {
       alertEl.id = 'boss-alert';
       document.getElementById('hud').appendChild(alertEl);
     }
-    
+
     alertEl.textContent = message;
     alertEl.classList.add('show');
-    
+
     setTimeout(() => {
       alertEl.classList.remove('show');
     }, 3000);
@@ -643,12 +650,12 @@ export class HUD {
       container.id = 'admin-messages';
       document.getElementById('hud').appendChild(container);
     }
-    
+
     const msgEl = document.createElement('div');
     msgEl.className = `admin-msg admin-msg-${type}`;
     msgEl.innerHTML = `<span class="admin-tag">ADMIN</span> ${message}`;
     container.appendChild(msgEl);
-    
+
     setTimeout(() => {
       msgEl.classList.add('fade-out');
       setTimeout(() => msgEl.remove(), 500);
@@ -674,7 +681,7 @@ export class HUD {
       `;
       document.getElementById('hud').appendChild(container);
     }
-    
+
     // For airdrop_warning, update existing element instead of creating new
     if (data.type === 'airdrop_warning') {
       let existingWarning = document.getElementById('airdrop-warning-alert');
@@ -683,21 +690,21 @@ export class HUD {
         return;
       }
     }
-    
+
     // Limit max alerts to 3
     while (container.children.length >= 3) {
       container.removeChild(container.firstChild);
     }
-    
+
     const alertEl = document.createElement('div');
-    
+
     // Add ID for airdrop_warning so we can update it
     if (data.type === 'airdrop_warning') {
       alertEl.id = 'airdrop-warning-alert';
     }
-    
+
     let bgColor, textColor, borderColor, icon;
-    switch(data.type) {
+    switch (data.type) {
       case 'headshot':
         bgColor = 'rgba(255, 50, 50, 0.9)';
         textColor = '#fff';
@@ -746,7 +753,7 @@ export class HUD {
         borderColor = '#00c8ff';
         icon = '⭐';
     }
-    
+
     alertEl.style.cssText = `
       background: ${bgColor};
       color: ${textColor};
@@ -762,14 +769,14 @@ export class HUD {
       animation: serverAlertPop 0.3s ease-out, serverAlertShake 0.5s ease-in-out 0.3s;
       opacity: 0;
     `;
-    
+
     alertEl.innerHTML = `${icon} ${data.message} ${icon}`;
     container.appendChild(alertEl);
-    
+
     requestAnimationFrame(() => {
       alertEl.style.opacity = '1';
     });
-    
+
     const style = document.createElement('style');
     style.textContent = `
       @keyframes serverAlertPop {
@@ -787,7 +794,7 @@ export class HUD {
       style.id = 'server-alert-styles';
       document.head.appendChild(style);
     }
-    
+
     // Different display times based on type
     let displayTime = 3000;
     if (data.type === 'airdrop_warning') {
@@ -795,7 +802,7 @@ export class HUD {
     } else if (data.type === 'airdrop') {
       displayTime = 4000; // Longer for airdrop announcements
     }
-    
+
     setTimeout(() => {
       alertEl.style.transition = 'opacity 0.5s, transform 0.5s';
       alertEl.style.opacity = '0';
@@ -806,7 +813,7 @@ export class HUD {
 
   showBurnEffect(active) {
     let overlay = document.getElementById('burn-overlay');
-    
+
     if (!overlay) {
       overlay = document.createElement('div');
       overlay.id = 'burn-overlay';
@@ -824,7 +831,7 @@ export class HUD {
         box-shadow: inset 0 0 100px rgba(255, 50, 0, 0.5);
       `;
       document.getElementById('hud').appendChild(overlay);
-      
+
       const style = document.createElement('style');
       style.textContent = `
         @keyframes burnPulse {
@@ -834,7 +841,7 @@ export class HUD {
       `;
       document.head.appendChild(style);
     }
-    
+
     if (active) {
       overlay.style.opacity = '1';
       overlay.style.animation = 'burnPulse 0.5s ease-in-out infinite';
@@ -846,7 +853,7 @@ export class HUD {
 
   showWallrideIndicator(active) {
     let indicator = document.getElementById('wallride-indicator');
-    
+
     if (!indicator) {
       indicator = document.createElement('div');
       indicator.id = 'wallride-indicator';
@@ -874,24 +881,24 @@ export class HUD {
       indicator.textContent = 'WALLRIDE';
       document.getElementById('hud').appendChild(indicator);
     }
-    
+
     indicator.style.opacity = active ? '1' : '0';
   }
 
   updateRoundTimer(timeRemaining, phase) {
     let timerEl = document.getElementById('round-timer');
-    
+
     if (!timerEl) {
       timerEl = document.createElement('div');
       timerEl.id = 'round-timer';
       document.getElementById('hud').appendChild(timerEl);
     }
-    
+
     timerEl.style.display = 'block';
-    
+
     const mins = Math.floor(timeRemaining / 60);
     const secs = timeRemaining % 60;
-    
+
     if (phase === 'intermission') {
       timerEl.innerHTML = `
         <div class="round-timer-label">NEXT ROUND</div>
@@ -904,7 +911,7 @@ export class HUD {
         <div class="round-timer-value">${mins}:${secs.toString().padStart(2, '0')}</div>
       `;
       timerEl.classList.remove('intermission');
-      
+
       if (timeRemaining <= 30) {
         timerEl.classList.add('ending');
       } else {
@@ -915,16 +922,16 @@ export class HUD {
 
   showRoundEnd(rankings) {
     let screen = document.getElementById('round-end-screen');
-    
+
     if (!screen) {
       screen = document.createElement('div');
       screen.id = 'round-end-screen';
       document.getElementById('hud').appendChild(screen);
     }
-    
+
     const winner = rankings[0];
     const podium = rankings.slice(0, 3);
-    
+
     let rankingsHtml = '';
     rankings.forEach((player, index) => {
       const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '';
@@ -939,7 +946,7 @@ export class HUD {
         </div>
       `;
     });
-    
+
     screen.innerHTML = `
       <div class="round-end-overlay"></div>
       <div class="round-end-content">
@@ -967,7 +974,7 @@ export class HUD {
         </div>
       </div>
     `;
-    
+
     screen.style.display = 'flex';
   }
 
@@ -980,19 +987,19 @@ export class HUD {
 
   showRoundStart() {
     let popup = document.getElementById('round-start-popup');
-    
+
     if (!popup) {
       popup = document.createElement('div');
       popup.id = 'round-start-popup';
       document.getElementById('hud').appendChild(popup);
     }
-    
+
     popup.innerHTML = `
       <div class="round-start-text">ROUND START</div>
       <div class="round-start-sub">Fight!</div>
     `;
     popup.classList.add('show');
-    
+
     setTimeout(() => {
       popup.classList.remove('show');
     }, 3000);

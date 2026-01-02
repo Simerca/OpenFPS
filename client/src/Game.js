@@ -74,7 +74,7 @@ export class Game {
 
     this.fireballLaunchBuffer = null;
     this.audioContext = null;
-    
+
     this.monsterSoundBuffers = {
       zombie: [],
       insects: null
@@ -288,7 +288,7 @@ export class Game {
 
   setupScene() {
     this.scene = new THREE.Scene();
-    
+
     // Load cubemap skybox
     const cubeTextureLoader = new THREE.CubeTextureLoader();
     cubeTextureLoader.setPath('src/Graphics/sky_17_2k/sky_17_cubemap_2k/');
@@ -331,7 +331,7 @@ export class Game {
 
     const hemi = new THREE.HemisphereLight(0x88ccff, 0x445566, 1);
     this.scene.add(hemi);
-    
+
     this.createSkyRift();
   }
 
@@ -339,7 +339,7 @@ export class Game {
     this.skyRiftGroup = new THREE.Group();
     this.skyRiftGroup.position.set(0, 45, -30);
     this.skyRiftGroup.rotation.x = Math.PI / 4; // More tilted toward player
-    
+
     // Main rift opening - elongated tear shape
     const riftShape = new THREE.Shape();
     riftShape.moveTo(0, -15);
@@ -347,7 +347,7 @@ export class Game {
     riftShape.bezierCurveTo(10, 3, 8, 10, 0, 15);
     riftShape.bezierCurveTo(-8, 10, -10, 3, -10, 0);
     riftShape.bezierCurveTo(-10, -3, -8, -10, 0, -15);
-    
+
     const riftGeom = new THREE.ShapeGeometry(riftShape);
     const riftMat = new THREE.MeshBasicMaterial({
       color: 0x000000,
@@ -357,7 +357,7 @@ export class Game {
     });
     const riftCore = new THREE.Mesh(riftGeom, riftMat);
     this.skyRiftGroup.add(riftCore);
-    
+
     // Inner glow layer
     const innerGlowShape = new THREE.Shape();
     innerGlowShape.moveTo(0, -13);
@@ -365,7 +365,7 @@ export class Game {
     innerGlowShape.bezierCurveTo(8.5, 2.5, 7, 9, 0, 13);
     innerGlowShape.bezierCurveTo(-7, 9, -8.5, 2.5, -8.5, 0);
     innerGlowShape.bezierCurveTo(-8.5, -2.5, -7, -9, 0, -13);
-    
+
     const innerGlowGeom = new THREE.ShapeGeometry(innerGlowShape);
     const innerGlowMat = new THREE.MeshBasicMaterial({
       color: 0x330055,
@@ -376,7 +376,7 @@ export class Game {
     const innerGlow = new THREE.Mesh(innerGlowGeom, innerGlowMat);
     innerGlow.position.z = 0.1;
     this.skyRiftGroup.add(innerGlow);
-    
+
     // Outer glow/energy ring
     const outerRingGeom = new THREE.RingGeometry(12, 18, 64);
     const outerRingMat = new THREE.MeshBasicMaterial({
@@ -390,7 +390,7 @@ export class Game {
     outerRing.position.z = -0.5;
     this.skyRiftGroup.add(outerRing);
     this.skyRiftOuterRing = outerRing;
-    
+
     // Energy tendrils around the rift
     this.skyRiftTendrils = [];
     for (let i = 0; i < 12; i++) {
@@ -403,7 +403,7 @@ export class Game {
         opacity: 0.4
       });
       const tendril = new THREE.Mesh(tendrilGeom, tendrilMat);
-      
+
       const radius = 11 + Math.random() * 3;
       tendril.position.x = Math.cos(angle) * radius;
       tendril.position.y = Math.sin(angle) * radius * 1.5;
@@ -415,11 +415,11 @@ export class Game {
         speed: 0.3 + Math.random() * 0.3,
         phase: Math.random() * Math.PI * 2
       };
-      
+
       this.skyRiftGroup.add(tendril);
       this.skyRiftTendrils.push(tendril);
     }
-    
+
     // Floating particles/debris
     this.skyRiftParticles = [];
     for (let i = 0; i < 20; i++) {
@@ -430,7 +430,7 @@ export class Game {
         opacity: 0.6
       });
       const particle = new THREE.Mesh(particleGeom, particleMat);
-      
+
       const angle = Math.random() * Math.PI * 2;
       const radius = 5 + Math.random() * 10;
       particle.position.x = Math.cos(angle) * radius;
@@ -443,11 +443,11 @@ export class Game {
         floatPhase: Math.random() * Math.PI * 2,
         floatSpeed: 0.5 + Math.random() * 0.5
       };
-      
+
       this.skyRiftGroup.add(particle);
       this.skyRiftParticles.push(particle);
     }
-    
+
     // Lightning bolts (static meshes that we'll animate opacity)
     this.skyRiftLightning = [];
     for (let i = 0; i < 4; i++) {
@@ -455,7 +455,7 @@ export class Game {
       const startAngle = (i / 4) * Math.PI * 2;
       const startX = Math.cos(startAngle) * 8;
       const startY = Math.sin(startAngle) * 12;
-      
+
       points.push(new THREE.Vector3(startX, startY, 0));
       let x = startX, y = startY;
       for (let j = 0; j < 5; j++) {
@@ -465,7 +465,7 @@ export class Game {
       }
       // End toward center
       points.push(new THREE.Vector3(x * 0.3, y * 0.3, 0));
-      
+
       const lightningGeom = new THREE.BufferGeometry().setFromPoints(points);
       const lightningMat = new THREE.LineBasicMaterial({
         color: 0xaa66ff,
@@ -477,27 +477,27 @@ export class Game {
         nextFlash: Math.random() * 3000,
         flashDuration: 0
       };
-      
+
       this.skyRiftGroup.add(lightning);
       this.skyRiftLightning.push(lightning);
     }
-    
+
     this.scene.add(this.skyRiftGroup);
     this.skyRiftTime = 0;
   }
 
   updateSkyRift(delta) {
     if (!this.skyRiftGroup) return;
-    
+
     this.skyRiftTime += delta;
     const time = this.skyRiftTime;
-    
+
     // Animate outer ring pulsing
     if (this.skyRiftOuterRing) {
       this.skyRiftOuterRing.material.opacity = 0.25 + Math.sin(time * 0.5) * 0.1;
       this.skyRiftOuterRing.rotation.z = time * 0.05;
     }
-    
+
     // Animate tendrils
     this.skyRiftTendrils.forEach(tendril => {
       const d = tendril.userData;
@@ -506,7 +506,7 @@ export class Game {
       tendril.material.opacity = 0.3 + wave * 0.15;
       tendril.position.z = -1 + Math.sin(time * d.speed * 0.5 + d.phase) * 0.5;
     });
-    
+
     // Animate particles orbiting
     this.skyRiftParticles.forEach(particle => {
       const d = particle.userData;
@@ -516,7 +516,7 @@ export class Game {
       particle.position.z = Math.sin(time * d.floatSpeed + d.floatPhase) * 2;
       particle.material.opacity = 0.4 + Math.sin(time * 2 + d.floatPhase) * 0.2;
     });
-    
+
     // Animate lightning flashes
     const now = performance.now();
     this.skyRiftLightning.forEach(lightning => {
@@ -529,7 +529,7 @@ export class Game {
         lightning.material.opacity = 0.8;
         d.flashDuration = 150 + Math.random() * 100;
         d.nextFlash = now + 2000 + Math.random() * 4000;
-        
+
         // Regenerate lightning path
         const points = [];
         const startAngle = Math.random() * Math.PI * 2;
@@ -572,20 +572,23 @@ export class Game {
 
   async startGame() {
     this.playerName = this.getUsername();
-    
+
     const noMonstersToggle = document.getElementById('no-monsters-toggle');
     this.noMonstersMode = noMonstersToggle ? noMonstersToggle.checked : false;
+
+    const mapSelect = document.getElementById('map-select');
+    this.selectedMapId = mapSelect ? mapSelect.value : 'arena_1';
 
     document.getElementById('start-screen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
 
     await this.lockPointer();
-    
+
     // Initialize spatial audio on game start
     this.initSpatialAudio();
 
     this.network = new Network(this);
-    await this.network.connect(this.playerName, this.noMonstersMode);
+    await this.network.connect(this.playerName, this.noMonstersMode, this.selectedMapId);
 
     this.player = new Player(this.camera, this.scene, this.world);
     this.weaponSystem = new WeaponSystem(this.scene, this.camera, this.network);
@@ -713,7 +716,7 @@ export class Game {
     do {
       nextIndex = Math.floor(Math.random() * this.musicTracks.length);
     } while (nextIndex === this.lastPlayedTrack && this.musicTracks.length > 1);
-    
+
     this.lastPlayedTrack = nextIndex;
     const track = this.musicTracks[nextIndex];
     track.play().catch(() => { });
@@ -756,7 +759,7 @@ export class Game {
         this.fireballLaunchBuffer = decoded;
       })
       .catch(() => { });
-    
+
     // Load monster sounds
     ['zombie-1', 'zombie-2', 'zombie-3'].forEach((name, index) => {
       fetch(`/src/Sound/${name}.mp3`)
@@ -767,7 +770,7 @@ export class Game {
         })
         .catch(() => { });
     });
-    
+
     fetch('/src/Sound/insects-chirp.mp3')
       .then(res => res.arrayBuffer())
       .then(buffer => this.audioContext.decodeAudioData(buffer))
@@ -806,7 +809,7 @@ export class Game {
 
   playSpatialMonsterSound(position, type = 'zombie') {
     if (!this.audioContext) return;
-    
+
     let buffer;
     if (type === 'zombie') {
       const zombieBuffers = this.monsterSoundBuffers.zombie.filter(b => b);
@@ -815,7 +818,7 @@ export class Game {
     } else if (type === 'insects') {
       buffer = this.monsterSoundBuffers.insects;
     }
-    
+
     if (!buffer) return;
 
     const source = this.audioContext.createBufferSource();
@@ -939,7 +942,39 @@ export class Game {
     }, { once: true });
   }
 
+  onMapChange(mapId) {
+    if (this.world && this.world.mapId === mapId) return;
+
+    console.log(`Map change received: ${mapId}`);
+
+    if (this.world) {
+      this.world.cleanup();
+    }
+
+    this.world = new World(this.scene, mapId);
+    if (this.player) this.player.world = this.world;
+    if (this.weaponSystem) this.weaponSystem.world = this.world;
+
+    // Clear monsters and pickups as they will be re-spawned by new gameState
+    this.monsters.forEach(m => this.scene.remove(m));
+    this.monsters.clear();
+
+    this.healthPickups.forEach(p => this.scene.remove(p));
+    this.healthPickups.clear();
+
+    this.hud.updateMapName(this.world.config.name);
+    this.hud.showNotification(`Entering ${this.world.config.name}`, 'info');
+  }
+
   onPlayerInit(data) {
+    if (data.mapId && (!this.world || this.world.mapId !== data.mapId)) {
+      if (this.world) this.world.cleanup();
+      this.world = new World(this.scene, data.mapId);
+      if (this.player) this.player.world = this.world;
+      if (this.weaponSystem) this.weaponSystem.world = this.world;
+      this.hud.updateMapName(this.world.config.name);
+    }
+
     this.player.id = data.id;
     this.player.position.copy(new THREE.Vector3(
       data.players[data.id]?.position.x || 0,
@@ -1219,14 +1254,14 @@ export class Game {
     }
 
     monster.position.y = data.position.y + Math.sin(t * 4) * 0.03;
-    
+
     // Monster sounds - spatialized and occasional
     if (this.player && this.audioContext) {
       const now = performance.now();
       const dx = monster.position.x - this.player.position.x;
       const dz = monster.position.z - this.player.position.z;
       const distSq = dx * dx + dz * dz;
-      
+
       // Zombie growl when close to player
       if (distSq < 400 && now - this.lastMonsterSoundTime > 3000 && Math.random() < 0.08) {
         this.playSpatialMonsterSound(monster.position, 'zombie');
@@ -1244,7 +1279,7 @@ export class Game {
     const monster = this.monsters.get(data.id);
     if (monster) {
       monster.userData.health = data.health;
-      
+
       // Only show hitmarker if local player is the attacker
       if (data.attackerId === this.network.socket.id) {
         const maxHp = data.maxHealth || monster.userData.maxHealth || 50;
@@ -1263,15 +1298,15 @@ export class Game {
     if (monster) {
       this.playMonsterDeathAnimation(monster);
     }
-    
+
     if (data.killerId === this.player?.id) {
       this.weaponSystem?.addKill();
-      
+
       // Random kill voice line (20% chance)
       if (Math.random() < 0.2) {
         const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
         voice.currentTime = 0;
-        voice.play().catch(() => {});
+        voice.play().catch(() => { });
       }
     }
   }
@@ -1360,7 +1395,7 @@ export class Game {
   createDarkPortal(position, onComplete) {
     const portalGroup = new THREE.Group();
     portalGroup.position.copy(position);
-    
+
     // Main portal ring
     const ringGeom = new THREE.RingGeometry(0.1, 1.5, 32);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -1372,7 +1407,7 @@ export class Game {
     const ring = new THREE.Mesh(ringGeom, ringMat);
     ring.rotation.x = -Math.PI / 2;
     portalGroup.add(ring);
-    
+
     // Inner swirl
     const swirlGeom = new THREE.CircleGeometry(1.4, 32);
     const swirlMat = new THREE.MeshBasicMaterial({
@@ -1385,7 +1420,7 @@ export class Game {
     swirl.rotation.x = -Math.PI / 2;
     swirl.position.y = 0.01;
     portalGroup.add(swirl);
-    
+
     // Outer glow ring
     const glowGeom = new THREE.RingGeometry(1.3, 1.8, 32);
     const glowMat = new THREE.MeshBasicMaterial({
@@ -1398,7 +1433,7 @@ export class Game {
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.02;
     portalGroup.add(glow);
-    
+
     // Particle tendrils rising from portal
     const tendrils = [];
     for (let i = 0; i < 8; i++) {
@@ -1424,19 +1459,19 @@ export class Game {
       portalGroup.add(tendril);
       tendrils.push(tendril);
     }
-    
+
     this.scene.add(portalGroup);
-    
+
     // Animation
     const startTime = performance.now();
     const duration = 1500; // 1.5 seconds
     const spawnDelay = 800; // Monster appears after 0.8s
     let spawned = false;
-    
+
     const animate = () => {
       const elapsed = performance.now() - startTime;
       const progress = Math.min(elapsed / duration, 1);
-      
+
       // Phase 1: Portal opens (0-0.3)
       if (progress < 0.3) {
         const t = progress / 0.3;
@@ -1454,11 +1489,11 @@ export class Game {
         ringMat.opacity = 0.8;
         swirlMat.opacity = 0.9;
         glowMat.opacity = 0.6 + Math.sin(elapsed * 0.01) * 0.2;
-        
+
         // Swirl rotation
         swirl.rotation.z = elapsed * 0.005;
         glow.rotation.z = -elapsed * 0.003;
-        
+
         // Tendrils rise and swirl
         tendrils.forEach(tendril => {
           const d = tendril.userData;
@@ -1483,13 +1518,13 @@ export class Game {
           tendril.position.y *= 0.95;
         });
       }
-      
+
       // Spawn monster
       if (!spawned && elapsed >= spawnDelay) {
         spawned = true;
         if (onComplete) onComplete();
       }
-      
+
       // Continue or cleanup
       if (progress < 1) {
         requestAnimationFrame(animate);
@@ -1507,7 +1542,7 @@ export class Game {
         });
       }
     };
-    
+
     animate();
   }
 
@@ -1705,8 +1740,8 @@ export class Game {
 
     // Crate
     const crateGeo = new THREE.BoxGeometry(2, 1.5, 2);
-    const crateMat = new THREE.MeshStandardMaterial({ 
-      color: 0x8B4513, 
+    const crateMat = new THREE.MeshStandardMaterial({
+      color: 0x8B4513,
       roughness: 0.8,
       metalness: 0.1
     });
@@ -1725,9 +1760,9 @@ export class Game {
 
     // Legendary glow effect
     const glowGeo = new THREE.BoxGeometry(2.2, 1.7, 2.2);
-    const glowMat = new THREE.MeshBasicMaterial({ 
-      color: 0xffaa00, 
-      transparent: true, 
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xffaa00,
+      transparent: true,
       opacity: 0.3,
       side: THREE.BackSide
     });
@@ -1736,11 +1771,11 @@ export class Game {
 
     // Parachute
     const parachuteGroup = new THREE.Group();
-    
+
     // Canopy
     const canopyGeo = new THREE.SphereGeometry(3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const canopyMat = new THREE.MeshStandardMaterial({ 
-      color: 0xff4400, 
+    const canopyMat = new THREE.MeshStandardMaterial({
+      color: 0xff4400,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.9
@@ -1754,9 +1789,9 @@ export class Game {
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
       const stripeGeo = new THREE.PlaneGeometry(0.4, 3);
-      const stripeMat = new THREE.MeshBasicMaterial({ 
-        color: i % 2 === 0 ? 0xffffff : 0xff4400, 
-        side: THREE.DoubleSide 
+      const stripeMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xffffff : 0xff4400,
+        side: THREE.DoubleSide
       });
       const stripe = new THREE.Mesh(stripeGeo, stripeMat);
       stripe.position.set(
@@ -1786,10 +1821,10 @@ export class Game {
 
     // Marker beam
     const beamGeo = new THREE.CylinderGeometry(0.1, 0.5, 100, 8);
-    const beamMat = new THREE.MeshBasicMaterial({ 
-      color: 0xffaa00, 
-      transparent: true, 
-      opacity: 0.3 
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffaa00,
+      transparent: true,
+      opacity: 0.3
     });
     const beam = new THREE.Mesh(beamGeo, beamMat);
     beam.position.y = -50;
@@ -1811,14 +1846,14 @@ export class Game {
   onAirdropUpdate(data) {
     if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
     this.activeAirdrop.position.y = data.position.y;
-    
+
     // Animate parachute sway
     const time = performance.now() * 0.001;
     if (this.activeAirdrop.userData.parachute) {
       this.activeAirdrop.userData.parachute.rotation.x = Math.sin(time * 2) * 0.1;
       this.activeAirdrop.userData.parachute.rotation.z = Math.cos(time * 1.5) * 0.1;
     }
-    
+
     // Pulse glow
     if (this.activeAirdrop.userData.glow) {
       this.activeAirdrop.userData.glow.material.opacity = 0.2 + Math.sin(time * 4) * 0.15;
@@ -1827,15 +1862,15 @@ export class Game {
 
   onAirdropLanded(data) {
     if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
-    
+
     // Remove parachute
     if (this.activeAirdrop.userData.parachute) {
       this.activeAirdrop.remove(this.activeAirdrop.userData.parachute);
     }
-    
+
     // Landing effect
     this.createAirdropLandingEffect(this.activeAirdrop.position.clone());
-    
+
     this.hud.showServerAlert({
       type: 'airdrop',
       message: `AIRDROP au sol! ${this.activeAirdrop.userData.weaponType.toUpperCase()} LEGENDARY`,
@@ -1846,9 +1881,9 @@ export class Game {
   createAirdropLandingEffect(position) {
     // Dust ring
     const ringGeo = new THREE.RingGeometry(0.5, 3, 32);
-    const ringMat = new THREE.MeshBasicMaterial({ 
-      color: 0xccaa77, 
-      transparent: true, 
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xccaa77,
+      transparent: true,
       opacity: 0.8,
       side: THREE.DoubleSide
     });
@@ -1893,14 +1928,14 @@ export class Game {
 
   onAirdropCollected(data) {
     if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
-    
+
     // Collection effect
     this.createAirdropCollectEffect(this.activeAirdrop.position.clone());
-    
+
     // Remove airdrop mesh
     this.scene.remove(this.activeAirdrop);
     this.activeAirdrop = null;
-    
+
     // If it's us, update weapon and auto-equip
     if (data.playerId === this.player?.id) {
       if (this.weaponSystem) {
@@ -1965,7 +2000,7 @@ export class Game {
 
   onAirdropExpired(data) {
     if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
-    
+
     // Fade out effect
     const airdrop = this.activeAirdrop;
     const startTime = performance.now();
@@ -1984,7 +2019,7 @@ export class Game {
       requestAnimationFrame(animate);
     };
     animate();
-    
+
     this.hud.showServerAlert({
       type: 'airdrop',
       message: 'Airdrop expiré!',
@@ -1994,19 +2029,19 @@ export class Game {
 
   updateAirdrop(delta) {
     if (!this.activeAirdrop) return;
-    
+
     const time = performance.now() * 0.001;
-    
+
     // Animate glow
     if (this.activeAirdrop.userData.glow) {
       this.activeAirdrop.userData.glow.material.opacity = 0.2 + Math.sin(time * 4) * 0.15;
     }
-    
+
     // Animate beam
     if (this.activeAirdrop.userData.beam) {
       this.activeAirdrop.userData.beam.material.opacity = 0.2 + Math.sin(time * 2) * 0.1;
     }
-    
+
     // Floating effect when landed (no parachute)
     if (!this.activeAirdrop.userData.parachute?.parent) {
       this.activeAirdrop.position.y = 2 + Math.sin(time * 2) * 0.2;
@@ -2304,7 +2339,7 @@ export class Game {
 
   onBossHit(data) {
     this.hud.showBossHealth(data.health, data.maxHealth);
-    
+
     // Only show hitmarker and damage text if local player is the attacker
     if (data.attackerId === this.network.socket.id) {
       this.hud.showHitmarker(data.isWeakSpot, (data.health / data.maxHealth) * 100);
@@ -2328,15 +2363,15 @@ export class Game {
     this.hud.hideBossHealth();
     this.hud.showBossAlert(`BOSS DEFEATED BY ${data.killerName}!`);
     this.stopBossMusic();
-    
+
     if (data.killerId === this.player?.id) {
       this.weaponSystem?.addKill();
-      
+
       // Kill voice line for boss kill (50% chance - it's a boss after all!)
       if (Math.random() < 0.5) {
         const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
         voice.currentTime = 0;
-        voice.play().catch(() => {});
+        voice.play().catch(() => { });
       }
     }
   }
@@ -2452,7 +2487,7 @@ export class Game {
   onRoundStart(data) {
     this.hud.hideRoundEnd();
     this.hud.showRoundStart();
-    
+
     if (this.player && data.players[this.player.id]) {
       const playerData = data.players[this.player.id];
       this.player.position.set(
@@ -2468,12 +2503,12 @@ export class Game {
       this.player.userData.xp = playerData.xp;
       this.player.userData.coins = playerData.coins;
       this.player.userData.inventory = playerData.inventory;
-      
+
       this.hud.updateHealth(playerData.health, playerData.maxHealth);
       this.hud.updateXp(playerData.xp, playerData.level, 0);
       this.hud.updateCoins(playerData.coins, null);
       this.hud.updateInventory(playerData.inventory);
-      
+
       if (this.weaponSystem) {
         this.weaponSystem.switchWeapon('pistol', 'common');
       }
@@ -2909,10 +2944,10 @@ export class Game {
 
     if (weaponType === 'katana') {
       // Create katana model for remote player (held vertically, blade up)
-      const bladeMat = new THREE.MeshStandardMaterial({ 
-        color: 0xccccdd, 
-        metalness: 1.0, 
-        roughness: 0.1 
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0xccccdd,
+        metalness: 1.0,
+        roughness: 0.1
       });
       const handleMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
       const guardMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.9 });
@@ -2980,7 +3015,7 @@ export class Game {
       weaponBarrel.position.z = -0.25;
       const weaponGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.06), weaponMat);
       weaponGrip.position.set(0, -0.08, 0.08);
-      
+
       weaponGroup.add(weaponBody);
       weaponGroup.add(weaponBarrel);
       weaponGroup.add(weaponGrip);
@@ -3210,9 +3245,9 @@ export class Game {
 
     // Create air ring effect
     const ringGeo = new THREE.RingGeometry(0.1, 0.5, 16);
-    const ringMat = new THREE.MeshBasicMaterial({ 
-      color: 0x88ccff, 
-      transparent: true, 
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x88ccff,
+      transparent: true,
       opacity: 0.6,
       side: THREE.DoubleSide
     });
@@ -3245,17 +3280,17 @@ export class Game {
     const lineCount = 12;
     const forward = new THREE.Vector3(0, 0, -1);
     forward.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.player.yaw);
-    
+
     for (let i = 0; i < lineCount; i++) {
       const line = new THREE.Mesh(
         new THREE.BoxGeometry(0.02, 0.02, 0.8),
-        new THREE.MeshBasicMaterial({ 
-          color: 0x88ccff, 
-          transparent: true, 
-          opacity: 0.7 
+        new THREE.MeshBasicMaterial({
+          color: 0x88ccff,
+          transparent: true,
+          opacity: 0.7
         })
       );
-      
+
       // Position around the player
       const angle = (i / lineCount) * Math.PI * 2;
       const radius = 0.4 + Math.random() * 0.3;
@@ -3263,36 +3298,36 @@ export class Game {
       line.position.x += Math.cos(angle) * radius;
       line.position.y += (Math.random() - 0.5) * 1.5;
       line.position.z += Math.sin(angle) * radius;
-      
+
       // Rotate to face backward (opposite of movement)
       line.lookAt(line.position.clone().sub(forward));
-      
+
       this.scene.add(line);
-      
+
       const startTime = performance.now();
       const duration = 150 + Math.random() * 100;
-      
+
       const animate = () => {
         const elapsed = performance.now() - startTime;
         const t = elapsed / duration;
-        
+
         if (t >= 1) {
           this.scene.remove(line);
           line.geometry.dispose();
           line.material.dispose();
           return;
         }
-        
+
         // Move backward and fade
         line.position.addScaledVector(forward, -0.3);
         line.material.opacity = 0.7 * (1 - t);
         line.scale.z = 1 + t * 2;
-        
+
         requestAnimationFrame(animate);
       };
       animate();
     }
-    
+
     // Camera FOV punch effect
     const originalFOV = this.camera.fov;
     const startTime = performance.now();
@@ -4129,12 +4164,12 @@ export class Game {
         this.impactSounds.bullet.currentTime = 0;
         this.impactSounds.bullet.play().catch(() => { });
       }
-      
+
       // Random hit voice line (20% chance)
       if (Math.random() < 0.2) {
         const voice = this.hitVoices[Math.floor(Math.random() * this.hitVoices.length)];
         voice.currentTime = 0;
-        voice.play().catch(() => {});
+        voice.play().catch(() => { });
       }
     }
 
@@ -4166,12 +4201,12 @@ export class Game {
       this.spectatingKillerId = data.killerId;
       this.spectatingKillerName = data.killerName;
       this.hud.showDeathScreen(data.killerName);
-      
+
       // Random death voice line (30% chance)
       if (Math.random() < 0.3) {
         const voice = this.deathVoices[Math.floor(Math.random() * this.deathVoices.length)];
         voice.currentTime = 0;
-        voice.play().catch(() => {});
+        voice.play().catch(() => { });
       }
     }
 
@@ -4186,12 +4221,12 @@ export class Game {
       if (this.player.killStreak >= 3) {
         this.weaponSystem.playMonsterkillSound();
       }
-      
+
       // Random kill voice line (25% chance)
       if (Math.random() < 0.25) {
         const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
         voice.currentTime = 0;
-        voice.play().catch(() => {});
+        voice.play().catch(() => { });
       }
     }
 
@@ -4338,12 +4373,12 @@ export class Game {
     slash.position.y += 1.5;
     slash.rotation.x = Math.PI / 2;
     slash.rotation.z = Math.random() * Math.PI;
-    
+
     this.scene.add(slash);
-    
+
     const startTime = performance.now();
     const duration = 250;
-    
+
     const animate = () => {
       const t = (performance.now() - startTime) / duration;
       if (t >= 1) {
@@ -4362,7 +4397,7 @@ export class Game {
 
   onRocketExplosion(data) {
     const position = new THREE.Vector3(data.x, data.y, data.z);
-    
+
     // Remove any remote rockets near the explosion
     if (this.remoteRockets) {
       for (let i = this.remoteRockets.length - 1; i >= 0; i--) {
@@ -4372,7 +4407,7 @@ export class Game {
         }
       }
     }
-    
+
     if (data.shooterId !== this.player.id) {
       this.weaponSystem.createRocketExplosion(position, data.radius);
     }
@@ -4380,13 +4415,13 @@ export class Game {
 
   onRemoteRaygunStart(data) {
     if (data.playerId === this.player?.id) return;
-    
+
     const playerMesh = this.remotePlayers.get(data.playerId);
     if (!playerMesh) return;
 
     // Create raygun beam effect for remote player
     const beamGroup = new THREE.Group();
-    
+
     // Electric beam core
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0x00ffff,
@@ -4416,7 +4451,7 @@ export class Game {
     // Position at player's weapon
     beamGroup.position.copy(playerMesh.position);
     beamGroup.position.y += 1.4;
-    
+
     this.scene.add(beamGroup);
 
     // Store reference
@@ -4432,13 +4467,13 @@ export class Game {
     const sound = new Audio('/src/Sound/electric.mp3');
     sound.loop = true;
     sound.volume = 0.2;
-    sound.play().catch(() => {});
+    sound.play().catch(() => { });
     return sound;
   }
 
   onRemoteRaygunStop(data) {
     if (!this.remoteRaygunBeams) return;
-    
+
     const beamData = this.remoteRaygunBeams.get(data.playerId);
     if (beamData) {
       if (beamData.sound) {
@@ -4489,26 +4524,26 @@ export class Game {
 
   onRemoteRocketFired(data) {
     if (data.playerId === this.player?.id) return;
-    
+
     const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
     const direction = new THREE.Vector3(data.direction.x, data.direction.y, data.direction.z);
-    
+
     // Create visual-only rocket for remote player
     const rocket = new THREE.Group();
-    
+
     // Missile body
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.3 });
     const missileBody = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), bodyMat);
     missileBody.rotateX(Math.PI / 2);
     rocket.add(missileBody);
-    
+
     // Missile nose cone
     const tipMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.9, roughness: 0.2 });
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 12), tipMat);
     nose.rotateX(-Math.PI / 2);
     nose.position.z = -0.4;
     rocket.add(nose);
-    
+
     // Fins
     const finGeom = new THREE.BoxGeometry(0.2, 0.02, 0.15);
     for (let i = 0; i < 4; i++) {
@@ -4517,7 +4552,7 @@ export class Game {
       fin.rotation.z = (i / 4) * Math.PI;
       rocket.add(fin);
     }
-    
+
     // Flame
     const flameMat = new THREE.MeshBasicMaterial({
       color: 0xff6600,
@@ -4529,21 +4564,21 @@ export class Game {
     flame.rotateX(Math.PI / 2);
     flame.position.z = 0.4;
     rocket.add(flame);
-    
+
     // Light
     const light = new THREE.PointLight(0xff4400, 3, 8);
     light.position.z = 0.3;
     rocket.add(light);
-    
+
     rocket.position.copy(origin);
     rocket.lookAt(origin.clone().add(direction));
     this.scene.add(rocket);
-    
+
     // Rocket sound
     const rocketSound = new Audio('/src/Sound/rocket.mp3');
     rocketSound.volume = 0.3;
-    rocketSound.play().catch(() => {});
-    
+    rocketSound.play().catch(() => { });
+
     rocket.userData = {
       direction: direction.clone(),
       speed: 45,
@@ -4552,37 +4587,37 @@ export class Game {
       sound: rocketSound,
       isRemote: true
     };
-    
+
     if (!this.remoteRockets) this.remoteRockets = [];
     this.remoteRockets.push(rocket);
   }
 
   updateRemoteRockets(delta) {
     if (!this.remoteRockets) return;
-    
+
     for (let i = this.remoteRockets.length - 1; i >= 0; i--) {
       const rocket = this.remoteRockets[i];
       if (!rocket) continue;
-      
+
       const elapsed = performance.now() - rocket.userData.startTime;
-      
+
       // Check lifetime
       if (elapsed > rocket.userData.maxLifetime) {
         this.removeRemoteRocket(rocket, i);
         continue;
       }
-      
+
       // Move rocket
       const moveDistance = rocket.userData.speed * delta;
       rocket.position.addScaledVector(rocket.userData.direction, moveDistance);
-      
+
       // Flame flicker
       const flame = rocket.children.find(c => c.geometry?.type === 'ConeGeometry' && c.material?.blending === THREE.AdditiveBlending);
       if (flame) {
         flame.scale.z = 0.8 + Math.random() * 0.4;
         flame.material.opacity = 0.7 + Math.random() * 0.3;
       }
-      
+
       // Check if hit something (basic collision with world)
       if (rocket.position.y < 0.5 || rocket.position.y > 100) {
         this.removeRemoteRocket(rocket, i);
@@ -4594,7 +4629,7 @@ export class Game {
     if (rocket.userData.sound) {
       rocket.userData.sound.pause();
     }
-    
+
     rocket.traverse(child => {
       if (child.geometry) child.geometry.dispose();
       if (child.material) child.material.dispose();
@@ -4695,7 +4730,7 @@ export class Game {
 
     const cooldownPercent = Math.max(0, 1 - (this.player.dashCooldown / this.player.dashCooldownTime));
     dashBar.style.width = `${cooldownPercent * 100}%`;
-    
+
     if (this.player.dashCooldown > 0) {
       dashIcon.classList.add('on-cooldown');
     } else {

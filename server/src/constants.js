@@ -89,45 +89,86 @@ export const SHOP_ITEMS = [
   { id: 'ammo_rocket', type: 'rocket', price: 50, name: 'Rocket Ammo x8', amount: 8, category: 'ammo' }
 ];
 
-export const SHOP_ZONE = { x: 0, y: 2, z: -120, radius: 10 };
-
-export const TELEPORTERS = [
-  { id: 'to_shop', x: 0, y: 0.5, z: -35, radius: 2, destX: 0, destY: 3.5, destZ: -120 },
-  { id: 'from_shop', x: 0, y: 2.5, z: -110, radius: 2, destX: 0, destY: 2, destZ: -30 }
-];
-
-export const SPAWN_POINTS = [
-  { x: 0, y: 2, z: 0 },
-  { x: 30, y: 2, z: 30 },
-  { x: -30, y: 2, z: 30 },
-  { x: 30, y: 2, z: -30 },
-  { x: -30, y: 2, z: -30 },
-  { x: 0, y: 12, z: 0 }
-];
-
-export const JUMP_ZONES = [
-  { x: 12, y: 0.5, z: 0, radius: 3, force: 25 },
-  { x: -12, y: 0.5, z: 0, radius: 3, force: 25 },
-  { x: 0, y: 0.5, z: 12, radius: 3, force: 20 },
-  { x: 0, y: 0.5, z: -12, radius: 3, force: 20 },
-  { x: 35, y: 0.5, z: 35, radius: 3, force: 28 },
-  { x: -35, y: 0.5, z: -35, radius: 3, force: 28 },
-  { x: 35, y: 0.5, z: -35, radius: 3, force: 25 },
-  { x: -35, y: 0.5, z: 35, radius: 3, force: 25 },
-  { x: 60, y: 0.5, z: 25, radius: 3, force: 22 },
-  { x: -60, y: 0.5, z: -25, radius: 3, force: 22 },
-  { x: 25, y: 0.5, z: 60, radius: 3, force: 22 },
-  { x: -25, y: 0.5, z: -60, radius: 3, force: 22 }
-];
-
-export const HEALTH_PICKUPS = [
-  { id: 'health_1', x: 20, y: 1, z: 20, healAmount: 50, respawnTime: 15000 },
-  { id: 'health_2', x: -20, y: 1, z: 20, healAmount: 50, respawnTime: 15000 },
-  { id: 'health_3', x: 20, y: 1, z: -20, healAmount: 50, respawnTime: 15000 },
-  { id: 'health_4', x: -20, y: 1, z: -20, healAmount: 50, respawnTime: 15000 },
-  { id: 'health_5', x: 50, y: 1, z: 0, healAmount: 25, respawnTime: 10000 },
-  { id: 'health_6', x: -50, y: 1, z: 0, healAmount: 25, respawnTime: 10000 },
-  { id: 'health_7', x: 0, y: 1, z: 50, healAmount: 25, respawnTime: 10000 },
-  { id: 'health_8', x: 0, y: 1, z: -50, healAmount: 25, respawnTime: 10000 }
-];
+export const MAPS = {
+  arena_1: {
+    SPAWN_POINTS: [
+      { x: 0, y: 2, z: 0 },
+      { x: 30, y: 2, z: 30 },
+      { x: -30, y: 2, z: 30 },
+      { x: 30, y: 2, z: -30 },
+      { x: -30, y: 2, z: -30 },
+      { x: 0, y: 12, z: 0 }
+    ],
+    JUMP_ZONES: [
+      { x: 12, y: 0.5, z: 0, radius: 3, force: 25 },
+      { x: -12, y: 0.5, z: 0, radius: 3, force: 25 },
+      { x: 0, y: 0.5, z: 12, radius: 3, force: 20 },
+      { x: 0, y: 0.5, z: -12, radius: 3, force: 20 },
+      { x: 35, y: 0.5, z: 35, radius: 3, force: 28 },
+      { x: -35, y: 0.5, z: -35, radius: 3, force: 28 },
+      { x: 35, y: 0.5, z: -35, radius: 3, force: 25 },
+      { x: -35, y: 0.5, z: 35, radius: 3, force: 25 },
+      { x: 60, y: 0.5, z: 25, radius: 3, force: 22 },
+      { x: -60, y: 0.5, z: -25, radius: 3, force: 22 },
+      { x: 25, y: 0.5, z: 60, radius: 3, force: 22 },
+      { x: -25, y: 0.5, z: -60, radius: 3, force: 22 }
+    ],
+    SHOP_ZONE: { x: 0, y: 2, z: -120, radius: 10 },
+    TELEPORTERS: [
+      { id: 'to_shop', x: 0, y: 0.5, z: -35, radius: 2, destX: 0, destY: 3.5, destZ: -120 },
+      { id: 'from_shop', x: 0, y: 2.5, z: -110, radius: 2, destX: 0, destY: 2, destZ: -30 }
+    ],
+    HEALTH_PICKUPS: [
+      { id: 'health_1', x: 20, y: 1, z: 20, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_2', x: -20, y: 1, z: 20, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_3', x: 20, y: 1, z: -20, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_4', x: -20, y: 1, z: -20, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_5', x: 50, y: 1, z: 0, healAmount: 25, respawnTime: 10000 },
+      { id: 'health_6', x: -50, y: 1, z: 0, healAmount: 25, respawnTime: 10000 },
+      { id: 'health_7', x: 0, y: 1, z: 50, healAmount: 25, respawnTime: 10000 },
+      { id: 'health_8', x: 0, y: 1, z: -50, healAmount: 25, respawnTime: 10000 }
+    ],
+    MONSTER_SPAWNS: [
+      { x: 35, z: 35 }, { x: -35, z: 35 }, { x: 35, z: -35 }, { x: -35, z: -35 },
+      { x: 0, z: 40 }, { x: 0, z: -40 }, { x: 40, z: 0 }, { x: -40, z: 0 },
+      { x: 20, z: 20 }, { x: -20, z: 20 }, { x: 20, z: -20 }, { x: -20, z: -20 },
+      { x: 55, z: 55 }, { x: -55, z: 55 }, { x: 55, z: -55 }, { x: -55, z: -55 },
+      { x: 0, z: 60 }, { x: 0, z: -60 }, { x: 60, z: 0 }, { x: -60, z: 0 }
+    ]
+  },
+  arena_2: {
+    SPAWN_POINTS: [
+      { x: 50, y: 2, z: 50 },
+      { x: -50, y: 2, z: 50 },
+      { x: 50, y: 2, z: -50 },
+      { x: -50, y: 2, z: -50 },
+      { x: 0, y: 32, z: 0 }
+    ],
+    JUMP_ZONES: [
+      { x: 20, y: 0.5, z: 20, radius: 3, force: 30 },
+      { x: -20, y: 0.5, z: 20, radius: 3, force: 30 },
+      { x: 20, y: 0.5, z: -20, radius: 3, force: 30 },
+      { x: -20, y: 0.5, z: -20, radius: 3, force: 30 },
+      { x: 0, y: 0.5, z: 30, radius: 4, force: 35 },
+      { x: 0, y: 0.5, z: -30, radius: 4, force: 35 }
+    ],
+    SHOP_ZONE: { x: 0, y: 2, z: -150, radius: 15 },
+    TELEPORTERS: [
+      { id: 'to_shop', x: 0, y: 0.5, z: -60, radius: 3, destX: 0, destY: 3.5, destZ: -150 },
+      { id: 'from_shop', x: 0, y: 2.5, z: -130, radius: 3, destX: 0, destY: 2, destZ: -50 }
+    ],
+    HEALTH_PICKUPS: [
+      { id: 'health_1', x: 40, y: 11, z: 40, healAmount: 75, respawnTime: 20000 },
+      { id: 'health_2', x: -40, y: 11, z: 40, healAmount: 75, respawnTime: 20000 },
+      { id: 'health_3', x: 40, y: 11, z: -40, healAmount: 75, respawnTime: 20000 },
+      { id: 'health_4', x: -40, y: 11, z: -40, healAmount: 75, respawnTime: 20000 },
+      { id: 'health_center', x: 0, y: 32, z: 0, healAmount: 100, respawnTime: 30000 }
+    ],
+    MONSTER_SPAWNS: [
+      { x: 60, z: 60 }, { x: -60, z: 60 }, { x: 60, z: -60 }, { x: -60, z: -60 },
+      { x: 30, z: 0 }, { x: -30, z: 0 }, { x: 0, z: 30 }, { x: 0, z: -30 },
+      { x: 75, z: 25 }, { x: -75, z: 25 }, { x: 75, z: -25 }, { x: -75, z: -25 }
+    ]
+  }
+};
 

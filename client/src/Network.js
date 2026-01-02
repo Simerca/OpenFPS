@@ -7,15 +7,19 @@ export class Network {
     this.connected = false;
   }
 
-  connect(playerName, noMonsters = false) {
+  connect(playerName, noMonsters = false, mapId = 'arena_1') {
     return new Promise((resolve, reject) => {
-      const serverUrl = window.location.hostname === 'localhost' 
-        ? 'http://localhost:3001' 
+      const serverUrl = window.location.hostname === 'localhost'
+        ? 'http://localhost:3001'
         : `http://${window.location.hostname}:3001`;
-      
+
       this.socket = io(serverUrl, {
         transports: ['websocket'],
-        query: { name: playerName, noMonsters: noMonsters ? 'true' : 'false' }
+        query: {
+          name: playerName,
+          noMonsters: noMonsters ? 'true' : 'false',
+          mapId: mapId
+        }
       });
 
       this.socket.on('connect', () => {
@@ -52,15 +56,15 @@ export class Network {
             }
           }
         });
-        
+
         if (state.monsters) {
           Object.entries(state.monsters).forEach(([id, data]) => {
             this.game.updateMonster(id, data);
           });
         }
-        
+
         this.game.updateBoss(state.worldBoss);
-        
+
         if (state.bossTimer !== null && state.bossTimer !== undefined) {
           this.game.hud.updateBossTimer(state.bossTimer);
         } else if (state.worldBoss) {
@@ -232,6 +236,10 @@ export class Network {
 
       this.socket.on('roundStart', (data) => {
         this.game.onRoundStart(data);
+      });
+
+      this.socket.on('mapChange', (data) => {
+        this.game.onMapChange(data.mapId);
       });
 
       this.socket.on('disconnect', () => {
