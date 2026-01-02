@@ -498,6 +498,35 @@ function respawnMonster(monster) {
   io.emit('monsterRespawn', { id: monster.id, position: monster.position, health: monster.health });
 }
 
+function checkAndApplyLevelUp(player, socket) {
+  const xpForLevel = player.level * 100;
+  if (player.xp >= xpForLevel) {
+    player.xp -= xpForLevel;
+    player.level++;
+    player.maxHealth = 100 + (player.level - 1) * 20;
+    player.health = Math.min(player.health + 20, player.maxHealth);
+    
+    if (socket) {
+      socket.emit('levelUp', { 
+        level: player.level, 
+        maxHealth: player.maxHealth,
+        health: player.health
+      });
+    } else {
+      const sock = io.sockets.sockets.get(player.id);
+      if (sock) {
+        sock.emit('levelUp', { 
+          level: player.level, 
+          maxHealth: player.maxHealth,
+          health: player.health
+        });
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
 spawnMonsters();
 setInterval(updateMonsters, 16);
 setInterval(updateBossTimer, 1000);
@@ -762,6 +791,8 @@ function updateAOEZones() {
               sock.emit('xpGain', { xp: caster.xp, total: monster.xpReward, level: caster.level });
               sock.emit('coinGain', { coins: caster.coins, gained: coinReward });
             }
+            
+            checkAndApplyLevelUp(caster);
           }
           
           io.emit('monsterDeath', { id: monster.id, killerId: zone.casterId });
@@ -1257,6 +1288,8 @@ io.on('connection', (socket) => {
           sock.emit('xpGain', { xp: p.xp, total: Math.floor(worldBoss.xpReward / alivePlayers.length), level: p.level });
           sock.emit('coinGain', { coins: p.coins, gained: Math.floor(worldBoss.coinReward / alivePlayers.length) });
         }
+        
+        checkAndApplyLevelUp(p);
       });
       
       io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
@@ -1358,14 +1391,7 @@ io.on('connection', (socket) => {
             socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
             socket.emit('coinGain', { coins: player.coins, gained: monster.coinReward });
             
-            const xpNeeded = 100 * Math.pow(1.5, player.level - 1);
-            if (player.xp >= xpNeeded) {
-              player.level++;
-              player.xp -= xpNeeded;
-              player.maxHealth += 10;
-              player.health = player.maxHealth;
-              socket.emit('levelUp', { level: player.level, maxHealth: player.maxHealth });
-            }
+            checkAndApplyLevelUp(player, socket);
             
             io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
             
@@ -1400,6 +1426,8 @@ io.on('connection', (socket) => {
               sock.emit('xpGain', { xp: p.xp, total: Math.floor(worldBoss.xpReward / alivePlayers.length), level: p.level });
               sock.emit('coinGain', { coins: p.coins, gained: Math.floor(worldBoss.coinReward / alivePlayers.length) });
             }
+            
+            checkAndApplyLevelUp(p);
           });
           
           io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
@@ -1446,22 +1474,11 @@ io.on('connection', (socket) => {
       const coinReward = 10 + Math.floor(Math.random() * 10);
       player.coins += coinReward;
       
-      const xpForLevel = player.level * 100;
-      if (player.xp >= xpForLevel) {
-        player.xp -= xpForLevel;
-        player.level++;
-        player.maxHealth = 100 + (player.level - 1) * 20;
-        player.health = Math.min(player.health + 20, player.maxHealth);
-        
-        socket.emit('levelUp', { 
-          level: player.level, 
-          maxHealth: player.maxHealth,
-          health: player.health
-        });
-      }
-      
       socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
       socket.emit('coinGain', { coins: player.coins, gained: coinReward });
+      
+      checkAndApplyLevelUp(player, socket);
+      
       io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
       
       setTimeout(() => respawnMonster(monster), 10000);
