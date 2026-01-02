@@ -47,6 +47,10 @@ export class WeaponSystem {
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 500;
     
+    // Inspect animation
+    this.isInspecting = false;
+    this.inspectProgress = 0;
+    
     this.impacts = [];
     this.impactGeometry = new THREE.CircleGeometry(0.1, 6);
     this.impactMaterial = new THREE.MeshBasicMaterial({
@@ -833,6 +837,78 @@ export class WeaponSystem {
     }, weaponData.reloadTime);
   }
 
+  inspectWeapon() {
+    if (this.isInspecting || this.isReloading || this.isSwitching || this.isCastingSpell) return;
+    
+    this.isInspecting = true;
+    this.inspectProgress = 0;
+    this.stopAiming();
+  }
+
+  updateInspect(delta) {
+    if (!this.isInspecting) return;
+    
+    this.inspectProgress += delta;
+    const totalDuration = 1.8; // Shorter, cleaner animation
+    
+    // Phase timings
+    const phase1End = 0.3;   // Tilt to show kill count
+    const phase2End = 1.4;   // Hold position
+    const phase3End = totalDuration; // Return
+    
+    // Target position: tilt weapon to show left side (kill counter)
+    const targetX = 0.05;
+    const targetY = -0.15;
+    const targetZ = -0.38;
+    const targetRotY = 0.6;  // Rotate to show left side
+    const targetRotZ = -0.15;
+    
+    if (this.inspectProgress < phase1End) {
+      // Phase 1: Smoothly tilt to show kill count
+      const t = this.inspectProgress / phase1End;
+      const ease = this.easeOutCubic(t);
+      
+      this.weaponGroup.position.x = this.weaponBasePos.x + (targetX - this.weaponBasePos.x) * ease;
+      this.weaponGroup.position.y = this.weaponBasePos.y + (targetY - this.weaponBasePos.y) * ease;
+      this.weaponGroup.position.z = this.weaponBasePos.z + (targetZ - this.weaponBasePos.z) * ease;
+      this.weaponGroup.rotation.x = 0;
+      this.weaponGroup.rotation.y = targetRotY * ease;
+      this.weaponGroup.rotation.z = targetRotZ * ease;
+      
+    } else if (this.inspectProgress < phase2End) {
+      // Phase 2: Hold position to look at kill count
+      this.weaponGroup.position.x = targetX;
+      this.weaponGroup.position.y = targetY;
+      this.weaponGroup.position.z = targetZ;
+      this.weaponGroup.rotation.x = 0;
+      this.weaponGroup.rotation.y = targetRotY;
+      this.weaponGroup.rotation.z = targetRotZ;
+      
+    } else if (this.inspectProgress < phase3End) {
+      // Phase 3: Smoothly return to normal
+      const t = (this.inspectProgress - phase2End) / (phase3End - phase2End);
+      const ease = this.easeOutCubic(t);
+      
+      this.weaponGroup.position.x = targetX + (this.weaponBasePos.x - targetX) * ease;
+      this.weaponGroup.position.y = targetY + (this.weaponBasePos.y - targetY) * ease;
+      this.weaponGroup.position.z = targetZ + (this.weaponBasePos.z - targetZ) * ease;
+      this.weaponGroup.rotation.x = 0;
+      this.weaponGroup.rotation.y = targetRotY * (1 - ease);
+      this.weaponGroup.rotation.z = targetRotZ * (1 - ease);
+      
+    } else {
+      // End inspect
+      this.isInspecting = false;
+      this.inspectProgress = 0;
+      this.weaponGroup.position.set(this.weaponBasePos.x, this.weaponBasePos.y, this.weaponBasePos.z);
+      this.weaponGroup.rotation.set(0, 0, 0);
+    }
+  }
+
+  easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
   updateAmmoHUD() {
     const ammoData = this.ammo[this.currentWeapon];
     if (this.ammoDisplay) this.ammoDisplay.textContent = ammoData.current;
@@ -927,14 +1003,17 @@ export class WeaponSystem {
   }
 
   update(delta) {
-    if (this.isShooting && !this.isCastingSpell) {
+    if (this.isShooting && !this.isCastingSpell && !this.isInspecting) {
       this.tryShoot();
     }
     
     this.updateAiming(delta);
     this.updateTracers(delta);
     this.updateMuzzleFlashes(delta);
-    this.updateWeaponSway(delta);
+    this.updateInspect(delta);
+    if (!this.isInspecting) {
+      this.updateWeaponSway(delta);
+    }
     this.updateImpacts(delta);
     this.updateLegendaryEffect(delta);
     this.updateHitParticles(delta);

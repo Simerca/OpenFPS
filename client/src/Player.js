@@ -112,6 +112,9 @@ export class Player {
     if (e.code === 'KeyF') {
       this.onCastSpell?.();
     }
+    if (e.code === 'KeyT') {
+      this.weaponSystem?.inspectWeapon();
+    }
   }
 
   onKeyUp(e) {
