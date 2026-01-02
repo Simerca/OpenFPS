@@ -311,12 +311,14 @@ export class HUD {
       `;
       
       const arrow = document.createElement('div');
+      // Arrow points inward (toward center/player) - add 180 degrees to point toward damage source
+      const rotationDeg = (angle * (180 / Math.PI)) + 180;
       arrow.style.cssText = `
         width: 100%;
         height: 100%;
         background: transparent;
         position: relative;
-        transform: rotate(${angle * (180 / Math.PI)}deg);
+        transform: rotate(${rotationDeg}deg);
       `;
       
       arrow.innerHTML = `

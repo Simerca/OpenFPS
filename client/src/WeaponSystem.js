@@ -1850,7 +1850,7 @@ export class WeaponSystem {
 
     const weapon = this.weapons.rocket;
     const speed = weapon?.projectileSpeed || 45;
-    const explosionRadius = weapon?.explosionRadius || 5;
+    const explosionRadius = weapon?.explosionRadius || 7.5;
 
     const rocketSound = this.sounds.rocket.cloneNode();
     rocketSound.volume = 0.5;
@@ -1916,23 +1916,25 @@ export class WeaponSystem {
       rocket.position.copy(data.basePosition).add(offset);
       rocket.lookAt(data.basePosition.clone().add(data.direction));
 
-      // Spawn smoke trail
+      // Spawn smoke trail - more density
       if (this.network.game) {
-        const p = this.network.game.getParticle();
-        if (p) {
-          p.position.copy(rocket.position).addScaledVector(data.direction, -0.4); // Behind engine
-          p.material.color.setHex(0xaaaaaa);
-          p.material.opacity = 0.6;
-          p.scale.setScalar(0.08 + Math.random() * 0.1);
-          p.userData.velocity.set(
-            (Math.random() - 0.5) * 0.5,
-            (Math.random() - 0.5) * 0.5,
-            (Math.random() - 0.5) * 0.5
-          );
-          p.userData.life = 0;
-          p.userData.maxLife = 0.5 + Math.random() * 0.3;
-          p.visible = true;
-          this.scene.add(p);
+        for (let j = 0; j < 3; j++) {
+          const p = this.network.game.getParticle();
+          if (p) {
+            p.position.copy(rocket.position).addScaledVector(data.direction, -0.4 - Math.random() * 0.2);
+            p.material.color.setHex(0x999999);
+            p.material.opacity = 0.4 + Math.random() * 0.3;
+            p.scale.setScalar(0.12 + Math.random() * 0.15);
+            p.userData.velocity.set(
+              (Math.random() - 0.5) * 0.8,
+              (Math.random() - 0.5) * 0.8,
+              (Math.random() - 0.5) * 0.8
+            );
+            p.userData.life = 0;
+            p.userData.maxLife = 0.8 + Math.random() * 0.5;
+            p.visible = true;
+            this.scene.add(p);
+          }
         }
       }
 
@@ -2014,7 +2016,7 @@ export class WeaponSystem {
 
     // 1. High-intensity bloom flash (short lived)
     const flashGeom = new THREE.SphereGeometry(radius * 0.5, 16, 16);
-    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
+    const flashMat = new THREE.MeshBasicMaterial({ color: 0xffaa44, transparent: true, opacity: 1 });
     const flash = new THREE.Mesh(flashGeom, flashMat);
     explosionGroup.add(flash);
 
@@ -2036,8 +2038,32 @@ export class WeaponSystem {
     shockwave.rotation.x = Math.PI / 2;
     explosionGroup.add(shockwave);
 
-    const light = new THREE.PointLight(0xffaa00, 30, radius * 4);
+    const light = new THREE.PointLight(0xffaa00, 50, radius * 5);
     explosionGroup.add(light);
+
+    // 4. Spark burst
+    const sparks = [];
+    if (this.network.game) {
+      for (let i = 0; i < 15; i++) {
+        const s = this.network.game.getParticle();
+        if (s) {
+          s.position.copy(position);
+          s.material.color.setHex(0xffcc00);
+          s.material.opacity = 1;
+          s.scale.setScalar(0.2 + Math.random() * 0.2);
+          s.userData.velocity.set(
+            (Math.random() - 0.5) * 25,
+            (Math.random() - 0.5) * 25,
+            (Math.random() - 0.5) * 25
+          );
+          s.userData.life = 0;
+          s.userData.maxLife = 0.4 + Math.random() * 0.4;
+          s.visible = true;
+          this.scene.add(s);
+          sparks.push(s);
+        }
+      }
+    }
 
     const startTime = performance.now();
     const duration = 1200; // Longer duration for cooling effect
@@ -2059,18 +2085,18 @@ export class WeaponSystem {
       flash.scale.setScalar(1 + progress * 4);
       flash.material.opacity = Math.max(0, 1 - progress * 10);
 
-      // 2. Fireball - expands and cools
-      const fireballScale = 0.4 + Math.sin(progress * Math.PI * 0.5) * 1.1;
+      // 2. Fireball - expands more aggressively
+      const fireballScale = 0.3 + Math.sin(progress * Math.PI * 0.4) * 1.8;
       fireball.scale.setScalar(fireballScale);
       fireballMat.uniforms.progress.value = progress;
       fireballMat.uniforms.time.value = performance.now() * 0.001;
 
-      // 3. Shockwave - expands and fades
-      shockwave.scale.setScalar(0.1 + progress * 2);
-      shockwave.material.opacity = Math.max(0, 0.3 * (1 - progress * 1.5));
+      // 3. Shockwave - Much more subtle and slower
+      shockwave.scale.setScalar(0.1 + progress * 2.5);
+      shockwave.material.opacity = Math.max(0, 0.15 * (1 - progress * 1.8));
 
-      // 4. Light - decays
-      light.intensity = 30 * (1 - progress);
+      // 4. Light - higher intensity initially
+      light.intensity = 60 * Math.pow(1.0 - progress, 2.0); // Sharper decay
 
       requestAnimationFrame(animateExplosion);
     };
@@ -2685,20 +2711,20 @@ export class WeaponSystem {
           float n = texture2D(noiseTex, vUv * 3.0 - time * 0.2).r;
           
           // Heat gradient based on progress and noise
-          float heat = max(0.0, (1.0 - progress) * 1.5 - n * 0.5);
+          float heat = max(0.0, (1.0 - progress) * 1.8 - n * 0.7);
           
           vec3 color;
           float alpha = 1.0;
           
-          if (heat > 0.8) {
-            color = mix(vec3(1.0, 0.8, 0.2), vec3(1.0, 1.0, 1.0), (heat - 0.8) * 5.0); // White hot
-          } else if (heat > 0.4) {
-            color = mix(vec3(1.0, 0.2, 0.0), vec3(1.0, 0.8, 0.2), (heat - 0.4) * 2.5); // Orange
-          } else if (heat > 0.1) {
-            color = mix(vec3(0.1, 0.1, 0.1), vec3(1.0, 0.2, 0.0), (heat - 0.1) * 3.3); // Cooling to red/black
+          if (heat > 0.75) {
+            color = mix(vec3(1.0, 0.2, 0.0), vec3(1.0, 0.6, 0.1), (heat - 0.75) * 4.0); // Brightest point is now saturated orange
+          } else if (heat > 0.35) {
+            color = mix(vec3(0.6, 0.0, 0.0), vec3(1.0, 0.2, 0.0), (heat - 0.35) * 2.5); // Rich blood red to orange
+          } else if (heat > 0.05) {
+            color = mix(vec3(0.01, 0.01, 0.01), vec3(0.6, 0.0, 0.0), (heat - 0.05) * 3.3); // Deepest red cooling to smoke
           } else {
-            color = vec3(0.05, 0.05, 0.05); // Smoke
-            alpha = heat * 10.0;
+            color = vec3(0.01, 0.01, 0.01); // Almost black smoke
+            alpha = heat * 20.0;
           }
           
           // Dissipation

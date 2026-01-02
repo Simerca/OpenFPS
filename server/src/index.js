@@ -797,7 +797,7 @@ function updateAOEZones() {
       if (dist <= SPELL_RADIUS) {
         monster.health -= SPELL_DAMAGE;
         
-        io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage: SPELL_DAMAGE });
+        io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage: SPELL_DAMAGE, attackerId: zone.casterId });
         
         if (monster.health <= 0) {
           const caster = gameState.getPlayer(zone.casterId);
@@ -816,7 +816,7 @@ function updateAOEZones() {
           }
           
           io.emit('monsterDeath', { id: monster.id, killerId: zone.casterId });
-          setTimeout(() => respawnMonster(monster), 10000);
+          setTimeout(() => respawnMonster(monster), 80000);
         }
       }
     });
@@ -828,7 +828,7 @@ function updateAOEZones() {
       
       if (dist <= SPELL_RADIUS) {
         worldBoss.health -= SPELL_DAMAGE;
-        io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage: SPELL_DAMAGE });
+        io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage: SPELL_DAMAGE, attackerId: zone.casterId });
       }
     }
   }
@@ -1113,6 +1113,7 @@ function bossFireballSpiral(count) {
   }
   
   setTimeout(() => {
+    if (!worldBoss) return;
     const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
     players.forEach(player => {
       const dx = player.position.x - worldBoss.position.x;
@@ -1296,7 +1297,7 @@ io.on('connection', (socket) => {
     const damage = Math.floor(weapon.damage * rarityMult * weakSpotMult);
     worldBoss.health -= damage;
     
-    io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot });
+    io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot, attackerId: socket.id });
     
     if (worldBoss.health <= 0) {
       const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
@@ -1404,7 +1405,7 @@ io.on('connection', (socket) => {
         
         if (damage > 0) {
           monster.health -= damage;
-          io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage });
+          io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage, attackerId: socket.id });
           
           if (monster.health <= 0) {
             player.xp += monster.xpReward;
@@ -1417,7 +1418,7 @@ io.on('connection', (socket) => {
             
             io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
             
-            setTimeout(() => respawnMonster(monster), 10000);
+            setTimeout(() => respawnMonster(monster), 30000);
           }
         }
       }
@@ -1434,7 +1435,7 @@ io.on('connection', (socket) => {
         const damage = Math.floor(baseDamage * falloff);
         
         worldBoss.health -= damage;
-        io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot: false });
+        io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot: false, attackerId: socket.id });
         
         if (worldBoss.health <= 0) {
           const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
@@ -1488,7 +1489,7 @@ io.on('connection', (socket) => {
     const damage = Math.floor(weapon.damage * rarityMult * pelletHits);
     monster.health -= damage;
     
-    io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage });
+    io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage, attackerId: socket.id });
     
     if (monster.health <= 0) {
       player.xp += monster.xpReward;
@@ -1503,7 +1504,7 @@ io.on('connection', (socket) => {
       
       io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
       
-      setTimeout(() => respawnMonster(monster), 10000);
+      setTimeout(() => respawnMonster(monster), 30000);
     }
   });
 

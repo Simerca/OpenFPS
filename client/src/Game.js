@@ -1235,12 +1235,16 @@ export class Game {
     const monster = this.monsters.get(data.id);
     if (monster) {
       monster.userData.health = data.health;
-      const maxHp = data.maxHealth || monster.userData.maxHealth || 50;
-      const hpPercent = Math.max(0, (data.health / maxHp) * 100);
-      this.hud.showHitmarker(false, hpPercent);
+      
+      // Only show hitmarker if local player is the attacker
+      if (data.attackerId === this.network.socket.id) {
+        const maxHp = data.maxHealth || monster.userData.maxHealth || 50;
+        const hpPercent = Math.max(0, (data.health / maxHp) * 100);
+        this.hud.showHitmarker(false, hpPercent);
 
-      if (data.damage) {
-        this.showDamageText(monster.position.clone().add(new THREE.Vector3(0, 1.5, 0)), data.damage, false);
+        if (data.damage) {
+          this.showDamageText(monster.position.clone().add(new THREE.Vector3(0, 1.5, 0)), data.damage, false);
+        }
       }
     }
   }
@@ -2287,15 +2291,19 @@ export class Game {
 
   onBossHit(data) {
     this.hud.showBossHealth(data.health, data.maxHealth);
-    this.hud.showHitmarker(data.isWeakSpot, (data.health / data.maxHealth) * 100);
+    
+    // Only show hitmarker and damage text if local player is the attacker
+    if (data.attackerId === this.network.socket.id) {
+      this.hud.showHitmarker(data.isWeakSpot, (data.health / data.maxHealth) * 100);
 
-    if (data.damage && this.bossMesh) {
-      this.showDamageText(
-        this.bossMesh.position.clone().add(new THREE.Vector3(0, 5, 0)),
-        data.damage,
-        false,
-        data.isWeakSpot
-      );
+      if (data.damage && this.bossMesh) {
+        this.showDamageText(
+          this.bossMesh.position.clone().add(new THREE.Vector3(0, 5, 0)),
+          data.damage,
+          false,
+          data.isWeakSpot
+        );
+      }
     }
   }
 
