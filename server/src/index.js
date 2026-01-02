@@ -450,6 +450,7 @@ function updateMonsters() {
             targetId: nearestPlayer.id,
             damage: damage,
             health: nearestPlayer.health,
+            maxHealth: nearestPlayer.maxHealth,
             attackerId: monster.id,
             attackerPosition: monster.position,
             isHeadshot: false,

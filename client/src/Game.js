@@ -3506,7 +3506,11 @@ export class Game {
   onPlayerHit(data) {
     if (data.targetId === this.player.id) {
       this.player.health = data.health;
-      this.hud.updateHealth(data.health);
+      if (data.maxHealth) {
+        this.playerMaxHealth = data.maxHealth;
+        this.player.maxHealth = data.maxHealth;
+      }
+      this.hud.updateHealth(data.health, this.playerMaxHealth);
 
       let angle = null;
       if (data.attackerPosition) {
