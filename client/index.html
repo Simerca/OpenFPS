@@ -522,12 +522,28 @@
       left: 0;
       width: 100%;
       height: 100%;
-      background: radial-gradient(ellipse at center, #0f0f1a 0%, #050508 100%);
+      background: url('/src/Graphics/Background.png') center center / cover no-repeat;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       z-index: 1000;
+    }
+    
+    #start-screen::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 0;
+    }
+    
+    #start-screen > * {
+      position: relative;
+      z-index: 1;
     }
     
     #start-screen h1 {
@@ -595,6 +611,37 @@
       background: #00ffcc;
       color: #0a0a0f;
       box-shadow: 0 0 40px rgba(0, 255, 204, 0.5);
+    }
+    
+    #fullscreen-btn {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      padding: 12px 30px;
+      background: transparent;
+      border: 1px solid #ff336688;
+      color: #ff3366;
+      cursor: pointer;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      transition: all 0.3s ease;
+      margin-top: 20px;
+      pointer-events: auto;
+    }
+    
+    #fullscreen-btn:hover {
+      background: #ff336622;
+      border-color: #ff3366;
+      box-shadow: 0 0 20px rgba(255, 51, 102, 0.3);
+    }
+    
+    #fullscreen-btn.active {
+      border-color: #44ff44;
+      color: #44ff44;
+    }
+    
+    #fullscreen-btn.active:hover {
+      background: #44ff4422;
+      box-shadow: 0 0 20px rgba(68, 255, 68, 0.3);
     }
     
     #controls-info {
@@ -1458,6 +1505,7 @@
         <input type="text" id="username" placeholder="Enter your name" maxlength="16" autocomplete="off">
       </div>
       <button id="start-btn">Enter Arena</button>
+      <button id="fullscreen-btn">⛶ Fullscreen</button>
       <div id="controls-info">
         <span>ZQSD</span> Move | <span>Mouse</span> Aim | <span>Click</span> Shoot | <span>R</span> Reload<br>
         <span>1</span> Pistol | <span>2</span> SMG | <span>3</span> Sniper | <span>Space</span> Jump | <span>C</span> Crouch<br>

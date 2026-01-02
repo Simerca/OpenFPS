@@ -500,13 +500,23 @@ function respawnMonster(monster) {
 }
 
 function checkAndApplyLevelUp(player, socket) {
-  const xpForLevel = player.level * 100;
-  if (player.xp >= xpForLevel) {
+  let leveledUp = false;
+  let xpForLevel = player.level * 100;
+  
+  // Loop to handle multiple level ups at once
+  while (player.xp >= xpForLevel) {
     player.xp -= xpForLevel;
     player.level++;
     player.maxHealth = 100 + (player.level - 1) * 20;
     player.health = Math.min(player.health + 20, player.maxHealth);
+    leveledUp = true;
     
+    // Recalculate XP needed for next level
+    xpForLevel = player.level * 100;
+  }
+  
+  // Send level up event once with final values
+  if (leveledUp) {
     if (socket) {
       socket.emit('levelUp', { 
         level: player.level, 
@@ -523,9 +533,9 @@ function checkAndApplyLevelUp(player, socket) {
         });
       }
     }
-    return true;
   }
-  return false;
+  
+  return leveledUp;
 }
 
 spawnMonsters();
