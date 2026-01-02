@@ -1503,7 +1503,12 @@ export class Game {
     // If it's us, update weapon and auto-equip
     if (data.playerId === this.player?.id) {
       if (this.weaponSystem) {
-        this.weaponSystem.setWeaponRarity(data.weaponType, 'legendary');
+        // Sync inventory from server
+        if (data.inventory) {
+          this.inventory = data.inventory;
+          this.weaponSystem.setInventory(data.inventory);
+          this.hud.updateInventory(data.inventory);
+        }
         // Auto-switch to the legendary weapon
         this.weaponSystem.switchWeapon(data.weaponType);
       }
