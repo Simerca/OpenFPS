@@ -158,11 +158,13 @@ export const MAPS = {
       { id: 'from_shop', x: 0, y: 2.5, z: -130, radius: 3, destX: 0, destY: 2, destZ: -50 }
     ],
     HEALTH_PICKUPS: [
-      { id: 'health_1', x: 40, y: 11, z: 40, healAmount: 75, respawnTime: 20000 },
-      { id: 'health_2', x: -40, y: 11, z: 40, healAmount: 75, respawnTime: 20000 },
-      { id: 'health_3', x: 40, y: 11, z: -40, healAmount: 75, respawnTime: 20000 },
-      { id: 'health_4', x: -40, y: 11, z: -40, healAmount: 75, respawnTime: 20000 },
-      { id: 'health_center', x: 0, y: 32, z: 0, healAmount: 100, respawnTime: 30000 }
+      { id: 'health_1', x: 30, y: 5, z: 30, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_2', x: -30, y: 5, z: 30, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_3', x: 30, y: 5, z: -30, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_4', x: -30, y: 5, z: -30, healAmount: 50, respawnTime: 15000 },
+      { id: 'health_5', x: 60, y: 9, z: 60, healAmount: 75, respawnTime: 20000 },
+      { id: 'health_6', x: -60, y: 9, z: -60, healAmount: 75, respawnTime: 20000 },
+      { id: 'health_center', x: 0, y: 11, z: 0, healAmount: 100, respawnTime: 30000 }
     ],
     MONSTER_SPAWNS: [
       { x: 60, z: 60 }, { x: -60, z: 60 }, { x: 60, z: -60 }, { x: -60, z: -60 },

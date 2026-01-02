@@ -27,6 +27,7 @@ export class Game {
     this.weaponSystem = null;
     this.hud = null;
     this.remotePlayers = new Map();
+    this.pendingRemotePlayers = new Set();
     this.monsters = new Map();
     this.healthPickups = new Map();
     this.activeAirdrop = null;
@@ -2934,6 +2935,12 @@ export class Game {
   }
 
   async addRemotePlayer(playerData) {
+    if (this.remotePlayers.has(playerData.id) || this.pendingRemotePlayers.has(playerData.id)) {
+      return;
+    }
+
+    this.pendingRemotePlayers.add(playerData.id);
+
     const colorIndex = playerData.colorIndex || 0;
     const color = this.getPlayerColor(colorIndex);
     const skinUrl = playerData.skinUrl || AVAILABLE_SKINS[colorIndex % AVAILABLE_SKINS.length];
@@ -2945,7 +2952,17 @@ export class Game {
       group = await minecraftSkinManager.createPlayerModel(AVAILABLE_SKINS[0], 1.0);
     }
 
-    group.position.set(playerData.position.x, playerData.position.y - 0.1, playerData.position.z);
+    this.pendingRemotePlayers.delete(playerData.id);
+
+    if (this.remotePlayers.has(playerData.id)) {
+      group.traverse(child => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      });
+      return;
+    }
+
+    group.position.set(playerData.position.x, playerData.position.y - 0.9, playerData.position.z);
 
     const pivots = group.userData.pivots;
 
@@ -3216,7 +3233,7 @@ export class Game {
       mesh.userData.isWallriding = data.isWallriding || false;
 
       const crouchOffset = data.isCrouching ? 0.3 : 0;
-      const yOffset = mesh.userData.isMinecraftSkin ? 0.1 : 1.0;
+      const yOffset = mesh.userData.isMinecraftSkin ? 0.9 : 1.0;
       newPos.y -= yOffset + crouchOffset;
       mesh.position.lerp(newPos, 0.3);
       mesh.rotation.y = data.rotation.y + Math.PI;
@@ -4919,17 +4936,28 @@ export class Game {
 
   updateDashCooldown() {
     if (!this.player) return;
-    const dashBar = document.querySelector('#dash-cooldown .dash-fill');
-    const dashIcon = document.querySelector('#dash-cooldown .dash-icon');
-    if (!dashBar || !dashIcon) return;
+    const dashUI = document.getElementById('dash-cooldown');
+    if (!dashUI) return;
+
+    const dashBar = dashUI.querySelector('.dash-fill');
+    const dashIcon = dashUI.querySelector('.ability-icon');
+    const dashText = dashUI.querySelector('.ability-text');
 
     const cooldownPercent = Math.max(0, 1 - (this.player.dashCooldown / this.player.dashCooldownTime));
-    dashBar.style.width = `${cooldownPercent * 100}%`;
+    if (dashBar) dashBar.style.width = `${cooldownPercent * 100}%`;
 
     if (this.player.dashCooldown > 0) {
-      dashIcon.classList.add('on-cooldown');
+      if (dashIcon) dashIcon.classList.add('on-cooldown');
+      if (dashText) {
+        dashText.textContent = this.player.dashCooldown.toFixed(1) + 's';
+        dashText.classList.add('cooldown');
+      }
     } else {
-      dashIcon.classList.remove('on-cooldown');
+      if (dashIcon) dashIcon.classList.remove('on-cooldown');
+      if (dashText) {
+        dashText.textContent = 'READY';
+        dashText.classList.remove('cooldown');
+      }
     }
   }
 

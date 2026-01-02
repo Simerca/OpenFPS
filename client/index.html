@@ -1016,27 +1016,30 @@
       color: #00ffcc;
     }
 
-    #map-display {
+    #top-left-hud {
       position: absolute;
-      top: 40px;
-      left: 40px;
+      top: 20px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 100;
+    }
+
+    #map-display {
       font-family: 'Orbitron', sans-serif;
-      font-size: 14px;
+      font-size: 16px;
       color: #00ffcc;
       text-transform: uppercase;
-      letter-spacing: 2px;
+      letter-spacing: 3px;
       text-shadow: 0 0 10px #00ffcc;
+      background: rgba(0, 10, 20, 0.7);
+      padding: 10px 16px;
+      border-radius: 6px;
+      border-left: 3px solid #ff3366;
       display: flex;
       align-items: center;
       gap: 10px;
-    }
-
-    #map-display::before {
-      content: '';
-      width: 4px;
-      height: 18px;
-      background: #ff3366;
-      box-shadow: 0 0 10px #ff3366;
     }
 
     #death-screen {
@@ -1097,15 +1100,13 @@
     }
 
     #player-count {
-      position: absolute;
-      top: 20px;
-      left: 20px;
       font-family: 'Orbitron', sans-serif;
-      font-size: 14px;
-      color: #00ffcc;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 10px 16px;
-      border: 1px solid #00ffcc33;
+      font-size: 12px;
+      color: #8899aa;
+      background: rgba(0, 10, 20, 0.7);
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #00ffcc22;
     }
 
     #settings-btn {
@@ -1426,16 +1427,20 @@
       }
     }
 
+    #hud-info-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
     #coins-display {
-      position: absolute;
-      top: 60px;
-      left: 20px;
       font-family: 'Orbitron', sans-serif;
-      font-size: 18px;
+      font-size: 14px;
       color: #ffcc00;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 8px 16px;
-      border: 1px solid #ffcc0044;
+      background: rgba(0, 10, 20, 0.7);
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #ffcc0033;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -2245,11 +2250,6 @@
         </div>
       </div>
 
-      <div id="coins-display">
-        <span id="coins-icon"></span>
-        <span id="coins-value">0</span>
-      </div>
-
       <div id="shop-ui">
         <div class="shop-header">
           <h2>ARMORY</h2>
@@ -2301,8 +2301,16 @@
 
       <div id="kill-feed"></div>
 
-      <div id="player-count">Players: 1</div>
-      <div id="map-display">Hyper-Arena</div>
+      <div id="top-left-hud">
+        <div id="map-display">Hyper-Arena</div>
+        <div id="hud-info-row">
+          <div id="player-count">Players: 1</div>
+          <div id="coins-display">
+            <span id="coins-icon"></span>
+            <span id="coins-value">0</span>
+          </div>
+        </div>
+      </div>
 
       <div id="payload-container">
         <div class="payload-row">

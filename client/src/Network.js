@@ -50,9 +50,9 @@ export class Network {
       this.socket.on('gameState', (state) => {
         Object.entries(state.players).forEach(([id, data]) => {
           if (id !== this.game.player?.id) {
-            if (!this.game.remotePlayers.has(id)) {
+            if (!this.game.remotePlayers.has(id) && !this.game.pendingRemotePlayers?.has(id)) {
               this.game.addRemotePlayer(data);
-            } else {
+            } else if (this.game.remotePlayers.has(id)) {
               this.game.updateRemotePlayer(id, data);
             }
           }
