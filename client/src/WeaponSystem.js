@@ -30,10 +30,10 @@ export class WeaponSystem {
     
     this.aimPositions = {
       pistol: { x: 0, y: -0.08, z: -0.30 },
-      smg: { x: 0, y: -0.06, z: -0.32 },
+      smg: { x: 0, y: -0.075, z: -0.25 },    // Align rear aperture sight with eye
       sniper: { x: 0, y: -0.05, z: -0.25 },
       shotgun: { x: 0, y: -0.08, z: -0.30 },
-      rocket: { x: 0, y: -0.05, z: -0.28 }
+      rocket: { x: 0, y: -0.085, z: -0.22 }  // Align rear aperture sight with eye
     };
     this.hipPositions = {
       pistol: { x: 0.22, y: -0.18, z: -0.40 },
@@ -305,9 +305,17 @@ export class WeaponSystem {
     const smgStock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.12), darkMat);
     smgStock.position.set(0, 0, 0.20);
     smg.add(smgStock);
-    const smgSight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.04), metalMat);
-    smgSight.position.set(0, 0.07, -0.05);
-    smg.add(smgSight);
+    // Rear sight (aperture ring to look through)
+    const smgRearSight = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.004, 6, 12), metalMat);
+    smgRearSight.position.set(0, 0.075, 0.05);
+    smg.add(smgRearSight);
+    // Front sight post
+    const smgFrontSight = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.025, 0.006), metalMat);
+    smgFrontSight.position.set(0, 0.065, -0.14);
+    smg.add(smgFrontSight);
+    const smgFrontSightBase = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.015, 0.015), metalMat);
+    smgFrontSightBase.position.set(0, 0.055, -0.14);
+    smg.add(smgFrontSightBase);
     this.weaponModels.smg = smg;
     this.weaponGroup.add(smg);
     
@@ -390,12 +398,20 @@ export class WeaponSystem {
     rocketGrip.position.set(0, -0.10, 0.05);
     rocketGrip.rotation.x = 0.2;
     rocket.add(rocketGrip);
-    const rocketSight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.08), metalMat);
-    rocketSight.position.set(0, 0.08, 0);
-    rocket.add(rocketSight);
-    const rocketSightFront = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.04, 0.015), metalMat);
-    rocketSightFront.position.set(0, 0.08, -0.20);
-    rocket.add(rocketSightFront);
+    // Rear sight (aperture ring)
+    const rocketRearSight = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 12), metalMat);
+    rocketRearSight.position.set(0, 0.085, 0.05);
+    rocket.add(rocketRearSight);
+    const rocketRearSightMount = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.02), metalMat);
+    rocketRearSightMount.position.set(0, 0.07, 0.05);
+    rocket.add(rocketRearSightMount);
+    // Front sight post
+    const rocketFrontSight = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.035, 0.008), metalMat);
+    rocketFrontSight.position.set(0, 0.09, -0.25);
+    rocket.add(rocketFrontSight);
+    const rocketFrontSightBase = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.02), metalMat);
+    rocketFrontSightBase.position.set(0, 0.07, -0.25);
+    rocket.add(rocketFrontSightBase);
     const rocketHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.15), gripMat);
     rocketHandle.position.set(0, 0.06, 0.12);
     rocket.add(rocketHandle);
@@ -624,8 +640,9 @@ export class WeaponSystem {
     });
     
     this.killScreen = new THREE.Mesh(screenGeom, screenMat);
-    this.killScreen.position.set(0, 0.075, -0.1);
-    this.killScreen.rotation.x = -Math.PI / 2 + 0.7;
+    this.killScreen.position.set(-0.045, 0, -0.08);  // On the left side
+    this.killScreen.rotation.y = Math.PI / 2;        // Facing left (visible to player)
+    this.killScreen.rotation.z = -0.1;               // Slight tilt
     this.weaponGroup.add(this.killScreen);
     
     this.updateKillCounter();

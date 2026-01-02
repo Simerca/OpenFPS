@@ -1489,8 +1489,9 @@ io.on('connection', (socket) => {
       const target = gameState.getPlayer(data.hitPlayerId);
       if (target && target.isAlive && !isInShopZone(target.position) && !isInShopZone(player.position)) {
         const pelletHits = data.pelletHits || 1;
+        const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
         const baseDamage = data.isHeadshot ? weapon.damage * 2 : weapon.damage;
-        const damage = baseDamage * pelletHits;
+        const damage = Math.floor(baseDamage * rarityMult * pelletHits);
         target.health -= damage;
         
         io.emit('playerHit', {
