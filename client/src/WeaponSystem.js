@@ -1782,7 +1782,7 @@ export class WeaponSystem {
     if (!weapon) return;
     
     const origin = this.camera.position.clone();
-    const range = weapon.range || 4;
+    const range = 5; // Extended range for better hit detection
     this.raycaster.far = range;
     this.raycaster.camera = this.camera;
     
@@ -1790,114 +1790,159 @@ export class WeaponSystem {
     let hitMonsterId = null;
     let hitBoss = false;
     
-    // Build target lists once
-    const playerTargets = [];
-    const monsterTargets = [];
+    // Get forward direction for cone check
+    const forward = new THREE.Vector3(0, 0, -1);
+    forward.applyQuaternion(this.camera.quaternion);
     
     try {
-      // Collect player targets
+      // HYBRID APPROACH: Raycast + Distance/Cone check
+      
+      // 1. First try distance-based cone detection (more reliable)
+      const coneAngle = Math.cos(Math.PI / 3); // 60 degree cone (30 each side)
+      
+      // Check players with cone detection
       const remotePlayers = this.network.game.getRemotePlayers();
       remotePlayers.forEach((mesh, id) => {
-        if (mesh && mesh.visible && mesh.userData?.id && mesh.matrixWorld) {
-          playerTargets.push(mesh);
-          mesh.traverse(child => {
-            if (child.isMesh && child.matrixWorld) {
-              child.userData.playerId = mesh.userData.id;
-              playerTargets.push(child);
-            }
-          });
+        if (hitPlayerId) return;
+        if (!mesh || !mesh.visible || !mesh.userData?.id) return;
+        
+        const targetPos = mesh.position.clone();
+        targetPos.y += 1; // Aim at center mass
+        const toTarget = targetPos.clone().sub(origin);
+        const dist = toTarget.length();
+        
+        if (dist <= range) {
+          toTarget.normalize();
+          const dot = forward.dot(toTarget);
+          if (dot >= coneAngle) {
+            hitPlayerId = mesh.userData.id;
+          }
         }
       });
       
-      // Collect monster targets
-      if (this.network.game.monsters) {
+      // Check monsters with cone detection
+      if (!hitPlayerId && this.network.game.monsters) {
         this.network.game.monsters.forEach((monster, id) => {
-          if (monster && monster.visible && monster.userData?.id && monster.matrixWorld) {
-            monster.userData.monsterId = monster.userData.id;
-            monsterTargets.push(monster);
-            monster.traverse(child => {
-              if (child.isMesh && child.matrixWorld) {
-                child.userData.monsterId = monster.userData.id;
-                monsterTargets.push(child);
-              }
-            });
+          if (hitMonsterId) return;
+          if (!monster || !monster.visible || !monster.userData?.id) return;
+          
+          const targetPos = monster.position.clone();
+          targetPos.y += 0.5;
+          const toTarget = targetPos.clone().sub(origin);
+          const dist = toTarget.length();
+          
+          if (dist <= range) {
+            toTarget.normalize();
+            const dot = forward.dot(toTarget);
+            if (dot >= coneAngle) {
+              hitMonsterId = monster.userData.id;
+            }
           }
         });
       }
       
-      // Wide arc slash - multiple raycasts in horizontal and vertical spread
-      const baseDir = new THREE.Vector3(0, 0, -1);
-      baseDir.applyQuaternion(this.camera.quaternion);
-      
-      const right = new THREE.Vector3(1, 0, 0);
-      right.applyQuaternion(this.camera.quaternion);
-      
-      const up = new THREE.Vector3(0, 1, 0);
-      up.applyQuaternion(this.camera.quaternion);
-      
-      // Arc angles for slash (horizontal spread + some vertical)
-      const arcAngles = [
-        { h: 0, v: 0 },      // Center
-        { h: -0.4, v: 0 },   // Left
-        { h: 0.4, v: 0 },    // Right
-        { h: -0.25, v: 0.15 }, // Upper left
-        { h: 0.25, v: 0.15 },  // Upper right
-        { h: -0.25, v: -0.15 }, // Lower left
-        { h: 0.25, v: -0.15 },  // Lower right
-        { h: -0.5, v: 0 },   // Far left
-        { h: 0.5, v: 0 },    // Far right
-      ];
-      
-      for (const angle of arcAngles) {
-        if (hitPlayerId || hitMonsterId || hitBoss) break;
+      // Check boss with cone detection
+      if (!hitPlayerId && !hitMonsterId && this.network.game.bossMesh?.visible && this.network.game.worldBoss) {
+        const bossPos = new THREE.Vector3(
+          this.network.game.worldBoss.position.x,
+          this.network.game.worldBoss.position.y + 2,
+          this.network.game.worldBoss.position.z
+        );
+        const toTarget = bossPos.clone().sub(origin);
+        const dist = toTarget.length();
         
-        const dir = baseDir.clone();
-        dir.addScaledVector(right, angle.h);
-        dir.addScaledVector(up, angle.v);
-        dir.normalize();
-        
-        this.raycaster.set(origin, dir);
-        
-        // Check players
-        if (!hitPlayerId && playerTargets.length > 0) {
-          const hits = this.raycaster.intersectObjects(playerTargets, true);
-          if (hits.length > 0) {
-            let hitObject = hits[0].object;
-            while (hitObject && !hitObject.userData?.id && !hitObject.userData?.playerId) {
-              hitObject = hitObject.parent;
-            }
-            if (hitObject?.userData?.id) {
-              hitPlayerId = hitObject.userData.id;
-            } else if (hitObject?.userData?.playerId) {
-              hitPlayerId = hitObject.userData.playerId;
-            }
-          }
-        }
-        
-        // Check monsters
-        if (!hitPlayerId && !hitMonsterId && monsterTargets.length > 0) {
-          const hits = this.raycaster.intersectObjects(monsterTargets, true);
-          if (hits.length > 0) {
-            let hitObject = hits[0].object;
-            while (hitObject && !hitObject.userData?.monsterId) {
-              hitObject = hitObject.parent;
-            }
-            if (hitObject?.userData?.monsterId) {
-              hitMonsterId = hitObject.userData.monsterId;
-            }
-          }
-        }
-        
-        // Check boss
-        if (!hitPlayerId && !hitMonsterId && !hitBoss && this.network.game.bossMesh?.visible && this.network.game.bossMesh.matrixWorld) {
-          const hits = this.raycaster.intersectObjects([this.network.game.bossMesh], true);
-          if (hits.length > 0) {
+        if (dist <= range + 3) { // Boss is bigger
+          toTarget.normalize();
+          const dot = forward.dot(toTarget);
+          if (dot >= coneAngle * 0.7) { // Wider angle for boss
             hitBoss = true;
           }
         }
       }
+      
+      // 2. Fallback: Raycast arc if cone didn't hit
+      if (!hitPlayerId && !hitMonsterId && !hitBoss) {
+        const playerTargets = [];
+        const monsterTargets = [];
+        
+        remotePlayers.forEach((mesh, id) => {
+          if (mesh && mesh.visible && mesh.userData?.id && mesh.matrixWorld) {
+            playerTargets.push(mesh);
+            mesh.traverse(child => {
+              if (child.isMesh && child.matrixWorld) {
+                child.userData.playerId = mesh.userData.id;
+                playerTargets.push(child);
+              }
+            });
+          }
+        });
+        
+        if (this.network.game.monsters) {
+          this.network.game.monsters.forEach((monster, id) => {
+            if (monster && monster.visible && monster.userData?.id && monster.matrixWorld) {
+              monster.userData.monsterId = monster.userData.id;
+              monsterTargets.push(monster);
+              monster.traverse(child => {
+                if (child.isMesh && child.matrixWorld) {
+                  child.userData.monsterId = monster.userData.id;
+                  monsterTargets.push(child);
+                }
+              });
+            }
+          });
+        }
+        
+        const right = new THREE.Vector3(1, 0, 0);
+        right.applyQuaternion(this.camera.quaternion);
+        const up = new THREE.Vector3(0, 1, 0);
+        up.applyQuaternion(this.camera.quaternion);
+        
+        const arcAngles = [
+          { h: 0, v: 0 }, { h: -0.5, v: 0 }, { h: 0.5, v: 0 },
+          { h: -0.3, v: 0.2 }, { h: 0.3, v: 0.2 },
+          { h: -0.3, v: -0.2 }, { h: 0.3, v: -0.2 },
+        ];
+        
+        for (const angle of arcAngles) {
+          if (hitPlayerId || hitMonsterId || hitBoss) break;
+          
+          const dir = forward.clone();
+          dir.addScaledVector(right, angle.h);
+          dir.addScaledVector(up, angle.v);
+          dir.normalize();
+          
+          this.raycaster.set(origin, dir);
+          
+          if (!hitPlayerId && playerTargets.length > 0) {
+            const hits = this.raycaster.intersectObjects(playerTargets, true);
+            if (hits.length > 0) {
+              let hitObject = hits[0].object;
+              while (hitObject && !hitObject.userData?.id && !hitObject.userData?.playerId) {
+                hitObject = hitObject.parent;
+              }
+              hitPlayerId = hitObject?.userData?.id || hitObject?.userData?.playerId || null;
+            }
+          }
+          
+          if (!hitPlayerId && !hitMonsterId && monsterTargets.length > 0) {
+            const hits = this.raycaster.intersectObjects(monsterTargets, true);
+            if (hits.length > 0) {
+              let hitObject = hits[0].object;
+              while (hitObject && !hitObject.userData?.monsterId) {
+                hitObject = hitObject.parent;
+              }
+              hitMonsterId = hitObject?.userData?.monsterId || null;
+            }
+          }
+          
+          if (!hitPlayerId && !hitMonsterId && !hitBoss && this.network.game.bossMesh?.visible) {
+            const hits = this.raycaster.intersectObjects([this.network.game.bossMesh], true);
+            if (hits.length > 0) hitBoss = true;
+          }
+        }
+      }
     } catch (e) {
-      // Ignore raycast errors
+      // Ignore errors
     }
     
     // Send melee attack to server

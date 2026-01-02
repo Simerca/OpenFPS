@@ -1532,7 +1532,9 @@ io.on('connection', (socket) => {
     const weapon = WEAPONS[player.weapon];
     const now = Date.now();
     
-    if (now - player.lastShot < weapon.fireRate) return;
+    // Add tolerance for network latency (50ms buffer)
+    const fireRateTolerance = Math.max(weapon.fireRate - 50, weapon.fireRate * 0.8);
+    if (now - player.lastShot < fireRateTolerance) return;
     player.lastShot = now;
     
     io.emit('playerShot', {
@@ -1654,7 +1656,9 @@ io.on('connection', (socket) => {
     const weapon = WEAPONS.katana;
     const now = Date.now();
     
-    if (now - player.lastShot < weapon.fireRate) return;
+    // Add tolerance for network latency
+    const fireRateTolerance = Math.max(weapon.fireRate - 100, weapon.fireRate * 0.7);
+    if (now - player.lastShot < fireRateTolerance) return;
     player.lastShot = now;
     
     io.emit('playerMelee', { playerId: socket.id });

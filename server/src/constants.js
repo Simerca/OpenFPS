@@ -31,7 +31,7 @@ export const WEAPONS = {
     ammo: 6,
     reloadTime: 2500,
     pellets: 8,
-    spread: 0.15
+    spread: 0.25
   },
   rocket: {
     name: 'Rocket Launcher',
@@ -58,7 +58,7 @@ export const WEAPONS = {
     name: 'Katana',
     damage: 75,
     fireRate: 500,
-    range: 4,
+    range: 5,
     ammo: 1,
     reloadTime: 0,
     isMelee: true
