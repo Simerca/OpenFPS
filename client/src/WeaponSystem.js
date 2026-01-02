@@ -681,6 +681,19 @@ export class WeaponSystem {
     ctx.fillText(kills.toString().padStart(3, '0'), 64, 50);
     
     this.counterTexture.needsUpdate = true;
+    
+    // Reposition kill counter based on weapon type
+    if (this.killScreen) {
+      const positions = {
+        pistol:  { x: -0.045, y: 0, z: -0.08 },
+        smg:     { x: -0.05, y: 0.02, z: -0.10 },
+        sniper:  { x: -0.045, y: 0.02, z: -0.15 },
+        shotgun: { x: -0.055, y: 0.02, z: -0.10 },
+        rocket:  { x: -0.09, y: 0.02, z: -0.05 }  // Further out for the big tube
+      };
+      const pos = positions[this.currentWeapon] || positions.pistol;
+      this.killScreen.position.set(pos.x, pos.y, pos.z);
+    }
   }
 
   addKill() {
