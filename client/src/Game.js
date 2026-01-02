@@ -28,6 +28,7 @@ export class Game {
     this.hud = null;
     this.remotePlayers = new Map();
     this.pendingRemotePlayers = new Set();
+    this.ragdolls = [];
     this.monsters = new Map();
     this.healthPickups = new Map();
     this.activeAirdrop = null;
@@ -3222,6 +3223,20 @@ export class Game {
   updateRemotePlayer(playerId, data) {
     const mesh = this.remotePlayers.get(playerId);
     if (mesh) {
+      if (data.isAlive && (mesh.userData.isDead || !mesh.visible)) {
+        mesh.userData.isDead = false;
+        mesh.userData.isDying = false;
+        mesh.visible = true;
+        mesh.traverse(child => {
+          child.visible = true;
+          if (child.material) {
+            child.material.opacity = child.material._originalOpacity || 1;
+          }
+        });
+      }
+
+      if (mesh.userData.isDying) return;
+
       const newPos = new THREE.Vector3(data.position.x, data.position.y, data.position.z);
       const dx = newPos.x - mesh.userData.lastPos.x;
       const dz = newPos.z - mesh.userData.lastPos.z;
@@ -3241,7 +3256,6 @@ export class Game {
       const targetScaleY = data.isCrouching ? 0.6 : 1;
       mesh.scale.y += (targetScaleY - mesh.scale.y) * 0.2;
 
-      // Wallride visual - tilt player towards wall
       if (data.isWallriding) {
         mesh.rotation.z = Math.sin(performance.now() * 0.01) * 0.1;
       } else {
@@ -4451,76 +4465,122 @@ export class Game {
     if (!playerMesh || playerMesh.userData.isDying) return;
 
     playerMesh.userData.isDying = true;
-    const startPos = playerMesh.position.clone();
-    const startRotX = playerMesh.rotation.x;
-    const startRotZ = playerMesh.rotation.z;
-    const startTime = performance.now();
-    const duration = 800;
+
+    const ragdollMesh = playerMesh.clone();
+    ragdollMesh.traverse(child => {
+      if (child.material) {
+        child.material = child.material.clone();
+      }
+    });
+
+    const ragdoll = {
+      mesh: ragdollMesh,
+      velocity: new THREE.Vector3(
+        (Math.random() - 0.5) * 3,
+        isHeadshot ? 5 : 2,
+        (Math.random() - 0.5) * 3
+      ),
+      angularVelocity: new THREE.Vector3(
+        (Math.random() - 0.5) * 8,
+        (Math.random() - 0.5) * 4,
+        (Math.random() - 0.5) * 8
+      ),
+      startTime: performance.now(),
+      duration: 3000,
+      groundY: 0.3
+    };
+
+    ragdoll.mesh.position.copy(playerMesh.position);
+    ragdoll.mesh.rotation.copy(playerMesh.rotation);
+    this.scene.add(ragdoll.mesh);
+    this.ragdolls.push(ragdoll);
+
+    playerMesh.visible = false;
 
     const playerColor = playerMesh.userData.color || 0xff4466;
-    for (let i = 0; i < 10; i++) {
+    const particleCount = isHeadshot ? 20 : 12;
+    for (let i = 0; i < particleCount; i++) {
       const p = this.getParticle();
       if (!p) continue;
 
       p.material.color.setHex(isHeadshot ? 0xff0000 : playerColor);
       p.material.opacity = 1;
-      p.position.copy(startPos);
-      p.position.y += 1.5;
-      p.position.x += (Math.random() - 0.5) * 0.5;
-      p.position.z += (Math.random() - 0.5) * 0.5;
-      p.scale.setScalar(1 + Math.random());
+      p.position.copy(playerMesh.position);
+      p.position.y += 1.2;
+      p.position.x += (Math.random() - 0.5) * 0.8;
+      p.position.z += (Math.random() - 0.5) * 0.8;
+      p.scale.setScalar(0.8 + Math.random() * 1.2);
 
       p.userData.velocity.set(
-        (Math.random() - 0.5) * 4,
-        2 + Math.random() * 3,
-        (Math.random() - 0.5) * 4
+        (Math.random() - 0.5) * 6,
+        3 + Math.random() * 4,
+        (Math.random() - 0.5) * 6
       );
       p.userData.life = 0;
-      p.userData.maxLife = 0.8;
+      p.userData.maxLife = 1.2;
       p.visible = true;
       this.scene.add(p);
     }
+  }
 
-    const fallDirection = (Math.random() - 0.5) * 2;
+  updateRagdolls(delta) {
+    const gravity = -15;
+    const now = performance.now();
 
-    const animate = () => {
-      const elapsed = performance.now() - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
+    for (let i = this.ragdolls.length - 1; i >= 0; i--) {
+      const ragdoll = this.ragdolls[i];
+      const elapsed = now - ragdoll.startTime;
+      const progress = elapsed / ragdoll.duration;
 
-      playerMesh.rotation.x = startRotX + eased * (Math.PI / 2) * 0.8;
-      playerMesh.rotation.z = startRotZ + eased * fallDirection * 0.5;
-      playerMesh.position.y = startPos.y - eased * 0.8;
+      if (progress >= 1) {
+        this.scene.remove(ragdoll.mesh);
+        ragdoll.mesh.traverse(child => {
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach(m => m.dispose());
+            } else {
+              child.material.dispose();
+            }
+          }
+        });
+        this.ragdolls.splice(i, 1);
+        continue;
+      }
 
-      playerMesh.traverse(child => {
-        if (child.material && !child.material._originalOpacity) {
-          child.material._originalOpacity = child.material.opacity || 1;
-          child.material.transparent = true;
-        }
-        if (child.material) {
-          child.material.opacity = (1 - eased * 0.7) * (child.material._originalOpacity || 1);
-        }
-      });
+      ragdoll.velocity.y += gravity * delta;
 
-      if (progress < 1) {
-        requestAnimationFrame(animate);
-      } else {
-        playerMesh.visible = false;
-        playerMesh.rotation.x = 0;
-        playerMesh.rotation.z = 0;
-        playerMesh.position.y = startPos.y;
-        playerMesh.userData.isDying = false;
+      ragdoll.mesh.position.x += ragdoll.velocity.x * delta;
+      ragdoll.mesh.position.y += ragdoll.velocity.y * delta;
+      ragdoll.mesh.position.z += ragdoll.velocity.z * delta;
 
-        playerMesh.traverse(child => {
-          if (child.material && child.material._originalOpacity !== undefined) {
-            child.material.opacity = child.material._originalOpacity;
-            delete child.material._originalOpacity;
+      if (ragdoll.mesh.position.y < ragdoll.groundY) {
+        ragdoll.mesh.position.y = ragdoll.groundY;
+        ragdoll.velocity.y *= -0.3;
+        ragdoll.velocity.x *= 0.7;
+        ragdoll.velocity.z *= 0.7;
+        ragdoll.angularVelocity.multiplyScalar(0.5);
+      }
+
+      ragdoll.mesh.rotation.x += ragdoll.angularVelocity.x * delta;
+      ragdoll.mesh.rotation.y += ragdoll.angularVelocity.y * delta;
+      ragdoll.mesh.rotation.z += ragdoll.angularVelocity.z * delta;
+
+      ragdoll.angularVelocity.multiplyScalar(0.98);
+
+      if (progress > 0.6) {
+        const fadeProgress = (progress - 0.6) / 0.4;
+        ragdoll.mesh.traverse(child => {
+          if (child.material) {
+            if (!child.material._madeTransparent) {
+              child.material.transparent = true;
+              child.material._madeTransparent = true;
+            }
+            child.material.opacity = 1 - fadeProgress;
           }
         });
       }
-    };
-
-    animate();
+    }
   }
 
 
@@ -4552,7 +4612,15 @@ export class Game {
       mesh.userData.isDying = false;
       mesh.visible = true;
       mesh.rotation.set(0, mesh.rotation.y, 0);
-      mesh.position.set(data.position.x, data.position.y - 1.0, data.position.z);
+      mesh.position.set(data.position.x, data.position.y - 0.9, data.position.z);
+
+      mesh.traverse(child => {
+        child.visible = true;
+        if (child.material) {
+          child.material.opacity = child.material._originalOpacity || 1;
+          child.material.transparent = child.material.opacity < 1;
+        }
+      });
     }
   }
 
@@ -4904,6 +4972,7 @@ export class Game {
     this.world?.update(delta);
     this.updateParticles(delta);
     this.animateRemotePlayers(delta);
+    this.updateRagdolls(delta);
     this.updateAOEZones(delta);
     this.updateSpellCooldown(delta);
     this.updateDashCooldown();
