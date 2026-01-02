@@ -441,8 +441,12 @@ export class Game {
   setupMusic() {
     this.musicTracks = [
       new Audio('/src/Sound/music-1.mp3'),
-      new Audio('/src/Sound/music-2.mp3')
+      new Audio('/src/Sound/music-2.mp3'),
+      new Audio('/src/Sound/music-4.mp3'),
+      new Audio('/src/Sound/music-5.mp3'),
+      new Audio('/src/Sound/music-6.mp3')
     ];
+    this.lastPlayedTrack = -1;
 
     this.bossMusic = new Audio('/src/Sound/music-3.mp3');
     this.bossMusic.loop = true;
@@ -473,10 +477,15 @@ export class Game {
       t.currentTime = 0;
     });
 
-    const track = this.musicTracks[this.currentTrackIndex];
+    // Pick a random track, but avoid repeating the same one
+    let nextIndex;
+    do {
+      nextIndex = Math.floor(Math.random() * this.musicTracks.length);
+    } while (nextIndex === this.lastPlayedTrack && this.musicTracks.length > 1);
+    
+    this.lastPlayedTrack = nextIndex;
+    const track = this.musicTracks[nextIndex];
     track.play().catch(() => { });
-
-    this.currentTrackIndex = (this.currentTrackIndex + 1) % this.musicTracks.length;
   }
 
   playBossMusic() {
