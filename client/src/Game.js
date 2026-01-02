@@ -4476,9 +4476,9 @@ export class Game {
     const ragdoll = {
       mesh: ragdollMesh,
       velocity: new THREE.Vector3(
-        (Math.random() - 0.5) * 3,
+        (Math.random() - 0.5) * 4,
         isHeadshot ? 5 : 2,
-        (Math.random() - 0.5) * 3
+        (Math.random() - 0.5) * 4
       ),
       angularVelocity: new THREE.Vector3(
         (Math.random() - 0.5) * 8,
@@ -4487,7 +4487,8 @@ export class Game {
       ),
       startTime: performance.now(),
       duration: 3000,
-      groundY: 0.3
+      groundY: 0.2,
+      grounded: false
     };
 
     ragdoll.mesh.position.copy(playerMesh.position);
@@ -4524,7 +4525,7 @@ export class Game {
   }
 
   updateRagdolls(delta) {
-    const gravity = -15;
+    const gravity = -20;
     const now = performance.now();
 
     for (let i = this.ragdolls.length - 1; i >= 0; i--) {
@@ -4548,25 +4549,34 @@ export class Game {
         continue;
       }
 
-      ragdoll.velocity.y += gravity * delta;
+      if (!ragdoll.grounded) {
+        ragdoll.velocity.y += gravity * delta;
 
-      ragdoll.mesh.position.x += ragdoll.velocity.x * delta;
-      ragdoll.mesh.position.y += ragdoll.velocity.y * delta;
-      ragdoll.mesh.position.z += ragdoll.velocity.z * delta;
+        ragdoll.mesh.position.x += ragdoll.velocity.x * delta;
+        ragdoll.mesh.position.y += ragdoll.velocity.y * delta;
+        ragdoll.mesh.position.z += ragdoll.velocity.z * delta;
 
-      if (ragdoll.mesh.position.y < ragdoll.groundY) {
-        ragdoll.mesh.position.y = ragdoll.groundY;
-        ragdoll.velocity.y *= -0.3;
-        ragdoll.velocity.x *= 0.7;
-        ragdoll.velocity.z *= 0.7;
-        ragdoll.angularVelocity.multiplyScalar(0.5);
+        if (ragdoll.mesh.position.y <= ragdoll.groundY) {
+          ragdoll.mesh.position.y = ragdoll.groundY;
+          
+          if (Math.abs(ragdoll.velocity.y) > 1) {
+            ragdoll.velocity.y *= -0.2;
+            ragdoll.velocity.x *= 0.5;
+            ragdoll.velocity.z *= 0.5;
+            ragdoll.angularVelocity.multiplyScalar(0.3);
+          } else {
+            ragdoll.grounded = true;
+            ragdoll.velocity.set(0, 0, 0);
+            ragdoll.angularVelocity.multiplyScalar(0.1);
+          }
+        }
+
+        ragdoll.mesh.rotation.x += ragdoll.angularVelocity.x * delta;
+        ragdoll.mesh.rotation.y += ragdoll.angularVelocity.y * delta;
+        ragdoll.mesh.rotation.z += ragdoll.angularVelocity.z * delta;
+
+        ragdoll.angularVelocity.multiplyScalar(0.96);
       }
-
-      ragdoll.mesh.rotation.x += ragdoll.angularVelocity.x * delta;
-      ragdoll.mesh.rotation.y += ragdoll.angularVelocity.y * delta;
-      ragdoll.mesh.rotation.z += ragdoll.angularVelocity.z * delta;
-
-      ragdoll.angularVelocity.multiplyScalar(0.98);
 
       if (progress > 0.6) {
         const fadeProgress = (progress - 0.6) / 0.4;
