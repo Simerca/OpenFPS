@@ -19,6 +19,7 @@ export class Game {
     this.remotePlayers = new Map();
     this.monsters = new Map();
     this.healthPickups = new Map();
+    this.activeAirdrop = null;
     this.worldBoss = null;
     this.bossMesh = null;
     this.bossTimer = 0;
@@ -50,8 +51,32 @@ export class Game {
     };
     Object.values(this.impactSounds).forEach(s => s.volume = 0.5);
 
+    this.killVoices = [
+      new Audio('/src/Sound/i-kill-you.wav'),
+      new Audio('/src/Sound/nevermind-you-loose.wav'),
+      new Audio('/src/Sound/revenge.wav'),
+      new Audio('/src/Sound/die-in-silence.wav')
+    ];
+    this.deathVoices = [
+      new Audio('/src/Sound/miss-click.wav'),
+      new Audio('/src/Sound/not-now.wav')
+    ];
+    this.hitVoices = [
+      new Audio('/src/Sound/outch.wav'),
+      new Audio('/src/Sound/arg.wav'),
+      new Audio('/src/Sound/arg-2.wav'),
+      new Audio('/src/Sound/you-regret-this-decision.wav')
+    ];
+    [...this.killVoices, ...this.deathVoices, ...this.hitVoices].forEach(s => s.volume = 0.6);
+
     this.fireballLaunchBuffer = null;
     this.audioContext = null;
+    
+    this.monsterSoundBuffers = {
+      zombie: [],
+      insects: null
+    };
+    this.lastMonsterSoundTime = 0;
 
     this.isBurning = false;
     this.burnTimer = 0;
@@ -325,6 +350,9 @@ export class Game {
     document.getElementById('hud').classList.remove('hidden');
 
     await this.lockPointer();
+    
+    // Initialize spatial audio on game start
+    this.initSpatialAudio();
 
     this.network = new Network(this);
     await this.network.connect(this.playerName);
@@ -488,6 +516,25 @@ export class Game {
         this.fireballLaunchBuffer = decoded;
       })
       .catch(() => { });
+    
+    // Load monster sounds
+    ['zombie-1', 'zombie-2', 'zombie-3'].forEach((name, index) => {
+      fetch(`/src/Sound/${name}.mp3`)
+        .then(res => res.arrayBuffer())
+        .then(buffer => this.audioContext.decodeAudioData(buffer))
+        .then(decoded => {
+          this.monsterSoundBuffers.zombie[index] = decoded;
+        })
+        .catch(() => { });
+    });
+    
+    fetch('/src/Sound/insects-chirp.mp3')
+      .then(res => res.arrayBuffer())
+      .then(buffer => this.audioContext.decodeAudioData(buffer))
+      .then(decoded => {
+        this.monsterSoundBuffers.insects = decoded;
+      })
+      .catch(() => { });
   }
 
   playSpatialFireballLaunch(position) {
@@ -509,6 +556,44 @@ export class Game {
 
     const gain = this.audioContext.createGain();
     gain.gain.value = 0.6;
+
+    source.connect(panner);
+    panner.connect(gain);
+    gain.connect(this.audioContext.destination);
+
+    source.start(0);
+  }
+
+  playSpatialMonsterSound(position, type = 'zombie') {
+    if (!this.audioContext) return;
+    
+    let buffer;
+    if (type === 'zombie') {
+      const zombieBuffers = this.monsterSoundBuffers.zombie.filter(b => b);
+      if (zombieBuffers.length === 0) return;
+      buffer = zombieBuffers[Math.floor(Math.random() * zombieBuffers.length)];
+    } else if (type === 'insects') {
+      buffer = this.monsterSoundBuffers.insects;
+    }
+    
+    if (!buffer) return;
+
+    const source = this.audioContext.createBufferSource();
+    source.buffer = buffer;
+
+    const panner = this.audioContext.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'inverse';
+    panner.refDistance = 3;
+    panner.maxDistance = 40;
+    panner.rolloffFactor = 1.5;
+
+    panner.positionX.setValueAtTime(position.x, this.audioContext.currentTime);
+    panner.positionY.setValueAtTime(position.y, this.audioContext.currentTime);
+    panner.positionZ.setValueAtTime(position.z, this.audioContext.currentTime);
+
+    const gain = this.audioContext.createGain();
+    gain.gain.value = type === 'zombie' ? 0.5 : 0.3;
 
     source.connect(panner);
     panner.connect(gain);
@@ -890,6 +975,25 @@ export class Game {
     }
 
     monster.position.y = data.position.y + Math.sin(t * 4) * 0.03;
+    
+    // Monster sounds - spatialized and occasional
+    if (this.player && this.audioContext) {
+      const now = performance.now();
+      const dx = monster.position.x - this.player.position.x;
+      const dz = monster.position.z - this.player.position.z;
+      const distSq = dx * dx + dz * dz;
+      
+      // Zombie growl when close to player
+      if (distSq < 400 && now - this.lastMonsterSoundTime > 3000 && Math.random() < 0.08) {
+        this.playSpatialMonsterSound(monster.position, 'zombie');
+        this.lastMonsterSoundTime = now;
+      }
+      // Insect chirp when at medium distance
+      else if (distSq < 900 && now - this.lastMonsterSoundTime > 5000 && Math.random() < 0.05) {
+        this.playSpatialMonsterSound(monster.position, 'insects');
+        this.lastMonsterSoundTime = now;
+      }
+    }
   }
 
   onMonsterHit(data) {
@@ -910,6 +1014,13 @@ export class Game {
     const monster = this.monsters.get(data.id);
     if (monster) {
       this.playMonsterDeathAnimation(monster);
+    }
+    
+    // Random kill voice line when we killed the monster (20% chance)
+    if (data.killerId === this.player?.id && Math.random() < 0.2) {
+      const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
+      voice.currentTime = 0;
+      voice.play().catch(() => {});
     }
   }
 
@@ -1159,6 +1270,331 @@ export class Game {
       requestAnimationFrame(animate);
     };
     animate();
+  }
+
+  // Airdrop system
+  onAirdropWarning(data) {
+    this.hud.showServerAlert({
+      type: 'airdrop_warning',
+      message: `AIRDROP dans ${data.timeLeft}s!`,
+      icon: 'parachute'
+    });
+  }
+
+  onAirdropSpawn(data) {
+    this.createAirdropMesh(data);
+  }
+
+  createAirdropMesh(data) {
+    if (this.activeAirdrop) {
+      this.scene.remove(this.activeAirdrop);
+    }
+
+    const group = new THREE.Group();
+    group.userData = { id: data.id, weapon: data.weapon, weaponType: data.weaponType };
+
+    // Crate
+    const crateGeo = new THREE.BoxGeometry(2, 1.5, 2);
+    const crateMat = new THREE.MeshStandardMaterial({ 
+      color: 0x8B4513, 
+      roughness: 0.8,
+      metalness: 0.1
+    });
+    const crate = new THREE.Mesh(crateGeo, crateMat);
+    crate.castShadow = true;
+    group.add(crate);
+
+    // Metal straps on crate
+    const strapGeo = new THREE.BoxGeometry(2.1, 0.1, 0.15);
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8 });
+    [-0.4, 0.4].forEach(y => {
+      const strap = new THREE.Mesh(strapGeo, strapMat);
+      strap.position.y = y;
+      group.add(strap);
+    });
+
+    // Legendary glow effect
+    const glowGeo = new THREE.BoxGeometry(2.2, 1.7, 2.2);
+    const glowMat = new THREE.MeshBasicMaterial({ 
+      color: 0xffaa00, 
+      transparent: true, 
+      opacity: 0.3,
+      side: THREE.BackSide
+    });
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    group.add(glow);
+
+    // Parachute
+    const parachuteGroup = new THREE.Group();
+    
+    // Canopy
+    const canopyGeo = new THREE.SphereGeometry(3, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const canopyMat = new THREE.MeshStandardMaterial({ 
+      color: 0xff4400, 
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9
+    });
+    const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+    canopy.rotation.x = Math.PI;
+    canopy.position.y = 5;
+    parachuteGroup.add(canopy);
+
+    // Stripes on canopy
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const stripeGeo = new THREE.PlaneGeometry(0.4, 3);
+      const stripeMat = new THREE.MeshBasicMaterial({ 
+        color: i % 2 === 0 ? 0xffffff : 0xff4400, 
+        side: THREE.DoubleSide 
+      });
+      const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+      stripe.position.set(
+        Math.sin(angle) * 1.5,
+        5 - 1.5,
+        Math.cos(angle) * 1.5
+      );
+      stripe.lookAt(0, 5, 0);
+      parachuteGroup.add(stripe);
+    }
+
+    // Ropes
+    const ropeMat = new THREE.LineBasicMaterial({ color: 0x222222 });
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      const ropeGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(Math.sin(angle) * 2.5, 5, Math.cos(angle) * 2.5),
+        new THREE.Vector3(Math.sin(angle) * 0.8, 0.75, Math.cos(angle) * 0.8)
+      ]);
+      const rope = new THREE.Line(ropeGeo, ropeMat);
+      parachuteGroup.add(rope);
+    }
+
+    group.add(parachuteGroup);
+    group.userData.parachute = parachuteGroup;
+    group.userData.glow = glow;
+
+    // Marker beam
+    const beamGeo = new THREE.CylinderGeometry(0.1, 0.5, 100, 8);
+    const beamMat = new THREE.MeshBasicMaterial({ 
+      color: 0xffaa00, 
+      transparent: true, 
+      opacity: 0.3 
+    });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.y = -50;
+    group.add(beam);
+    group.userData.beam = beam;
+
+    group.position.set(data.position.x, data.position.y, data.position.z);
+    this.scene.add(group);
+    this.activeAirdrop = group;
+
+    // Play airdrop sound
+    this.hud.showServerAlert({
+      type: 'airdrop',
+      message: `AIRDROP EN ROUTE!`,
+      icon: 'parachute'
+    });
+  }
+
+  onAirdropUpdate(data) {
+    if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
+    this.activeAirdrop.position.y = data.position.y;
+    
+    // Animate parachute sway
+    const time = performance.now() * 0.001;
+    if (this.activeAirdrop.userData.parachute) {
+      this.activeAirdrop.userData.parachute.rotation.x = Math.sin(time * 2) * 0.1;
+      this.activeAirdrop.userData.parachute.rotation.z = Math.cos(time * 1.5) * 0.1;
+    }
+    
+    // Pulse glow
+    if (this.activeAirdrop.userData.glow) {
+      this.activeAirdrop.userData.glow.material.opacity = 0.2 + Math.sin(time * 4) * 0.15;
+    }
+  }
+
+  onAirdropLanded(data) {
+    if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
+    
+    // Remove parachute
+    if (this.activeAirdrop.userData.parachute) {
+      this.activeAirdrop.remove(this.activeAirdrop.userData.parachute);
+    }
+    
+    // Landing effect
+    this.createAirdropLandingEffect(this.activeAirdrop.position.clone());
+    
+    this.hud.showServerAlert({
+      type: 'airdrop',
+      message: `AIRDROP au sol! ${this.activeAirdrop.userData.weaponType.toUpperCase()} LEGENDARY`,
+      icon: 'gift'
+    });
+  }
+
+  createAirdropLandingEffect(position) {
+    // Dust ring
+    const ringGeo = new THREE.RingGeometry(0.5, 3, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ 
+      color: 0xccaa77, 
+      transparent: true, 
+      opacity: 0.8,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.copy(position);
+    ring.position.y = 0.1;
+    ring.rotation.x = -Math.PI / 2;
+    this.scene.add(ring);
+
+    const startTime = performance.now();
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed > 0.8) {
+        this.scene.remove(ring);
+        ringGeo.dispose();
+        ringMat.dispose();
+        return;
+      }
+      const scale = 1 + elapsed * 3;
+      ring.scale.setScalar(scale);
+      ring.material.opacity = 0.8 * (1 - elapsed / 0.8);
+      requestAnimationFrame(animate);
+    };
+    animate();
+
+    // Particles
+    for (let i = 0; i < 10; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
+      p.material.color.setHex(0xffaa00);
+      p.material.opacity = 1;
+      p.position.copy(position);
+      p.scale.setScalar(1.5);
+      const angle = (i / 10) * Math.PI * 2;
+      p.userData.velocity.set(Math.cos(angle) * 5, 3 + Math.random() * 2, Math.sin(angle) * 5);
+      p.userData.life = 0;
+      p.userData.maxLife = 0.6;
+      p.visible = true;
+      this.scene.add(p);
+    }
+  }
+
+  onAirdropCollected(data) {
+    if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
+    
+    // Collection effect
+    this.createAirdropCollectEffect(this.activeAirdrop.position.clone());
+    
+    // Remove airdrop mesh
+    this.scene.remove(this.activeAirdrop);
+    this.activeAirdrop = null;
+    
+    // If it's us, update weapon
+    if (data.playerId === this.player?.id) {
+      if (this.weaponSystem) {
+        this.weaponSystem.setWeaponRarity(data.weaponType, 'legendary');
+      }
+      this.hud.showHealEffect(0, `${data.weaponType.toUpperCase()} LEGENDARY!`);
+    }
+  }
+
+  createAirdropCollectEffect(position) {
+    // Golden burst
+    for (let i = 0; i < 15; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
+      p.material.color.setHex(0xffdd00);
+      p.material.opacity = 1;
+      p.position.copy(position);
+      p.scale.setScalar(2);
+      p.userData.velocity.set(
+        (Math.random() - 0.5) * 8,
+        Math.random() * 6 + 3,
+        (Math.random() - 0.5) * 8
+      );
+      p.userData.life = 0;
+      p.userData.maxLife = 1;
+      p.visible = true;
+      this.scene.add(p);
+    }
+
+    // Rising ring
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(2, 0.1, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 1 })
+    );
+    ring.position.copy(position);
+    ring.rotation.x = Math.PI / 2;
+    this.scene.add(ring);
+
+    const startTime = performance.now();
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed > 1) {
+        this.scene.remove(ring);
+        ring.geometry.dispose();
+        ring.material.dispose();
+        return;
+      }
+      ring.position.y = position.y + elapsed * 5;
+      ring.scale.setScalar(1 + elapsed * 2);
+      ring.material.opacity = 1 - elapsed;
+      requestAnimationFrame(animate);
+    };
+    animate();
+  }
+
+  onAirdropExpired(data) {
+    if (!this.activeAirdrop || this.activeAirdrop.userData.id !== data.id) return;
+    
+    // Fade out effect
+    const airdrop = this.activeAirdrop;
+    const startTime = performance.now();
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed > 1) {
+        this.scene.remove(airdrop);
+        this.activeAirdrop = null;
+        return;
+      }
+      airdrop.traverse(child => {
+        if (child.material && child.material.transparent !== undefined) {
+          child.material.opacity *= 0.95;
+        }
+      });
+      requestAnimationFrame(animate);
+    };
+    animate();
+    
+    this.hud.showServerAlert({
+      type: 'airdrop',
+      message: 'Airdrop expiré!',
+      icon: 'x'
+    });
+  }
+
+  updateAirdrop(delta) {
+    if (!this.activeAirdrop) return;
+    
+    const time = performance.now() * 0.001;
+    
+    // Animate glow
+    if (this.activeAirdrop.userData.glow) {
+      this.activeAirdrop.userData.glow.material.opacity = 0.2 + Math.sin(time * 4) * 0.15;
+    }
+    
+    // Animate beam
+    if (this.activeAirdrop.userData.beam) {
+      this.activeAirdrop.userData.beam.material.opacity = 0.2 + Math.sin(time * 2) * 0.1;
+    }
+    
+    // Floating effect when landed (no parachute)
+    if (!this.activeAirdrop.userData.parachute?.parent) {
+      this.activeAirdrop.position.y = 2 + Math.sin(time * 2) * 0.2;
+      this.activeAirdrop.rotation.y += delta * 0.5;
+    }
   }
 
   onBossSpawn(data) {
@@ -1471,6 +1907,13 @@ export class Game {
     this.hud.hideBossHealth();
     this.hud.showBossAlert(`BOSS DEFEATED BY ${data.killerName}!`);
     this.stopBossMusic();
+    
+    // Kill voice line for boss kill (50% chance - it's a boss after all!)
+    if (data.killerId === this.player?.id && Math.random() < 0.5) {
+      const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
+      voice.currentTime = 0;
+      voice.play().catch(() => {});
+    }
   }
 
   playBossDeathAnimation() {
@@ -3078,6 +3521,13 @@ export class Game {
         this.impactSounds.bullet.currentTime = 0;
         this.impactSounds.bullet.play().catch(() => { });
       }
+      
+      // Random hit voice line (20% chance)
+      if (Math.random() < 0.2) {
+        const voice = this.hitVoices[Math.floor(Math.random() * this.hitVoices.length)];
+        voice.currentTime = 0;
+        voice.play().catch(() => {});
+      }
     }
 
     if (data.attackerId === this.player.id) {
@@ -3108,6 +3558,13 @@ export class Game {
       this.spectatingKillerId = data.killerId;
       this.spectatingKillerName = data.killerName;
       this.hud.showDeathScreen(data.killerName);
+      
+      // Random death voice line (30% chance)
+      if (Math.random() < 0.3) {
+        const voice = this.deathVoices[Math.floor(Math.random() * this.deathVoices.length)];
+        voice.currentTime = 0;
+        voice.play().catch(() => {});
+      }
     }
 
     if (data.killerId === this.player.id) {
@@ -3120,6 +3577,13 @@ export class Game {
       this.player.killStreak = (this.player.killStreak || 0) + 1;
       if (this.player.killStreak >= 3) {
         this.weaponSystem.playMonsterkillSound();
+      }
+      
+      // Random kill voice line (25% chance)
+      if (Math.random() < 0.25) {
+        const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
+        voice.currentTime = 0;
+        voice.play().catch(() => {});
       }
     }
 
@@ -3308,6 +3772,7 @@ export class Game {
     this.updateSpellCooldown(delta);
     this.updateBurning(delta);
     this.updateHealthPickups(delta);
+    this.updateAirdrop(delta);
     this.updateWallrideParticles(delta);
     this.updateVisibility();
     this.updateVoiceChat();

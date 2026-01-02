@@ -559,6 +559,124 @@ function checkHealthPickups() {
 initHealthPickups();
 setInterval(checkHealthPickups, 100);
 
+// Airdrop system
+const LEGENDARY_WEAPONS = [
+  'pistol_legendary', 'smg_legendary', 'sniper_legendary', 
+  'shotgun_legendary', 'rocket_legendary'
+];
+const AIRDROP_SPAWN_INTERVAL = 120; // 2 minutes
+const AIRDROP_FALL_SPEED = 8;
+const AIRDROP_START_HEIGHT = 80;
+const AIRDROP_PICKUP_RADIUS = 3;
+const AIRDROP_SPAWN_AREA = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 };
+
+let activeAirdrop = null;
+let airdropTimer = 60; // First airdrop after 1 minute
+
+function updateAirdropTimer() {
+  if (activeAirdrop) return;
+  
+  airdropTimer--;
+  
+  if (airdropTimer <= 10 && airdropTimer > 0) {
+    io.emit('airdropWarning', { timeLeft: airdropTimer });
+  }
+  
+  if (airdropTimer <= 0) {
+    spawnAirdrop();
+    airdropTimer = AIRDROP_SPAWN_INTERVAL;
+  }
+}
+
+function spawnAirdrop() {
+  const x = AIRDROP_SPAWN_AREA.minX + Math.random() * (AIRDROP_SPAWN_AREA.maxX - AIRDROP_SPAWN_AREA.minX);
+  const z = AIRDROP_SPAWN_AREA.minZ + Math.random() * (AIRDROP_SPAWN_AREA.maxZ - AIRDROP_SPAWN_AREA.minZ);
+  const weapon = LEGENDARY_WEAPONS[Math.floor(Math.random() * LEGENDARY_WEAPONS.length)];
+  
+  activeAirdrop = {
+    id: `airdrop_${Date.now()}`,
+    position: { x, y: AIRDROP_START_HEIGHT, z },
+    targetY: 2,
+    weapon: weapon,
+    weaponType: weapon.replace('_legendary', ''),
+    isFalling: true,
+    spawnTime: Date.now()
+  };
+  
+  io.emit('airdropSpawn', {
+    id: activeAirdrop.id,
+    position: activeAirdrop.position,
+    weapon: activeAirdrop.weapon,
+    weaponType: activeAirdrop.weaponType
+  });
+  
+  console.log(`Airdrop spawned at (${x.toFixed(1)}, ${z.toFixed(1)}) with ${weapon}`);
+}
+
+function updateAirdrop() {
+  if (!activeAirdrop) return;
+  
+  if (activeAirdrop.isFalling) {
+    activeAirdrop.position.y -= AIRDROP_FALL_SPEED * 0.016;
+    
+    if (activeAirdrop.position.y <= activeAirdrop.targetY) {
+      activeAirdrop.position.y = activeAirdrop.targetY;
+      activeAirdrop.isFalling = false;
+      io.emit('airdropLanded', { id: activeAirdrop.id, position: activeAirdrop.position });
+    }
+    
+    io.emit('airdropUpdate', { id: activeAirdrop.id, position: activeAirdrop.position });
+  }
+  
+  // Timeout after 60 seconds on ground
+  if (!activeAirdrop.isFalling && Date.now() - activeAirdrop.spawnTime > 70000) {
+    io.emit('airdropExpired', { id: activeAirdrop.id });
+    activeAirdrop = null;
+  }
+}
+
+function checkAirdropPickup() {
+  if (!activeAirdrop || activeAirdrop.isFalling) return;
+  
+  const players = gameState.getPlayers();
+  
+  for (const player of Object.values(players)) {
+    if (!player.isAlive) continue;
+    
+    const dx = player.position.x - activeAirdrop.position.x;
+    const dz = player.position.z - activeAirdrop.position.z;
+    const distance = Math.sqrt(dx * dx + dz * dz);
+    
+    if (distance < AIRDROP_PICKUP_RADIUS) {
+      // Give legendary weapon to player
+      if (!player.weapons) player.weapons = {};
+      player.weapons[activeAirdrop.weaponType] = { rarity: 'legendary' };
+      
+      io.emit('airdropCollected', {
+        id: activeAirdrop.id,
+        playerId: player.id,
+        playerName: player.name,
+        weapon: activeAirdrop.weapon,
+        weaponType: activeAirdrop.weaponType
+      });
+      
+      io.emit('serverAlert', {
+        type: 'airdrop',
+        message: `${player.name} a récupéré ${activeAirdrop.weaponType.toUpperCase()} LEGENDARY!`,
+        icon: 'gift'
+      });
+      
+      console.log(`${player.name} collected airdrop: ${activeAirdrop.weapon}`);
+      activeAirdrop = null;
+      break;
+    }
+  }
+}
+
+setInterval(updateAirdropTimer, 1000);
+setInterval(updateAirdrop, 16);
+setInterval(checkAirdropPickup, 100);
+
 function createAOEZone(casterId, position) {
   activeAOEZones.push({
     casterId,
@@ -1520,6 +1638,8 @@ setInterval(() => {
     monsters: Object.fromEntries(monsters),
     worldBoss: worldBoss,
     bossTimer: worldBoss ? null : bossSpawnTimer,
+    airdrop: activeAirdrop,
+    airdropTimer: activeAirdrop ? null : airdropTimer,
     timestamp: Date.now()
   });
 }, 1000 / TICK_RATE);

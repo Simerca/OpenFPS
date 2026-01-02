@@ -182,6 +182,30 @@ export class Network {
         this.game.onShopError(data);
       });
 
+      this.socket.on('airdropWarning', (data) => {
+        this.game.onAirdropWarning(data);
+      });
+
+      this.socket.on('airdropSpawn', (data) => {
+        this.game.onAirdropSpawn(data);
+      });
+
+      this.socket.on('airdropUpdate', (data) => {
+        this.game.onAirdropUpdate(data);
+      });
+
+      this.socket.on('airdropLanded', (data) => {
+        this.game.onAirdropLanded(data);
+      });
+
+      this.socket.on('airdropCollected', (data) => {
+        this.game.onAirdropCollected(data);
+      });
+
+      this.socket.on('airdropExpired', (data) => {
+        this.game.onAirdropExpired(data);
+      });
+
       this.socket.on('disconnect', () => {
         console.log('Disconnected from server');
         this.connected = false;

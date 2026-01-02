@@ -61,7 +61,8 @@ export class WeaponSystem {
       explosion: new Audio('/src/Sound/explosion.mp3'),
       headshot: new Audio('/src/Sound/headshot.wav'),
       monsterkill: new Audio('/src/Sound/monsterkill.wav'),
-      reload: new Audio('/src/Sound/reload.wav')
+      reload: new Audio('/src/Sound/reload.wav'),
+      sniperMiss: new Audio('/src/Sound/hmm-hmm.wav')
     };
     
     Object.values(this.sounds).forEach(sound => {
@@ -70,6 +71,7 @@ export class WeaponSystem {
     this.sounds.headshot.volume = 0.6;
     this.sounds.monsterkill.volume = 0.7;
     this.sounds.reload.volume = 0.5;
+    this.sounds.sniperMiss.volume = 0.6;
     
     this.audioContext = null;
     this.initAudioContext();
@@ -588,6 +590,22 @@ export class WeaponSystem {
     }
   }
 
+  setWeaponRarity(weaponType, rarity) {
+    // Add or update weapon in inventory with new rarity
+    const existingIndex = this.inventory.findIndex(w => w.type === weaponType);
+    if (existingIndex >= 0) {
+      this.inventory[existingIndex].rarity = rarity;
+    } else {
+      this.inventory.push({ type: weaponType, rarity: rarity });
+    }
+    
+    // If this is the current weapon, update visuals
+    if (this.currentWeapon === weaponType) {
+      this.currentRarity = rarity;
+      this.updateRarityVisuals();
+    }
+  }
+
   reload() {
     if (this.isReloading || this.isSwitching) return;
     
@@ -995,6 +1013,14 @@ export class WeaponSystem {
       isHeadshot,
       pelletHits: pellets > 1 ? pelletHits : undefined
     });
+    
+    // Sniper miss voice (30% chance when missing with sniper)
+    if (this.currentWeapon === 'sniper' && !hitPlayerId && !hitMonsterId && !hitBoss) {
+      if (Math.random() < 0.3) {
+        this.sounds.sniperMiss.currentTime = 0;
+        this.sounds.sniperMiss.play().catch(() => {});
+      }
+    }
     
     this.createMuzzleFlash();
     this.applyRecoil();

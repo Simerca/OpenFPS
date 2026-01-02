@@ -597,7 +597,26 @@ export class HUD {
       document.getElementById('hud').appendChild(container);
     }
     
+    // For airdrop_warning, update existing element instead of creating new
+    if (data.type === 'airdrop_warning') {
+      let existingWarning = document.getElementById('airdrop-warning-alert');
+      if (existingWarning) {
+        existingWarning.innerHTML = `🪂 ${data.message} 🪂`;
+        return;
+      }
+    }
+    
+    // Limit max alerts to 3
+    while (container.children.length >= 3) {
+      container.removeChild(container.firstChild);
+    }
+    
     const alertEl = document.createElement('div');
+    
+    // Add ID for airdrop_warning so we can update it
+    if (data.type === 'airdrop_warning') {
+      alertEl.id = 'airdrop-warning-alert';
+    }
     
     let bgColor, textColor, borderColor, icon;
     switch(data.type) {
@@ -630,6 +649,18 @@ export class HUD {
         textColor = '#ffff00';
         borderColor = '#ff0000';
         icon = '👹';
+        break;
+      case 'airdrop_warning':
+        bgColor = 'rgba(255, 170, 0, 0.9)';
+        textColor = '#fff';
+        borderColor = '#ffaa00';
+        icon = '🪂';
+        break;
+      case 'airdrop':
+        bgColor = 'rgba(255, 200, 0, 0.95)';
+        textColor = '#000';
+        borderColor = '#ffcc00';
+        icon = '📦';
         break;
       default:
         bgColor = 'rgba(0, 200, 255, 0.9)';
@@ -679,12 +710,20 @@ export class HUD {
       document.head.appendChild(style);
     }
     
+    // Different display times based on type
+    let displayTime = 3000;
+    if (data.type === 'airdrop_warning') {
+      displayTime = 1500; // Shorter for countdown updates
+    } else if (data.type === 'airdrop') {
+      displayTime = 4000; // Longer for airdrop announcements
+    }
+    
     setTimeout(() => {
       alertEl.style.transition = 'opacity 0.5s, transform 0.5s';
       alertEl.style.opacity = '0';
       alertEl.style.transform = 'scale(0.8) translateY(-20px)';
       setTimeout(() => alertEl.remove(), 500);
-    }, 3000);
+    }, displayTime);
   }
 
   showBurnEffect(active) {
