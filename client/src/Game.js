@@ -992,6 +992,10 @@ export class Game {
       this.bossTimer = data.bossTimer;
       this.hud.updateBossTimer(data.bossTimer);
     }
+
+    if (data.roundState) {
+      this.hud.updateRoundTimer(data.roundState.timeRemaining, data.roundState.phase);
+    }
   }
 
   createMonsterMesh(id) {
@@ -2434,6 +2438,45 @@ export class Game {
     if (data.type === 'monsterkill' && this.weaponSystem.sounds.monsterkill) {
       this.weaponSystem.sounds.monsterkill.currentTime = 0;
       this.weaponSystem.sounds.monsterkill.play().catch(() => { });
+    }
+  }
+
+  onRoundTimer(data) {
+    this.hud.updateRoundTimer(data.timeRemaining, data.phase);
+  }
+
+  onRoundEnd(data) {
+    this.hud.showRoundEnd(data.rankings);
+  }
+
+  onRoundStart(data) {
+    this.hud.hideRoundEnd();
+    this.hud.showRoundStart();
+    
+    if (this.player && data.players[this.player.id]) {
+      const playerData = data.players[this.player.id];
+      this.player.position.set(
+        playerData.position.x,
+        playerData.position.y,
+        playerData.position.z
+      );
+      this.player.userData.health = playerData.health;
+      this.player.userData.maxHealth = playerData.maxHealth;
+      this.player.userData.kills = playerData.kills;
+      this.player.userData.deaths = playerData.deaths;
+      this.player.userData.level = playerData.level;
+      this.player.userData.xp = playerData.xp;
+      this.player.userData.coins = playerData.coins;
+      this.player.userData.inventory = playerData.inventory;
+      
+      this.hud.updateHealth(playerData.health, playerData.maxHealth);
+      this.hud.updateXp(playerData.xp, playerData.level, 0);
+      this.hud.updateCoins(playerData.coins, null);
+      this.hud.updateInventory(playerData.inventory);
+      
+      if (this.weaponSystem) {
+        this.weaponSystem.switchWeapon('pistol', 'common');
+      }
     }
   }
 

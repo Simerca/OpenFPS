@@ -1499,6 +1499,264 @@
       0%, 100% { box-shadow: 0 0 10px #ff336688; }
       50% { box-shadow: 0 0 25px #ff3366aa; }
     }
+    
+    #round-timer {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #1a1a2e 0%, #0a0a15 100%);
+      border: 2px solid #00ffcc;
+      border-radius: 8px;
+      padding: 8px 24px;
+      z-index: 90;
+      text-align: center;
+    }
+    
+    .round-timer-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      color: #888;
+      letter-spacing: 2px;
+    }
+    
+    .round-timer-value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 28px;
+      font-weight: bold;
+      color: #00ffcc;
+      text-shadow: 0 0 10px #00ffcc88;
+    }
+    
+    #round-timer.ending {
+      border-color: #ff3300;
+      animation: timer-flash 0.5s infinite;
+    }
+    
+    #round-timer.ending .round-timer-value {
+      color: #ff3300;
+      text-shadow: 0 0 10px #ff330088;
+    }
+    
+    #round-timer.intermission {
+      border-color: #ffaa00;
+      background: linear-gradient(180deg, #2a2a1e 0%, #151508 100%);
+    }
+    
+    #round-timer.intermission .round-timer-value {
+      color: #ffaa00;
+      text-shadow: 0 0 10px #ffaa0088;
+      animation: intermission-pulse 1s infinite;
+    }
+    
+    @keyframes intermission-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    
+    #round-end-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 600;
+      pointer-events: none;
+    }
+    
+    .round-end-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+    }
+    
+    .round-end-content {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      animation: roundEndSlide 0.5s ease-out;
+    }
+    
+    @keyframes roundEndSlide {
+      from { opacity: 0; transform: translateY(-30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .round-end-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 64px;
+      font-weight: 900;
+      color: transparent;
+      background: linear-gradient(135deg, #ff3366, #ffaa00, #00ffcc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      letter-spacing: 8px;
+      margin-bottom: 30px;
+      text-shadow: 0 0 40px rgba(255, 51, 102, 0.4);
+    }
+    
+    .round-winner {
+      background: linear-gradient(180deg, rgba(255, 170, 0, 0.2), transparent);
+      border: 2px solid #ffaa00;
+      border-radius: 12px;
+      padding: 30px 60px;
+      margin-bottom: 30px;
+    }
+    
+    .winner-label {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      color: #888;
+      letter-spacing: 4px;
+      margin-bottom: 8px;
+    }
+    
+    .winner-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 36px;
+      font-weight: 900;
+      color: #ffaa00;
+      text-shadow: 0 0 20px #ffaa0088;
+      margin-bottom: 10px;
+    }
+    
+    .winner-stats {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 18px;
+      color: #fff;
+      letter-spacing: 2px;
+    }
+    
+    .rankings-container {
+      background: rgba(10, 10, 20, 0.9);
+      border: 1px solid #00ffcc44;
+      border-radius: 8px;
+      width: 500px;
+      margin: 0 auto 20px;
+      max-height: 250px;
+      overflow: hidden;
+    }
+    
+    .rankings-header {
+      display: grid;
+      grid-template-columns: 40px 30px 1fr 60px 60px 80px;
+      padding: 12px 16px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      color: #556;
+      letter-spacing: 2px;
+      border-bottom: 1px solid #00ffcc22;
+      background: rgba(0, 255, 204, 0.05);
+    }
+    
+    .rankings-body {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    
+    .ranking-row {
+      display: grid;
+      grid-template-columns: 40px 30px 1fr 60px 60px 80px;
+      padding: 10px 16px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px;
+      border-bottom: 1px solid #ffffff08;
+      transition: background 0.1s ease;
+    }
+    
+    .ranking-row.top-three {
+      background: rgba(255, 170, 0, 0.05);
+    }
+    
+    .ranking-pos {
+      color: #00ffcc;
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+    }
+    
+    .ranking-medal {
+      font-size: 16px;
+    }
+    
+    .ranking-name {
+      color: #fff;
+      text-align: left;
+    }
+    
+    .ranking-kills {
+      color: #4f4;
+    }
+    
+    .ranking-deaths {
+      color: #f44;
+    }
+    
+    .ranking-score {
+      color: #ffaa00;
+      font-weight: bold;
+    }
+    
+    .next-round-info {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 16px;
+      color: #888;
+      letter-spacing: 1px;
+      animation: nextRoundPulse 1.5s infinite;
+    }
+    
+    @keyframes nextRoundPulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+    
+    #round-start-popup {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      z-index: 700;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+    }
+    
+    #round-start-popup.show {
+      opacity: 1;
+      visibility: visible;
+      animation: roundStartPop 3s ease-out forwards;
+    }
+    
+    .round-start-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 72px;
+      font-weight: 900;
+      color: #00ffcc;
+      text-shadow: 0 0 40px #00ffcc, 0 0 80px #00ffcc88;
+      letter-spacing: 8px;
+    }
+    
+    .round-start-sub {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 28px;
+      color: #fff;
+      letter-spacing: 4px;
+      margin-top: 10px;
+    }
+    
+    @keyframes roundStartPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+      15% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      25% { transform: translate(-50%, -50%) scale(1); }
+      80% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+    }
   </style>
 </head>
 <body>

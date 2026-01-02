@@ -222,6 +222,18 @@ export class Network {
         this.game.onAirdropExpired(data);
       });
 
+      this.socket.on('roundTimer', (data) => {
+        this.game.onRoundTimer(data);
+      });
+
+      this.socket.on('roundEnd', (data) => {
+        this.game.onRoundEnd(data);
+      });
+
+      this.socket.on('roundStart', (data) => {
+        this.game.onRoundStart(data);
+      });
+
       this.socket.on('disconnect', () => {
         console.log('Disconnected from server');
         this.connected = false;

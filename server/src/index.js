@@ -7,6 +7,100 @@ const PORT = 3001;
 const ADMIN_KEY = process.env.ADMIN_KEY || 'mmofps-admin-2026';
 const TICK_RATE = 60;
 
+const ROUND_DURATION = 300;
+const INTERMISSION_DURATION = 30;
+let roundState = {
+  phase: 'playing',
+  timeRemaining: ROUND_DURATION,
+  intermissionTime: 0
+};
+
+function updateRoundTimer() {
+  if (roundState.phase === 'playing') {
+    roundState.timeRemaining--;
+    
+    if (roundState.timeRemaining <= 0) {
+      endRound();
+    } else {
+      io.emit('roundTimer', { timeRemaining: roundState.timeRemaining, phase: 'playing' });
+    }
+  } else if (roundState.phase === 'intermission') {
+    roundState.intermissionTime--;
+    
+    io.emit('roundTimer', { 
+      timeRemaining: roundState.intermissionTime, 
+      phase: 'intermission' 
+    });
+    
+    if (roundState.intermissionTime <= 0) {
+      startNewRound();
+    }
+  }
+}
+
+function endRound() {
+  roundState.phase = 'ended';
+  
+  const players = gameState.getPlayers();
+  const rankings = Object.values(players)
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      kills: p.kills,
+      deaths: p.deaths,
+      headshots: p.headshots,
+      score: p.kills * 100 + p.headshots * 50 - p.deaths * 25
+    }))
+    .sort((a, b) => b.score - a.score);
+  
+  io.emit('roundEnd', { rankings });
+  
+  roundState.phase = 'intermission';
+  roundState.intermissionTime = INTERMISSION_DURATION;
+}
+
+function startNewRound() {
+  roundState.phase = 'playing';
+  roundState.timeRemaining = ROUND_DURATION;
+  
+  const players = gameState.getPlayers();
+  Object.values(players).forEach(player => {
+    player.kills = 0;
+    player.deaths = 0;
+    player.headshots = 0;
+    player.killStreak = 0;
+    player.xp = 0;
+    player.level = 1;
+    player.maxHealth = 100;
+    player.coins = 0;
+    player.health = 100;
+    player.isAlive = true;
+    player.weapon = 'pistol';
+    player.weaponRarity = 'common';
+    player.inventory = [
+      { type: 'pistol', rarity: 'common' },
+      { type: 'smg', rarity: 'common' },
+      { type: 'sniper', rarity: 'common' },
+      { type: 'shotgun', rarity: 'common' },
+      { type: 'rocket', rarity: 'common' },
+      { type: 'raygun', rarity: 'common' },
+      { type: 'katana', rarity: 'common' }
+    ];
+    
+    const spawnPoint = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+    player.position = { ...spawnPoint };
+  });
+  
+  io.emit('roundStart', { 
+    timeRemaining: ROUND_DURATION,
+    players: gameState.getPlayers()
+  });
+  
+  io.emit('scoreUpdate', getScoreboard());
+}
+
+setInterval(updateRoundTimer, 1000);
+
 const httpServer = createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   
@@ -1223,7 +1317,11 @@ io.on('connection', (socket) => {
     worldBoss: noMonsters ? null : worldBoss,
     bossTimer: noMonsters ? null : bossSpawnTimer,
     healthPickups: Object.fromEntries(healthPickups),
-    noMonsters: noMonsters
+    noMonsters: noMonsters,
+    roundState: {
+      phase: roundState.phase,
+      timeRemaining: roundState.phase === 'playing' ? roundState.timeRemaining : roundState.intermissionTime
+    }
   });
   
   socket.broadcast.emit('playerJoined', player);
@@ -1842,7 +1940,8 @@ setInterval(() => {
       bossTimer: hideMonsters ? null : (worldBoss ? null : bossSpawnTimer),
       airdrop: activeAirdrop,
       airdropTimer: activeAirdrop ? null : airdropTimer,
-      timestamp: timestamp
+      timestamp: timestamp,
+      roundPhase: roundState.phase
     });
   });
 }, 1000 / TICK_RATE);

@@ -877,5 +877,125 @@ export class HUD {
     
     indicator.style.opacity = active ? '1' : '0';
   }
+
+  updateRoundTimer(timeRemaining, phase) {
+    let timerEl = document.getElementById('round-timer');
+    
+    if (!timerEl) {
+      timerEl = document.createElement('div');
+      timerEl.id = 'round-timer';
+      document.getElementById('hud').appendChild(timerEl);
+    }
+    
+    timerEl.style.display = 'block';
+    
+    const mins = Math.floor(timeRemaining / 60);
+    const secs = timeRemaining % 60;
+    
+    if (phase === 'intermission') {
+      timerEl.innerHTML = `
+        <div class="round-timer-label">NEXT ROUND</div>
+        <div class="round-timer-value intermission">${secs}</div>
+      `;
+      timerEl.classList.add('intermission');
+    } else {
+      timerEl.innerHTML = `
+        <div class="round-timer-label">TIME LEFT</div>
+        <div class="round-timer-value">${mins}:${secs.toString().padStart(2, '0')}</div>
+      `;
+      timerEl.classList.remove('intermission');
+      
+      if (timeRemaining <= 30) {
+        timerEl.classList.add('ending');
+      } else {
+        timerEl.classList.remove('ending');
+      }
+    }
+  }
+
+  showRoundEnd(rankings) {
+    let screen = document.getElementById('round-end-screen');
+    
+    if (!screen) {
+      screen = document.createElement('div');
+      screen.id = 'round-end-screen';
+      document.getElementById('hud').appendChild(screen);
+    }
+    
+    const winner = rankings[0];
+    const podium = rankings.slice(0, 3);
+    
+    let rankingsHtml = '';
+    rankings.forEach((player, index) => {
+      const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '';
+      rankingsHtml += `
+        <div class="ranking-row ${index < 3 ? 'top-three' : ''}">
+          <span class="ranking-pos">${index + 1}</span>
+          <span class="ranking-medal">${medal}</span>
+          <span class="ranking-name">${player.name}</span>
+          <span class="ranking-kills">${player.kills} K</span>
+          <span class="ranking-deaths">${player.deaths} D</span>
+          <span class="ranking-score">${player.score}</span>
+        </div>
+      `;
+    });
+    
+    screen.innerHTML = `
+      <div class="round-end-overlay"></div>
+      <div class="round-end-content">
+        <h1 class="round-end-title">ROUND OVER</h1>
+        <div class="round-winner">
+          <div class="winner-label">WINNER</div>
+          <div class="winner-name">${winner?.name || 'N/A'}</div>
+          <div class="winner-stats">${winner?.kills || 0} KILLS | ${winner?.score || 0} POINTS</div>
+        </div>
+        <div class="rankings-container">
+          <div class="rankings-header">
+            <span>#</span>
+            <span></span>
+            <span>PLAYER</span>
+            <span>K</span>
+            <span>D</span>
+            <span>SCORE</span>
+          </div>
+          <div class="rankings-body">
+            ${rankingsHtml}
+          </div>
+        </div>
+        <div class="next-round-info">
+          <span>Next round starting soon...</span>
+        </div>
+      </div>
+    `;
+    
+    screen.style.display = 'flex';
+  }
+
+  hideRoundEnd() {
+    const screen = document.getElementById('round-end-screen');
+    if (screen) {
+      screen.style.display = 'none';
+    }
+  }
+
+  showRoundStart() {
+    let popup = document.getElementById('round-start-popup');
+    
+    if (!popup) {
+      popup = document.createElement('div');
+      popup.id = 'round-start-popup';
+      document.getElementById('hud').appendChild(popup);
+    }
+    
+    popup.innerHTML = `
+      <div class="round-start-text">ROUND START</div>
+      <div class="round-start-sub">Fight!</div>
+    `;
+    popup.classList.add('show');
+    
+    setTimeout(() => {
+      popup.classList.remove('show');
+    }, 3000);
+  }
 }
 
