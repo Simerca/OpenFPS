@@ -2773,8 +2773,8 @@ export class Game {
 
     if (pivots.rightArm) {
       pivots.rightArm.add(weaponGroup);
-      weaponGroup.position.set(0, -0.2, 0.1);
-      weaponGroup.rotation.set(0, Math.PI, 0);
+      weaponGroup.position.set(0, -0.7, 0.15);
+      weaponGroup.rotation.set(-Math.PI / 2, 0, 0);
     }
 
     const nameSprite = this.createNameSprite(playerData.name || 'Player', color);
@@ -2936,10 +2936,14 @@ export class Game {
         weaponGroup.add(wrap);
       }
 
-      // Keep same rotation as gun but adjust position
       weaponGroup.scale.set(1, 1, 1);
-      weaponGroup.rotation.set(-0.1, Math.PI, 0);
-      weaponGroup.position.set(0.05, -0.06, 0.05);
+      if (mesh.userData.isMinecraftSkin) {
+        weaponGroup.rotation.set(-Math.PI / 2 - 0.1, 0, 0);
+        weaponGroup.position.set(0, -0.7, 0.15);
+      } else {
+        weaponGroup.rotation.set(-0.1, Math.PI, 0);
+        weaponGroup.position.set(0.05, -0.06, 0.05);
+      }
     } else {
       // Standard gun model
       const weaponMat = new THREE.MeshStandardMaterial({
@@ -2978,8 +2982,13 @@ export class Game {
       }
 
       weaponGroup.scale.set(scale.x, scale.y, scale.z);
-      weaponGroup.rotation.set(1.6, Math.PI, 0);
-      weaponGroup.position.set(0.05, -0.12, 0.1);
+      if (mesh.userData.isMinecraftSkin) {
+        weaponGroup.rotation.set(-Math.PI / 2, 0, 0);
+        weaponGroup.position.set(0, -0.7, 0.15);
+      } else {
+        weaponGroup.rotation.set(1.6, Math.PI, 0);
+        weaponGroup.position.set(0.05, -0.12, 0.1);
+      }
 
       // Glow for rare/legendary
       if (rarity !== 'common') {
@@ -3003,8 +3012,9 @@ export class Game {
       mesh.userData.isCrouching = data.isCrouching || false;
       mesh.userData.isWallriding = data.isWallriding || false;
 
-      const crouchOffset = data.isCrouching ? 0.5 : 0;
-      newPos.y -= 1.0 + crouchOffset;
+      const crouchOffset = data.isCrouching ? 0.3 : 0;
+      const yOffset = mesh.userData.isMinecraftSkin ? 0.1 : 1.0;
+      newPos.y -= yOffset + crouchOffset;
       mesh.position.lerp(newPos, 0.3);
       mesh.rotation.y = data.rotation.y + Math.PI;
 
