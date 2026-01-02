@@ -658,7 +658,7 @@ export class Game {
       this.burnDamageTimer = 0;
       if (this.player.isAlive) {
         this.player.health = Math.max(0, this.player.health - 5);
-        this.hud.updateHealth(this.player.health);
+        this.hud.updateHealth(this.player.health, this.playerMaxHealth);
         this.network.sendBurnDamage(5);
       }
     }
