@@ -1210,7 +1210,7 @@ export class Game {
 
   onHealthPickup(data) {
     this.player.health = data.health;
-    this.hud.updateHealth(data.health);
+    this.hud.updateHealth(data.health, this.playerMaxHealth);
     this.hud.showHealEffect(data.healAmount);
   }
 
