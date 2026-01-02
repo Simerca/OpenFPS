@@ -1500,10 +1500,12 @@ export class Game {
     this.scene.remove(this.activeAirdrop);
     this.activeAirdrop = null;
     
-    // If it's us, update weapon
+    // If it's us, update weapon and auto-equip
     if (data.playerId === this.player?.id) {
       if (this.weaponSystem) {
         this.weaponSystem.setWeaponRarity(data.weaponType, 'legendary');
+        // Auto-switch to the legendary weapon
+        this.weaponSystem.switchWeapon(data.weaponType);
       }
       this.hud.showHealEffect(0, `${data.weaponType.toUpperCase()} LEGENDARY!`);
     }

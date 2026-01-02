@@ -33,6 +33,69 @@ export class HUD {
       </svg>
     `;
     document.getElementById('hud').appendChild(this.hpRing);
+    
+    this.createLowHealthVignette();
+  }
+
+  createLowHealthVignette() {
+    this.lowHealthVignette = document.createElement('div');
+    this.lowHealthVignette.id = 'low-health-vignette';
+    this.lowHealthVignette.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      background: radial-gradient(ellipse at center, 
+        transparent 40%, 
+        rgba(180, 0, 0, 0.15) 60%, 
+        rgba(120, 0, 0, 0.4) 80%, 
+        rgba(80, 0, 0, 0.7) 100%);
+    `;
+    document.body.appendChild(this.lowHealthVignette);
+    
+    // Pulsing animation style
+    if (!document.getElementById('vignette-pulse-style')) {
+      const style = document.createElement('style');
+      style.id = 'vignette-pulse-style';
+      style.textContent = `
+        @keyframes vignettePulse {
+          0%, 100% { opacity: var(--vignette-base-opacity); }
+          50% { opacity: calc(var(--vignette-base-opacity) * 1.3); }
+        }
+        #low-health-vignette.pulsing {
+          animation: vignettePulse 1s ease-in-out infinite;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+  }
+
+  updateLowHealthVignette(healthPercent) {
+    if (!this.lowHealthVignette) return;
+    
+    if (healthPercent <= 50) {
+      // Calculate intensity: 0 at 50%, max at 0%
+      const intensity = 1 - (healthPercent / 50);
+      const baseOpacity = Math.min(1, intensity * 0.9);
+      
+      this.lowHealthVignette.style.setProperty('--vignette-base-opacity', baseOpacity);
+      this.lowHealthVignette.style.opacity = baseOpacity;
+      
+      // Add pulsing when very low health (< 25%)
+      if (healthPercent <= 25) {
+        this.lowHealthVignette.classList.add('pulsing');
+      } else {
+        this.lowHealthVignette.classList.remove('pulsing');
+      }
+    } else {
+      this.lowHealthVignette.style.opacity = 0;
+      this.lowHealthVignette.classList.remove('pulsing');
+    }
   }
 
   updateXp(xp, level, gained) {
@@ -75,6 +138,8 @@ export class HUD {
     } else {
       this.healthBar.style.background = 'linear-gradient(90deg, #ff3366, #ff6b35)';
     }
+    
+    this.updateLowHealthVignette(percent);
   }
 
   showHealEffect(amount) {
@@ -307,6 +372,12 @@ export class HUD {
   showDeathScreen(killerName) {
     this.deathScreen.style.display = 'flex';
     
+    // Hide vignette when dead
+    if (this.lowHealthVignette) {
+      this.lowHealthVignette.style.opacity = 0;
+      this.lowHealthVignette.classList.remove('pulsing');
+    }
+    
     let spectateInfo = this.deathScreen.querySelector('.spectate-info');
     if (!spectateInfo) {
       spectateInfo = document.createElement('div');
@@ -354,6 +425,11 @@ export class HUD {
 
   hideDeathScreen() {
     this.deathScreen.style.display = 'none';
+    // Reset vignette on respawn
+    if (this.lowHealthVignette) {
+      this.lowHealthVignette.style.opacity = 0;
+      this.lowHealthVignette.classList.remove('pulsing');
+    }
   }
 
   updatePlayerCount(count) {

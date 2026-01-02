@@ -790,17 +790,15 @@ export class WeaponSystem {
   }
 
   setWeaponRarity(weaponType, rarity) {
-    // Add or update weapon in inventory with new rarity
-    const existingIndex = this.inventory.findIndex(w => w.type === weaponType);
-    if (existingIndex >= 0) {
-      this.inventory[existingIndex].rarity = rarity;
-    } else {
+    // Check if we already have this exact weapon/rarity combo
+    const alreadyHas = this.inventory.some(w => w.type === weaponType && w.rarity === rarity);
+    if (!alreadyHas) {
       this.inventory.push({ type: weaponType, rarity: rarity });
     }
     
-    // If this is the current weapon, update visuals
+    // If this is the current weapon, update to best rarity
     if (this.currentWeapon === weaponType) {
-      this.currentRarity = rarity;
+      this.currentRarity = this.getBestRarity(weaponType);
       this.updateRarityVisuals();
     }
   }

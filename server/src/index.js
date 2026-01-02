@@ -678,16 +678,25 @@ function checkAirdropPickup() {
     const distance = Math.sqrt(dx * dx + dz * dz);
     
     if (distance < AIRDROP_PICKUP_RADIUS) {
-      // Give legendary weapon to player
-      if (!player.weapons) player.weapons = {};
-      player.weapons[activeAirdrop.weaponType] = { rarity: 'legendary' };
+      // Give legendary weapon to player - add to inventory
+      const alreadyHasLegendary = player.inventory.some(
+        w => w.type === activeAirdrop.weaponType && w.rarity === 'legendary'
+      );
+      if (!alreadyHasLegendary) {
+        player.inventory.push({ type: activeAirdrop.weaponType, rarity: 'legendary' });
+      }
+      
+      // Auto-equip the legendary weapon
+      player.weapon = activeAirdrop.weaponType;
+      player.weaponRarity = 'legendary';
       
       io.emit('airdropCollected', {
         id: activeAirdrop.id,
         playerId: player.id,
         playerName: player.name,
         weapon: activeAirdrop.weapon,
-        weaponType: activeAirdrop.weaponType
+        weaponType: activeAirdrop.weaponType,
+        inventory: player.inventory
       });
       
       io.emit('serverAlert', {
