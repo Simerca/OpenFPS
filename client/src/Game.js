@@ -35,7 +35,8 @@ export class Game {
       { type: 'sniper', rarity: 'common' },
       { type: 'shotgun', rarity: 'common' },
       { type: 'rocket', rarity: 'common' },
-      { type: 'raygun', rarity: 'common' }
+      { type: 'raygun', rarity: 'common' },
+      { type: 'katana', rarity: 'common' }
     ];
     this.inShopZone = false;
     this.shopOpen = false;
@@ -594,6 +595,7 @@ export class Game {
     this.player.onWallrideEnd = () => this.onWallrideEnd();
     this.player.onWallJump = () => this.onWallJump();
     this.player.onDoubleJump = () => this.onDoubleJump();
+    this.player.onDash = () => this.onDash();
 
     this.voiceChat.init(this.playerName, 'arena-1');
 
@@ -2833,53 +2835,117 @@ export class Game {
     const weaponGroup = mesh.userData.weaponGroup;
     if (!weaponGroup) return;
 
-    const scales = {
-      pistol: { x: 0.7, y: 0.7, z: 0.6 },
-      smg: { x: 1, y: 0.9, z: 1.2 },
-      sniper: { x: 0.9, y: 0.9, z: 2 }
-    };
+    // Clear existing weapon children
+    while (weaponGroup.children.length > 0) {
+      const child = weaponGroup.children[0];
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+      weaponGroup.remove(child);
+    }
 
     const rarityColors = {
       common: 0x444455,
       rare: 0x4488ff,
       legendary: 0xffaa00
     };
+    const color = rarityColors[rarity] || rarityColors.common;
 
-    const scale = scales[weaponType] || scales.pistol;
-    weaponGroup.scale.set(scale.x, scale.y, scale.z);
     mesh.userData.weapon = weaponType;
     mesh.userData.weaponRarity = rarity;
 
-    const color = rarityColors[rarity] || rarityColors.common;
+    if (weaponType === 'katana') {
+      // Create katana model for remote player (held vertically, blade up)
+      const bladeMat = new THREE.MeshStandardMaterial({ 
+        color: 0xccccdd, 
+        metalness: 1.0, 
+        roughness: 0.1 
+      });
+      const handleMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a });
+      const guardMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.9 });
+      const wrapMat = new THREE.MeshStandardMaterial({ color: 0x8B0000 });
 
-    weaponGroup.children.forEach(child => {
-      if (child.isMesh && child.material) {
-        if (rarity === 'legendary') {
-          child.material.color.setHex(0x442200);
-          child.material.emissive = new THREE.Color(color);
-          child.material.emissiveIntensity = 0.5;
-        } else if (rarity === 'rare') {
-          child.material.color.setHex(0x223344);
-          child.material.emissive = new THREE.Color(color);
-          child.material.emissiveIntensity = 0.3;
-        } else {
-          child.material.color.setHex(0x333344);
-          child.material.emissive = new THREE.Color(0x000000);
-          child.material.emissiveIntensity = 0;
-        }
+      // Blade (along Z axis, will be rotated to point up)
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.015, 0.55), bladeMat);
+      blade.position.set(0, 0, -0.32);
+      weaponGroup.add(blade);
+
+      // Blade tip
+      const tipGeom = new THREE.ConeGeometry(0.02, 0.06, 4);
+      const tip = new THREE.Mesh(tipGeom, bladeMat);
+      tip.rotation.x = -Math.PI / 2;
+      tip.position.set(0, 0, -0.62);
+      weaponGroup.add(tip);
+
+      // Guard
+      const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.015, 8), guardMat);
+      guard.rotation.x = Math.PI / 2;
+      guard.position.set(0, 0, -0.04);
+      weaponGroup.add(guard);
+
+      // Handle
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.16, 8), handleMat);
+      handle.rotation.x = Math.PI / 2;
+      handle.position.set(0, 0, 0.06);
+      weaponGroup.add(handle);
+
+      // Handle wraps
+      for (let i = 0; i < 5; i++) {
+        const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 6, 8), wrapMat);
+        wrap.rotation.y = Math.PI / 2;
+        wrap.position.set(0, 0, 0.0 + i * 0.025);
+        weaponGroup.add(wrap);
       }
-    });
 
-    const glow = weaponGroup.userData.glow;
-    if (glow) {
-      if (rarity === 'legendary') {
-        glow.intensity = 3;
-        glow.color.setHex(0xffaa00);
-      } else if (rarity === 'rare') {
-        glow.intensity = 1.5;
-        glow.color.setHex(0x4488ff);
-      } else {
-        glow.intensity = 0;
+      // Keep same rotation as gun but adjust position
+      weaponGroup.scale.set(1, 1, 1);
+      weaponGroup.rotation.set(-0.1, Math.PI, 0);
+      weaponGroup.position.set(0.05, -0.06, 0.05);
+    } else {
+      // Standard gun model
+      const weaponMat = new THREE.MeshStandardMaterial({
+        color: rarity === 'legendary' ? 0x442200 : rarity === 'rare' ? 0x223344 : 0x333344,
+        metalness: 0.6,
+        roughness: 0.3,
+        emissive: new THREE.Color(rarity !== 'common' ? color : 0x000000),
+        emissiveIntensity: rarity === 'legendary' ? 0.5 : rarity === 'rare' ? 0.3 : 0
+      });
+
+      const scales = {
+        pistol: { x: 0.7, y: 0.7, z: 0.6 },
+        smg: { x: 1, y: 0.9, z: 1.2 },
+        sniper: { x: 0.9, y: 0.9, z: 2 },
+        shotgun: { x: 1.1, y: 1, z: 1.3 },
+        rocket: { x: 1.2, y: 1.2, z: 1.8 },
+        raygun: { x: 0.9, y: 0.9, z: 1.1 }
+      };
+      const scale = scales[weaponType] || scales.pistol;
+
+      const weaponBody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.25), weaponMat);
+      const weaponBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.3, 8), weaponMat);
+      weaponBarrel.rotation.x = Math.PI / 2;
+      weaponBarrel.position.z = -0.25;
+      const weaponGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.06), weaponMat);
+      weaponGrip.position.set(0, -0.08, 0.08);
+      
+      weaponGroup.add(weaponBody);
+      weaponGroup.add(weaponBarrel);
+      weaponGroup.add(weaponGrip);
+
+      if (weaponType === 'shotgun' || weaponType === 'sniper' || weaponType === 'rocket') {
+        const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.15), weaponMat);
+        stock.position.set(0, 0, 0.2);
+        weaponGroup.add(stock);
+      }
+
+      weaponGroup.scale.set(scale.x, scale.y, scale.z);
+      weaponGroup.rotation.set(1.6, Math.PI, 0);
+      weaponGroup.position.set(0.05, -0.12, 0.1);
+
+      // Glow for rare/legendary
+      if (rarity !== 'common') {
+        const glow = new THREE.PointLight(color, rarity === 'legendary' ? 3 : 1.5, 2);
+        glow.position.set(0, 0, -0.2);
+        weaponGroup.add(glow);
       }
     }
   }
@@ -3118,6 +3184,76 @@ export class Game {
       }
     };
     animateRing();
+  }
+
+  onDash() {
+    // Create speed lines effect
+    const lineCount = 12;
+    const forward = new THREE.Vector3(0, 0, -1);
+    forward.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.player.yaw);
+    
+    for (let i = 0; i < lineCount; i++) {
+      const line = new THREE.Mesh(
+        new THREE.BoxGeometry(0.02, 0.02, 0.8),
+        new THREE.MeshBasicMaterial({ 
+          color: 0x88ccff, 
+          transparent: true, 
+          opacity: 0.7 
+        })
+      );
+      
+      // Position around the player
+      const angle = (i / lineCount) * Math.PI * 2;
+      const radius = 0.4 + Math.random() * 0.3;
+      line.position.copy(this.player.position);
+      line.position.x += Math.cos(angle) * radius;
+      line.position.y += (Math.random() - 0.5) * 1.5;
+      line.position.z += Math.sin(angle) * radius;
+      
+      // Rotate to face backward (opposite of movement)
+      line.lookAt(line.position.clone().sub(forward));
+      
+      this.scene.add(line);
+      
+      const startTime = performance.now();
+      const duration = 150 + Math.random() * 100;
+      
+      const animate = () => {
+        const elapsed = performance.now() - startTime;
+        const t = elapsed / duration;
+        
+        if (t >= 1) {
+          this.scene.remove(line);
+          line.geometry.dispose();
+          line.material.dispose();
+          return;
+        }
+        
+        // Move backward and fade
+        line.position.addScaledVector(forward, -0.3);
+        line.material.opacity = 0.7 * (1 - t);
+        line.scale.z = 1 + t * 2;
+        
+        requestAnimationFrame(animate);
+      };
+      animate();
+    }
+    
+    // Camera FOV punch effect
+    const originalFOV = this.camera.fov;
+    const startTime = performance.now();
+    const animateFOV = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed < 0.15) {
+        this.camera.fov = originalFOV + 15 * (1 - elapsed / 0.15);
+        this.camera.updateProjectionMatrix();
+        requestAnimationFrame(animateFOV);
+      } else {
+        this.camera.fov = originalFOV;
+        this.camera.updateProjectionMatrix();
+      }
+    };
+    animateFOV();
   }
 
   updateWallrideParticles(delta) {
@@ -3903,6 +4039,8 @@ export class Game {
       this.scene.remove(mesh);
       this.remotePlayers.delete(playerId);
     }
+    // Clean up any raygun beam for this player
+    this.onRemoteRaygunStop({ playerId });
     this.hud.updatePlayerCount(this.remotePlayers.size + 1);
   }
 
@@ -4123,11 +4261,292 @@ export class Game {
     }
   }
 
+  onPlayerMelee(data) {
+    if (data.playerId !== this.player.id) {
+      // Show melee effect for remote player
+      const playerMesh = this.remotePlayers.get(data.playerId);
+      if (playerMesh) {
+        this.createRemoteMeleeEffect(playerMesh.position);
+      }
+    }
+  }
+
+  createRemoteMeleeEffect(position) {
+    const slashGeom = new THREE.TorusGeometry(1.0, 0.03, 4, 16, Math.PI * 0.8);
+    const slashMat = new THREE.MeshBasicMaterial({
+      color: 0xccddff,
+      transparent: true,
+      opacity: 0.6,
+      side: THREE.DoubleSide
+    });
+    const slash = new THREE.Mesh(slashGeom, slashMat);
+    slash.position.copy(position);
+    slash.position.y += 1.5;
+    slash.rotation.x = Math.PI / 2;
+    slash.rotation.z = Math.random() * Math.PI;
+    
+    this.scene.add(slash);
+    
+    const startTime = performance.now();
+    const duration = 250;
+    
+    const animate = () => {
+      const t = (performance.now() - startTime) / duration;
+      if (t >= 1) {
+        this.scene.remove(slash);
+        slash.geometry.dispose();
+        slash.material.dispose();
+        return;
+      }
+      slash.scale.setScalar(1 + t * 0.3);
+      slash.material.opacity = 0.6 * (1 - t);
+      slash.rotation.z += 0.1;
+      requestAnimationFrame(animate);
+    };
+    animate();
+  }
+
   onRocketExplosion(data) {
+    const position = new THREE.Vector3(data.x, data.y, data.z);
+    
+    // Remove any remote rockets near the explosion
+    if (this.remoteRockets) {
+      for (let i = this.remoteRockets.length - 1; i >= 0; i--) {
+        const rocket = this.remoteRockets[i];
+        if (rocket && rocket.position.distanceTo(position) < 5) {
+          this.removeRemoteRocket(rocket, i);
+        }
+      }
+    }
+    
     if (data.shooterId !== this.player.id) {
-      const position = new THREE.Vector3(data.x, data.y, data.z);
       this.weaponSystem.createRocketExplosion(position, data.radius);
     }
+  }
+
+  onRemoteRaygunStart(data) {
+    if (data.playerId === this.player?.id) return;
+    
+    const playerMesh = this.remotePlayers.get(data.playerId);
+    if (!playerMesh) return;
+
+    // Create raygun beam effect for remote player
+    const beamGroup = new THREE.Group();
+    
+    // Electric beam core
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x00ffff,
+      transparent: true,
+      opacity: 0.7
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 15, 8), beamMat);
+    beam.rotation.x = Math.PI / 2;
+    beam.position.z = -7.5;
+    beamGroup.add(beam);
+
+    // Outer glow
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0x4488ff,
+      transparent: true,
+      opacity: 0.3
+    });
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 15, 8), glowMat);
+    glow.rotation.x = Math.PI / 2;
+    glow.position.z = -7.5;
+    beamGroup.add(glow);
+
+    // Core light
+    const light = new THREE.PointLight(0x00ffff, 2, 5);
+    beamGroup.add(light);
+
+    // Position at player's weapon
+    beamGroup.position.copy(playerMesh.position);
+    beamGroup.position.y += 1.4;
+    
+    this.scene.add(beamGroup);
+
+    // Store reference
+    if (!this.remoteRaygunBeams) this.remoteRaygunBeams = new Map();
+    this.remoteRaygunBeams.set(data.playerId, {
+      group: beamGroup,
+      playerMesh: playerMesh,
+      sound: this.createRemoteRaygunSound(playerMesh.position)
+    });
+  }
+
+  createRemoteRaygunSound(position) {
+    const sound = new Audio('/src/Sound/electric.mp3');
+    sound.loop = true;
+    sound.volume = 0.2;
+    sound.play().catch(() => {});
+    return sound;
+  }
+
+  onRemoteRaygunStop(data) {
+    if (!this.remoteRaygunBeams) return;
+    
+    const beamData = this.remoteRaygunBeams.get(data.playerId);
+    if (beamData) {
+      if (beamData.sound) {
+        beamData.sound.pause();
+      }
+      beamData.group.traverse(child => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      });
+      this.scene.remove(beamData.group);
+      this.remoteRaygunBeams.delete(data.playerId);
+    }
+  }
+
+  updateRemoteRaygunBeams() {
+    if (!this.remoteRaygunBeams) return;
+
+    this.remoteRaygunBeams.forEach((beamData, playerId) => {
+      const playerMesh = this.remotePlayers.get(playerId);
+      if (!playerMesh || !playerMesh.visible) {
+        this.onRemoteRaygunStop({ playerId });
+        return;
+      }
+
+      // Update position to follow player
+      beamData.group.position.copy(playerMesh.position);
+      beamData.group.position.y += 1.4;
+      beamData.group.rotation.y = playerMesh.rotation.y + Math.PI;
+
+      // Add some beam wobble
+      const time = performance.now() * 0.01;
+      beamData.group.children.forEach((child, i) => {
+        if (child.isMesh) {
+          child.rotation.z = Math.sin(time + i) * 0.1;
+          if (child.material.opacity) {
+            child.material.opacity = 0.4 + Math.random() * 0.3;
+          }
+        }
+      });
+
+      // Update sound volume based on distance
+      if (beamData.sound && this.player) {
+        const dist = beamData.group.position.distanceTo(this.player.position);
+        beamData.sound.volume = Math.max(0, Math.min(0.3, 1 - dist / 30));
+      }
+    });
+  }
+
+  onRemoteRocketFired(data) {
+    if (data.playerId === this.player?.id) return;
+    
+    const origin = new THREE.Vector3(data.origin.x, data.origin.y, data.origin.z);
+    const direction = new THREE.Vector3(data.direction.x, data.direction.y, data.direction.z);
+    
+    // Create visual-only rocket for remote player
+    const rocket = new THREE.Group();
+    
+    // Missile body
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.3 });
+    const missileBody = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 12), bodyMat);
+    missileBody.rotateX(Math.PI / 2);
+    rocket.add(missileBody);
+    
+    // Missile nose cone
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.9, roughness: 0.2 });
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 12), tipMat);
+    nose.rotateX(-Math.PI / 2);
+    nose.position.z = -0.4;
+    rocket.add(nose);
+    
+    // Fins
+    const finGeom = new THREE.BoxGeometry(0.2, 0.02, 0.15);
+    for (let i = 0; i < 4; i++) {
+      const fin = new THREE.Mesh(finGeom, bodyMat);
+      fin.position.z = 0.2;
+      fin.rotation.z = (i / 4) * Math.PI;
+      rocket.add(fin);
+    }
+    
+    // Flame
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: 0xff6600,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending
+    });
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.25, 8), flameMat);
+    flame.rotateX(Math.PI / 2);
+    flame.position.z = 0.4;
+    rocket.add(flame);
+    
+    // Light
+    const light = new THREE.PointLight(0xff4400, 3, 8);
+    light.position.z = 0.3;
+    rocket.add(light);
+    
+    rocket.position.copy(origin);
+    rocket.lookAt(origin.clone().add(direction));
+    this.scene.add(rocket);
+    
+    // Rocket sound
+    const rocketSound = new Audio('/src/Sound/rocket.mp3');
+    rocketSound.volume = 0.3;
+    rocketSound.play().catch(() => {});
+    
+    rocket.userData = {
+      direction: direction.clone(),
+      speed: 45,
+      startTime: performance.now(),
+      maxLifetime: 5000,
+      sound: rocketSound,
+      isRemote: true
+    };
+    
+    if (!this.remoteRockets) this.remoteRockets = [];
+    this.remoteRockets.push(rocket);
+  }
+
+  updateRemoteRockets(delta) {
+    if (!this.remoteRockets) return;
+    
+    for (let i = this.remoteRockets.length - 1; i >= 0; i--) {
+      const rocket = this.remoteRockets[i];
+      if (!rocket) continue;
+      
+      const elapsed = performance.now() - rocket.userData.startTime;
+      
+      // Check lifetime
+      if (elapsed > rocket.userData.maxLifetime) {
+        this.removeRemoteRocket(rocket, i);
+        continue;
+      }
+      
+      // Move rocket
+      const moveDistance = rocket.userData.speed * delta;
+      rocket.position.addScaledVector(rocket.userData.direction, moveDistance);
+      
+      // Flame flicker
+      const flame = rocket.children.find(c => c.geometry?.type === 'ConeGeometry' && c.material?.blending === THREE.AdditiveBlending);
+      if (flame) {
+        flame.scale.z = 0.8 + Math.random() * 0.4;
+        flame.material.opacity = 0.7 + Math.random() * 0.3;
+      }
+      
+      // Check if hit something (basic collision with world)
+      if (rocket.position.y < 0.5 || rocket.position.y > 100) {
+        this.removeRemoteRocket(rocket, i);
+      }
+    }
+  }
+
+  removeRemoteRocket(rocket, index) {
+    if (rocket.userData.sound) {
+      rocket.userData.sound.pause();
+    }
+    
+    rocket.traverse(child => {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    });
+    this.scene.remove(rocket);
+    this.remoteRockets.splice(index, 1);
   }
 
   animate() {
@@ -4186,11 +4605,14 @@ export class Game {
     this.animateRemotePlayers(delta);
     this.updateAOEZones(delta);
     this.updateSpellCooldown(delta);
+    this.updateDashCooldown();
     this.updateBurning(delta);
     this.updateHealthPickups(delta);
     this.updateAirdrop(delta);
     this.updateWallrideParticles(delta);
     this.updateSkyRift(delta);
+    this.updateRemoteRockets(delta);
+    this.updateRemoteRaygunBeams();
     this.updateVisibility();
     this.updateVoiceChat();
 
@@ -4208,6 +4630,22 @@ export class Game {
     if (this.spellCooldown > 0) {
       this.spellCooldown -= delta;
       this.hud.updateSpellCooldown(Math.max(0, this.spellCooldown), this.spellCooldownMax);
+    }
+  }
+
+  updateDashCooldown() {
+    if (!this.player) return;
+    const dashBar = document.querySelector('#dash-cooldown .dash-fill');
+    const dashIcon = document.querySelector('#dash-cooldown .dash-icon');
+    if (!dashBar || !dashIcon) return;
+
+    const cooldownPercent = Math.max(0, 1 - (this.player.dashCooldown / this.player.dashCooldownTime));
+    dashBar.style.width = `${cooldownPercent * 100}%`;
+    
+    if (this.player.dashCooldown > 0) {
+      dashIcon.classList.add('on-cooldown');
+    } else {
+      dashIcon.classList.remove('on-cooldown');
     }
   }
 

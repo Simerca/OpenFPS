@@ -1194,7 +1194,7 @@ io.on('connection', (socket) => {
       { type: 'shotgun', rarity: 'common' },
       { type: 'rocket', rarity: 'common' },
       { type: 'raygun', rarity: 'common' },
-      { type: 'raygun', rarity: 'common' }
+      { type: 'katana', rarity: 'common' }
     ]
   };
   
@@ -1460,6 +1460,23 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Raygun beam synchronization
+  socket.on('raygunStart', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    socket.broadcast.emit('raygunStart', {
+      playerId: socket.id,
+      position: player.position
+    });
+  });
+
+  socket.on('raygunStop', () => {
+    socket.broadcast.emit('raygunStop', {
+      playerId: socket.id
+    });
+  });
+
   socket.on('castSpell', (data) => {
     const player = gameState.getPlayer(socket.id);
     if (!player || !player.isAlive) return;
@@ -1524,6 +1541,15 @@ io.on('connection', (socket) => {
       direction: data.direction,
       weapon: player.weapon
     });
+    
+    // Broadcast rocket projectile to other players
+    if (data.isRocket) {
+      socket.broadcast.emit('rocketFired', {
+        playerId: socket.id,
+        origin: data.origin,
+        direction: data.direction
+      });
+    }
     
     if (data.hitPlayerId) {
       const target = gameState.getPlayer(data.hitPlayerId);
@@ -1617,6 +1643,119 @@ io.on('connection', (socket) => {
             respawnPlayer(target);
           }, 3000);
         }
+      }
+    }
+  });
+
+  socket.on('meleeAttack', (data) => {
+    const player = gameState.getPlayer(socket.id);
+    if (!player || !player.isAlive) return;
+    
+    const weapon = WEAPONS.katana;
+    const now = Date.now();
+    
+    if (now - player.lastShot < weapon.fireRate) return;
+    player.lastShot = now;
+    
+    io.emit('playerMelee', { playerId: socket.id });
+    
+    // Check for player hits
+    if (data.hitPlayerId) {
+      const target = gameState.getPlayer(data.hitPlayerId);
+      if (target && target.isAlive && !isInShopZone(target.position) && !isInShopZone(player.position)) {
+        const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
+        const damage = Math.floor(weapon.damage * rarityMult);
+        target.health -= damage;
+        
+        io.emit('playerHit', {
+          targetId: data.hitPlayerId,
+          damage: damage,
+          health: target.health,
+          maxHealth: target.maxHealth,
+          attackerId: socket.id,
+          attackerPosition: player.position,
+          isHeadshot: false,
+          hitType: 'melee'
+        });
+        
+        if (target.health <= 0) {
+          target.isAlive = false;
+          target.deaths++;
+          target.killStreak = 0;
+          
+          const killer = gameState.getPlayer(socket.id);
+          if (killer) {
+            killer.kills++;
+            killer.xp += 50;
+            killer.coins += 25;
+            killer.killStreak++;
+            
+            checkAndApplyLevelUp(killer, socket);
+            socket.emit('xpGain', { xp: killer.xp, total: 50, level: killer.level });
+            socket.emit('coinGain', { coins: killer.coins, gained: 25 });
+          }
+          
+          io.emit('playerDeath', {
+            playerId: data.hitPlayerId,
+            killerId: socket.id,
+            killerName: killer?.name || 'Unknown',
+            victimName: target.name || 'Unknown',
+            isHeadshot: false
+          });
+          
+          io.emit('scoreUpdate', getScoreboard());
+          setTimeout(() => respawnPlayer(target), 3000);
+        }
+      }
+    }
+    
+    // Check for monster hits
+    if (data.hitMonsterId) {
+      const monster = monsters.get(data.hitMonsterId);
+      if (monster && monster.health > 0) {
+        const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
+        const damage = Math.floor(weapon.damage * rarityMult);
+        monster.health -= damage;
+        
+        io.emit('monsterHit', { id: monster.id, health: monster.health, maxHealth: monster.maxHealth, damage, attackerId: socket.id });
+        
+        if (monster.health <= 0) {
+          player.xp += monster.xpReward;
+          player.coins += monster.coinReward;
+          
+          socket.emit('xpGain', { xp: player.xp, total: monster.xpReward, level: player.level });
+          socket.emit('coinGain', { coins: player.coins, gained: monster.coinReward });
+          
+          checkAndApplyLevelUp(player, socket);
+          io.emit('monsterDeath', { id: monster.id, killerId: socket.id });
+          setTimeout(() => respawnMonster(monster), 30000);
+        }
+      }
+    }
+    
+    // Check for boss hits
+    if (data.hitBoss && worldBoss && worldBoss.health > 0) {
+      const rarityMult = player.weaponRarity === 'legendary' ? 1.5 : player.weaponRarity === 'rare' ? 1.25 : 1;
+      const damage = Math.floor(weapon.damage * rarityMult);
+      worldBoss.health -= damage;
+      
+      io.emit('bossHit', { health: worldBoss.health, maxHealth: worldBoss.maxHealth, damage, isWeakSpot: false, attackerId: socket.id });
+      
+      if (worldBoss.health <= 0) {
+        const alivePlayers = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
+        alivePlayers.forEach(p => {
+          p.xp += worldBoss.xpReward;
+          p.coins += worldBoss.coinReward;
+          const playerSocket = io.sockets.sockets.get(p.id);
+          if (playerSocket) {
+            playerSocket.emit('xpGain', { xp: p.xp, total: worldBoss.xpReward, level: p.level });
+            playerSocket.emit('coinGain', { coins: p.coins, gained: worldBoss.coinReward });
+            checkAndApplyLevelUp(p, playerSocket);
+          }
+        });
+        
+        io.emit('bossDeath', { killerId: socket.id, killerName: player.name });
+        worldBoss = null;
       }
     }
   });

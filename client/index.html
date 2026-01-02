@@ -423,6 +423,52 @@
       transition: width 0.1s;
     }
     
+    #dash-cooldown {
+      position: fixed;
+      bottom: 40px;
+      left: 460px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #88ccff44;
+    }
+    
+    .dash-icon {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #88ccff 0%, #4488cc 100%);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      box-shadow: 0 0 12px #88ccff88;
+    }
+    
+    .dash-icon.on-cooldown {
+      background: linear-gradient(135deg, #334455 0%, #223344 100%);
+      box-shadow: none;
+      opacity: 0.5;
+    }
+    
+    .dash-bar {
+      width: 50px;
+      height: 6px;
+      background: #223;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    
+    .dash-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #88ccff 0%, #aaddff 100%);
+      transition: width 0.05s;
+    }
+    
     .spell-text {
       font-family: 'Orbitron', sans-serif;
       font-size: 12px;
@@ -1451,6 +1497,14 @@
           <div class="weapon-key">4</div>
           <div class="weapon-key">5</div>
           <div class="weapon-key">6</div>
+          <div class="weapon-key">7</div>
+        </div>
+      </div>
+      
+      <div id="dash-cooldown">
+        <div class="dash-icon">⚡</div>
+        <div class="dash-bar">
+          <div class="dash-fill" style="width: 100%"></div>
         </div>
       </div>
       
@@ -1509,8 +1563,8 @@
       <button id="fullscreen-btn">⛶ Fullscreen</button>
       <div id="controls-info">
         <span>ZQSD</span> Move | <span>Mouse</span> Aim | <span>Click</span> Shoot | <span>R</span> Reload<br>
-        <span>1-6</span> Weapons | <span>Space</span> Jump | <span>C</span> Crouch | <span>T</span> Inspect<br>
-        <span>F</span> Spell | <span>E</span> Shop | <span>TAB</span> Scores
+        <span>1-7</span> Weapons | <span>Space</span> Jump | <span>Shift</span> Dash | <span>C</span> Crouch<br>
+        <span>F</span> Spell | <span>E</span> Shop | <span>T</span> Inspect | <span>TAB</span> Scores
       </div>
     </div>
     

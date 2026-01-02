@@ -53,6 +53,15 @@ export const WEAPONS = {
     isBeam: true,
     chargeTime: 3000,
     rechargeRate: 500
+  },
+  katana: {
+    name: 'Katana',
+    damage: 75,
+    fireRate: 500,
+    range: 4,
+    ammo: 1,
+    reloadTime: 0,
+    isMelee: true
   }
 };
 

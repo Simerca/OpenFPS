@@ -21,7 +21,8 @@ export class WeaponSystem {
       sniper: { current: 5, reserve: 20 },
       shotgun: { current: 6, reserve: 24 },
       rocket: { current: 4, reserve: 12 },
-      raygun: { current: 100, reserve: 0 }
+      raygun: { current: 100, reserve: 0 },
+      katana: { current: 1, reserve: 0 }
     };
 
     // Raygun charge system
@@ -33,7 +34,7 @@ export class WeaponSystem {
     this.raygunFiring = false;
 
     this.defaultFOV = 75;
-    this.aimFOV = { pistol: 55, smg: 50, sniper: 25, shotgun: 45, rocket: 50, raygun: 60 };
+    this.aimFOV = { pistol: 55, smg: 50, sniper: 25, shotgun: 45, rocket: 50, raygun: 60, katana: 75 };
     this.currentFOV = this.defaultFOV;
     this.targetFOV = this.defaultFOV;
 
@@ -43,7 +44,8 @@ export class WeaponSystem {
       sniper: { x: 0, y: -0.05, z: -0.25 },
       shotgun: { x: 0, y: -0.08, z: -0.30 },
       rocket: { x: 0, y: -0.085, z: -0.22 },
-      raygun: { x: 0, y: -0.10, z: -0.30 }
+      raygun: { x: 0, y: -0.10, z: -0.30 },
+      katana: { x: 0.20, y: -0.35, z: -0.35 }
     };
     this.hipPositions = {
       pistol: { x: 0.22, y: -0.18, z: -0.40 },
@@ -51,7 +53,8 @@ export class WeaponSystem {
       sniper: { x: 0.28, y: -0.20, z: -0.50 },
       shotgun: { x: 0.26, y: -0.18, z: -0.45 },
       rocket: { x: 0.30, y: -0.15, z: -0.48 },
-      raygun: { x: 0.24, y: -0.16, z: -0.42 }
+      raygun: { x: 0.24, y: -0.16, z: -0.42 },
+      katana: { x: 0.30, y: -0.40, z: -0.35 }
     };
     this.currentAimPos = { x: 0.22, y: -0.18, z: -0.40 };
 
@@ -120,7 +123,8 @@ export class WeaponSystem {
       { type: 'sniper', rarity: 'common' },
       { type: 'shotgun', rarity: 'common' },
       { type: 'rocket', rarity: 'common' },
-      { type: 'raygun', rarity: 'common' }
+      { type: 'raygun', rarity: 'common' },
+      { type: 'katana', rarity: 'common' }
     ];
     this.rarityColors = {
       common: 0x888888,
@@ -492,6 +496,73 @@ export class WeaponSystem {
     this.weaponModels.raygun = raygun;
     this.weaponGroup.add(raygun);
 
+    // KATANA - Japanese sword (vertical stance)
+    const katana = new THREE.Group();
+    const bladeMat = new THREE.MeshStandardMaterial({ 
+      color: 0xccccdd, 
+      metalness: 1.0, 
+      roughness: 0.1,
+      envMapIntensity: 2
+    });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.3, roughness: 0.8 });
+    const wrapMat = new THREE.MeshStandardMaterial({ color: 0x8B0000, metalness: 0.2, roughness: 0.7 });
+    const guardMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.9, roughness: 0.2 });
+
+    // Blade (vertical orientation)
+    const bladeGeom = new THREE.BoxGeometry(0.008, 0.85, 0.035);
+    const blade = new THREE.Mesh(bladeGeom, bladeMat);
+    blade.position.set(0, 0.5, 0);
+    katana.add(blade);
+    
+    // Blade tip
+    const tipGeom = new THREE.ConeGeometry(0.018, 0.08, 4);
+    const tip = new THREE.Mesh(tipGeom, bladeMat);
+    tip.rotation.z = Math.PI;
+    tip.position.set(0, 0.96, 0);
+    katana.add(tip);
+
+    // Blade edge highlight
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.85, 0.002), edgeMat);
+    edge.position.set(0.006, 0.5, 0.015);
+    katana.add(edge);
+
+    // Tsuba (guard)
+    const tsubaGeom = new THREE.CylinderGeometry(0.05, 0.05, 0.012, 8);
+    const tsuba = new THREE.Mesh(tsubaGeom, guardMat);
+    tsuba.position.set(0, 0.06, 0);
+    katana.add(tsuba);
+
+    // Handle (Tsuka)
+    const handleGeom = new THREE.CylinderGeometry(0.02, 0.022, 0.22, 8);
+    const handle = new THREE.Mesh(handleGeom, handleMat);
+    handle.position.set(0, -0.05, 0);
+    katana.add(handle);
+
+    // Handle wrap (Tsuka-ito)
+    for (let i = 0; i < 7; i++) {
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 6, 12), wrapMat);
+      wrap.position.set(0, -0.14 + i * 0.03, 0);
+      katana.add(wrap);
+    }
+
+    // Kashira (pommel)
+    const kashira = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), guardMat);
+    kashira.scale.set(1, 1.3, 1);
+    kashira.position.set(0, -0.17, 0);
+    katana.add(kashira);
+
+    // Position katana vertically in front of player
+    katana.rotation.x = -0.15;
+    katana.rotation.z = 0.1;
+    this.weaponModels.katana = katana;
+    this.weaponGroup.add(katana);
+
+    // Katana swing state
+    this.isSwinging = false;
+    this.swingProgress = 0;
+    this.swingDuration = 0.35;
+
     this.rarityGlow = new THREE.PointLight(0x888888, 0, 2);
     this.rarityGlow.position.set(0, 0, -0.2);
     this.weaponGroup.add(this.rarityGlow);
@@ -760,7 +831,8 @@ export class WeaponSystem {
         sniper: { x: -0.045, y: 0.02, z: -0.15 },
         shotgun: { x: -0.055, y: 0.02, z: -0.10 },
         rocket: { x: -0.09, y: 0.02, z: -0.05 },
-        raygun: { x: -0.05, y: 0.02, z: -0.05 }
+        raygun: { x: -0.05, y: 0.02, z: -0.05 },
+        katana: { x: -0.03, y: 0.15, z: 0.02 }
       };
       const pos = positions[this.currentWeapon] || positions.pistol;
       this.killScreen.position.set(pos.x, pos.y, pos.z);
@@ -1006,7 +1078,8 @@ export class WeaponSystem {
       sniper: { current: 5, reserve: 20 },
       shotgun: { current: 6, reserve: 24 },
       rocket: { current: 4, reserve: 12 },
-      raygun: { current: 100, reserve: 0 }
+      raygun: { current: 100, reserve: 0 },
+      katana: { current: 1, reserve: 0 }
     };
     this.raygunCharge = 100;
     this.currentWeapon = 'pistol';
@@ -1059,7 +1132,8 @@ export class WeaponSystem {
         (i === 2 && this.currentWeapon === 'sniper') ||
         (i === 3 && this.currentWeapon === 'shotgun') ||
         (i === 4 && this.currentWeapon === 'rocket') ||
-        (i === 5 && this.currentWeapon === 'raygun')
+        (i === 5 && this.currentWeapon === 'raygun') ||
+        (i === 6 && this.currentWeapon === 'katana')
       );
     });
   }
@@ -1112,6 +1186,7 @@ export class WeaponSystem {
     this.updateRockets(delta);
     this.updateRaygunBeam(delta);
     this.updateRaygunVisuals(delta);
+    this.updateKatanaSwing(delta);
 
     // Always recharge Raygun in background
     this.updateRaygunRecharge(delta);
@@ -1163,6 +1238,9 @@ export class WeaponSystem {
 
   startRaygunBeam() {
     if (this.raygunFiring) return;
+    if (!this.raygunShaderMaterial) {
+      this.initRaygunShaders();
+    }
     this.raygunFiring = true;
 
     this.raygunBeamGroup = new THREE.Group();
@@ -1174,6 +1252,7 @@ export class WeaponSystem {
     beamGeom.translate(0, 0, 0.5); // Start at 0, extend to 1 along +Z
 
     for (let i = 0; i < 3; i++) {
+      if (!this.raygunShaderMaterial) continue;
       const mat = this.raygunShaderMaterial.clone();
       mat.uniforms.color.value.set(i === 0 ? 0x00ffff : (i === 1 ? 0x4488ff : 0xaa44ff));
       const plane = new THREE.Mesh(beamGeom, mat);
@@ -1232,6 +1311,9 @@ export class WeaponSystem {
     }
     this.raygunSound.currentTime = 0;
     this.raygunSound.play().catch(() => { });
+
+    // Notify other players
+    this.network?.socket?.emit('raygunStart', {});
   }
 
   stopRaygunBeam() {
@@ -1263,13 +1345,17 @@ export class WeaponSystem {
     if (this.raygunSound) {
       this.raygunSound.pause();
     }
+
+    // Notify other players
+    this.network?.socket?.emit('raygunStop', {});
   }
 
   updateRaygunBeam(delta) {
     if (!this.raygunFiring || !this.raygunBeamGroup || !this.raygunBeamPlanes) return;
+    if (!this.weaponModels.raygun || !this.weaponModels.raygun.matrixWorld) return;
 
     const muzzlePos = new THREE.Vector3(0, 0, -0.25);
-    this.weaponModels.raygun?.localToWorld(muzzlePos);
+    this.weaponModels.raygun.localToWorld(muzzlePos);
 
     const direction = new THREE.Vector3(0, 0, -1);
     direction.applyQuaternion(this.camera.quaternion);
@@ -1289,22 +1375,29 @@ export class WeaponSystem {
     const targets = [];
     if (this.network?.game?.remotePlayers) {
       this.network.game.remotePlayers.forEach(mesh => {
-        if (mesh.visible) targets.push(mesh);
+        if (mesh && mesh.visible && mesh.matrixWorld) targets.push(mesh);
       });
     }
     if (this.network?.game?.monsters) {
       this.network.game.monsters.forEach(monster => {
-        if (monster.visible) targets.push(monster);
+        if (monster && monster.visible && monster.matrixWorld) targets.push(monster);
       });
     }
-    if (this.network?.game?.bossMesh && this.network.game.bossMesh.visible) {
+    if (this.network?.game?.bossMesh && this.network.game.bossMesh.visible && this.network.game.bossMesh.matrixWorld) {
       targets.push(this.network.game.bossMesh);
     }
 
-    const intersects = this.raycaster.intersectObjects(targets, true);
-    if (intersects.length > 0) {
-      endPoint = intersects[0].point;
-      hasHit = true;
+    // Set camera for sprite raycasting
+    this.raycaster.camera = this.camera;
+    
+    try {
+      const intersects = this.raycaster.intersectObjects(targets, true);
+      if (intersects.length > 0) {
+        endPoint = intersects[0].point;
+        hasHit = true;
+      }
+    } catch (e) {
+      // Ignore raycast errors
     }
 
     this.raygunBeamGroup.position.copy(muzzlePos);
@@ -1315,10 +1408,13 @@ export class WeaponSystem {
 
     // Update shader beams
     this.raygunBeamPlanes.forEach((plane, index) => {
+      if (!plane || !plane.material) return;
       // Pulsing thickness and scrolling energy
       const pulsate = 1.0 + Math.sin(time * 25.0 + index) * 0.2;
       plane.scale.set(pulsate, 1.0, beamLength);
-      plane.material.uniforms.time.value = time;
+      if (plane.material.uniforms?.time) {
+        plane.material.uniforms.time.value = time;
+      }
 
       // Random jitter for "electric" feel
       plane.rotation.z = (index / 3) * Math.PI + (Math.random() - 0.5) * 0.15;
@@ -1358,14 +1454,18 @@ export class WeaponSystem {
     // Update particles
     if (this.raygunParticles) {
       this.raygunParticles.forEach(p => {
-        if (!p.visible) return;
+        if (!p || !p.visible || !p.userData) return;
         p.userData.life += delta;
         if (p.userData.life >= p.userData.maxLife) {
           p.visible = false;
           return;
         }
-        p.position.add(p.userData.velocity.clone().multiplyScalar(delta));
-        p.material.opacity = 1 - (p.userData.life / p.userData.maxLife);
+        if (p.userData.velocity) {
+          p.position.add(p.userData.velocity.clone().multiplyScalar(delta));
+        }
+        if (p.material) {
+          p.material.opacity = 1 - (p.userData.life / p.userData.maxLife);
+        }
         p.scale.setScalar(1 - (p.userData.life / p.userData.maxLife) * 0.5);
       });
     }
@@ -1399,17 +1499,21 @@ export class WeaponSystem {
     // Update sparks
     if (this.raygunSparks) {
       this.raygunSparks.forEach(s => {
-        if (!s.visible) return;
+        if (!s || !s.visible || !s.userData) return;
         s.userData.life += delta;
         if (s.userData.life > 0.2) {
           s.visible = false;
           return;
         }
-        s.position.add(s.userData.velocity.clone().multiplyScalar(delta));
-        s.userData.velocity.y -= 15 * delta; // gravity
-        s.lookAt(s.position.clone().add(s.userData.velocity));
-        s.material.opacity = 1 - s.userData.life / 0.2;
-        s.material.color.setHSL(0.5 + Math.random() * 0.1, 1, 0.7);
+        if (s.userData.velocity) {
+          s.position.add(s.userData.velocity.clone().multiplyScalar(delta));
+          s.userData.velocity.y -= 15 * delta; // gravity
+          s.lookAt(s.position.clone().add(s.userData.velocity));
+        }
+        if (s.material) {
+          s.material.opacity = 1 - s.userData.life / 0.2;
+          s.material.color.setHSL(0.5 + Math.random() * 0.1, 1, 0.7);
+        }
       });
     }
   }
@@ -1426,64 +1530,69 @@ export class WeaponSystem {
 
     this.raycaster.set(this.camera.position, direction);
     this.raycaster.far = 30;
+    this.raycaster.camera = this.camera;
 
-    // Check players
-    if (this.network?.game?.remotePlayers) {
-      const playerMeshes = [];
-      this.network.game.remotePlayers.forEach((mesh, id) => {
-        if (mesh.visible) {
-          mesh.userData.playerId = id;
-          playerMeshes.push(mesh);
-        }
-      });
+    try {
+      // Check players
+      if (this.network?.game?.remotePlayers) {
+        const playerMeshes = [];
+        this.network.game.remotePlayers.forEach((mesh, id) => {
+          if (mesh && mesh.visible && mesh.matrixWorld) {
+            mesh.userData.playerId = id;
+            playerMeshes.push(mesh);
+          }
+        });
 
-      const playerHits = this.raycaster.intersectObjects(playerMeshes, true);
-      if (playerHits.length > 0) {
-        let hitMesh = playerHits[0].object;
-        while (hitMesh.parent && !hitMesh.userData.playerId) {
-          hitMesh = hitMesh.parent;
-        }
-        if (hitMesh.userData.playerId) {
-          this.network.sendShoot({
-            origin: this.camera.position,
-            direction: direction,
-            hitPlayerId: hitMesh.userData.playerId,
-            isHeadshot: false
-          });
-          return;
+        const playerHits = this.raycaster.intersectObjects(playerMeshes, true);
+        if (playerHits.length > 0) {
+          let hitMesh = playerHits[0].object;
+          while (hitMesh.parent && !hitMesh.userData.playerId) {
+            hitMesh = hitMesh.parent;
+          }
+          if (hitMesh.userData.playerId) {
+            this.network.sendShoot({
+              origin: this.camera.position,
+              direction: direction,
+              hitPlayerId: hitMesh.userData.playerId,
+              isHeadshot: false
+            });
+            return;
+          }
         }
       }
-    }
 
-    // Check monsters
-    if (this.network?.game?.monsters) {
-      const monsterMeshes = [];
-      this.network.game.monsters.forEach((monster, id) => {
-        if (monster.visible && monster.userData.health > 0) {
-          monster.userData.monsterId = id;
-          monsterMeshes.push(monster);
-        }
-      });
+      // Check monsters
+      if (this.network?.game?.monsters) {
+        const monsterMeshes = [];
+        this.network.game.monsters.forEach((monster, id) => {
+          if (monster && monster.visible && monster.userData.health > 0 && monster.matrixWorld) {
+            monster.userData.monsterId = id;
+            monsterMeshes.push(monster);
+          }
+        });
 
-      const monsterHits = this.raycaster.intersectObjects(monsterMeshes, true);
-      if (monsterHits.length > 0) {
-        let hitMesh = monsterHits[0].object;
-        while (hitMesh.parent && !hitMesh.userData.monsterId) {
-          hitMesh = hitMesh.parent;
-        }
-        if (hitMesh.userData.monsterId) {
-          this.network.sendShootMonster(hitMesh.userData.monsterId);
-          return;
+        const monsterHits = this.raycaster.intersectObjects(monsterMeshes, true);
+        if (monsterHits.length > 0) {
+          let hitMesh = monsterHits[0].object;
+          while (hitMesh.parent && !hitMesh.userData.monsterId) {
+            hitMesh = hitMesh.parent;
+          }
+          if (hitMesh.userData.monsterId) {
+            this.network.sendShootMonster(hitMesh.userData.monsterId);
+            return;
+          }
         }
       }
-    }
 
-    // Check boss
-    if (this.network?.game?.bossMesh && this.network.game.worldBoss) {
-      const bossHits = this.raycaster.intersectObject(this.network.game.bossMesh, true);
-      if (bossHits.length > 0) {
-        this.network.sendShootBoss({ isWeakSpot: false });
+      // Check boss
+      if (this.network?.game?.bossMesh && this.network.game.worldBoss && this.network.game.bossMesh.matrixWorld) {
+        const bossHits = this.raycaster.intersectObject(this.network.game.bossMesh, true);
+        if (bossHits.length > 0) {
+          this.network.sendShootBoss({ isWeakSpot: false });
+        }
       }
+    } catch (e) {
+      // Ignore raycast errors
     }
   }
 
@@ -1605,10 +1714,19 @@ export class WeaponSystem {
   }
 
   tryShoot() {
-    if (this.isReloading || this.isSwitching) return;
+    if (this.isReloading || this.isSwitching || this.isSwinging) return;
 
     const weapon = this.weapons[this.currentWeapon];
     if (!weapon) return;
+
+    // Handle katana melee attack
+    if (this.currentWeapon === 'katana') {
+      const now = Date.now();
+      if (now - this.lastShot < weapon.fireRate) return;
+      this.lastShot = now;
+      this.swingKatana();
+      return;
+    }
 
     const ammoData = this.ammo[this.currentWeapon];
     if (ammoData.current <= 0) {
@@ -1643,6 +1761,246 @@ export class WeaponSystem {
 
   playMonsterkillSound() {
     this.playSound('monsterkill');
+  }
+
+  swingKatana() {
+    if (this.isSwinging) return;
+    this.isSwinging = true;
+    this.swingProgress = 0;
+    
+    // Play swing sound
+    this.playSound('punch');
+    
+    // Perform melee hit detection
+    setTimeout(() => {
+      this.checkMeleeHit();
+    }, 150); // Hit detection at the peak of swing
+  }
+
+  checkMeleeHit() {
+    const weapon = this.weapons.katana;
+    if (!weapon) return;
+    
+    const origin = this.camera.position.clone();
+    const range = weapon.range || 4;
+    this.raycaster.far = range;
+    this.raycaster.camera = this.camera;
+    
+    let hitPlayerId = null;
+    let hitMonsterId = null;
+    let hitBoss = false;
+    
+    // Build target lists once
+    const playerTargets = [];
+    const monsterTargets = [];
+    
+    try {
+      // Collect player targets
+      const remotePlayers = this.network.game.getRemotePlayers();
+      remotePlayers.forEach((mesh, id) => {
+        if (mesh && mesh.visible && mesh.userData?.id && mesh.matrixWorld) {
+          playerTargets.push(mesh);
+          mesh.traverse(child => {
+            if (child.isMesh && child.matrixWorld) {
+              child.userData.playerId = mesh.userData.id;
+              playerTargets.push(child);
+            }
+          });
+        }
+      });
+      
+      // Collect monster targets
+      if (this.network.game.monsters) {
+        this.network.game.monsters.forEach((monster, id) => {
+          if (monster && monster.visible && monster.userData?.id && monster.matrixWorld) {
+            monster.userData.monsterId = monster.userData.id;
+            monsterTargets.push(monster);
+            monster.traverse(child => {
+              if (child.isMesh && child.matrixWorld) {
+                child.userData.monsterId = monster.userData.id;
+                monsterTargets.push(child);
+              }
+            });
+          }
+        });
+      }
+      
+      // Wide arc slash - multiple raycasts in horizontal and vertical spread
+      const baseDir = new THREE.Vector3(0, 0, -1);
+      baseDir.applyQuaternion(this.camera.quaternion);
+      
+      const right = new THREE.Vector3(1, 0, 0);
+      right.applyQuaternion(this.camera.quaternion);
+      
+      const up = new THREE.Vector3(0, 1, 0);
+      up.applyQuaternion(this.camera.quaternion);
+      
+      // Arc angles for slash (horizontal spread + some vertical)
+      const arcAngles = [
+        { h: 0, v: 0 },      // Center
+        { h: -0.4, v: 0 },   // Left
+        { h: 0.4, v: 0 },    // Right
+        { h: -0.25, v: 0.15 }, // Upper left
+        { h: 0.25, v: 0.15 },  // Upper right
+        { h: -0.25, v: -0.15 }, // Lower left
+        { h: 0.25, v: -0.15 },  // Lower right
+        { h: -0.5, v: 0 },   // Far left
+        { h: 0.5, v: 0 },    // Far right
+      ];
+      
+      for (const angle of arcAngles) {
+        if (hitPlayerId || hitMonsterId || hitBoss) break;
+        
+        const dir = baseDir.clone();
+        dir.addScaledVector(right, angle.h);
+        dir.addScaledVector(up, angle.v);
+        dir.normalize();
+        
+        this.raycaster.set(origin, dir);
+        
+        // Check players
+        if (!hitPlayerId && playerTargets.length > 0) {
+          const hits = this.raycaster.intersectObjects(playerTargets, true);
+          if (hits.length > 0) {
+            let hitObject = hits[0].object;
+            while (hitObject && !hitObject.userData?.id && !hitObject.userData?.playerId) {
+              hitObject = hitObject.parent;
+            }
+            if (hitObject?.userData?.id) {
+              hitPlayerId = hitObject.userData.id;
+            } else if (hitObject?.userData?.playerId) {
+              hitPlayerId = hitObject.userData.playerId;
+            }
+          }
+        }
+        
+        // Check monsters
+        if (!hitPlayerId && !hitMonsterId && monsterTargets.length > 0) {
+          const hits = this.raycaster.intersectObjects(monsterTargets, true);
+          if (hits.length > 0) {
+            let hitObject = hits[0].object;
+            while (hitObject && !hitObject.userData?.monsterId) {
+              hitObject = hitObject.parent;
+            }
+            if (hitObject?.userData?.monsterId) {
+              hitMonsterId = hitObject.userData.monsterId;
+            }
+          }
+        }
+        
+        // Check boss
+        if (!hitPlayerId && !hitMonsterId && !hitBoss && this.network.game.bossMesh?.visible && this.network.game.bossMesh.matrixWorld) {
+          const hits = this.raycaster.intersectObjects([this.network.game.bossMesh], true);
+          if (hits.length > 0) {
+            hitBoss = true;
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore raycast errors
+    }
+    
+    // Send melee attack to server
+    this.network.sendMeleeAttack({
+      hitPlayerId: hitPlayerId,
+      hitMonsterId: hitMonsterId,
+      hitBoss: hitBoss
+    });
+    
+    // Show hitmarker if hit
+    if (hitPlayerId || hitMonsterId || hitBoss) {
+      this.network.game.hud.showHitmarker(false);
+    }
+    
+    // Create slash effect
+    this.createSlashEffect();
+  }
+
+  createSlashEffect() {
+    const slashGeom = new THREE.TorusGeometry(0.8, 0.02, 4, 16, Math.PI * 0.8);
+    const slashMat = new THREE.MeshBasicMaterial({
+      color: 0xccddff,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide
+    });
+    const slash = new THREE.Mesh(slashGeom, slashMat);
+    
+    // Position in front of camera
+    slash.position.copy(this.camera.position);
+    const forward = new THREE.Vector3(0, 0, -1.5);
+    forward.applyQuaternion(this.camera.quaternion);
+    slash.position.add(forward);
+    slash.quaternion.copy(this.camera.quaternion);
+    slash.rotateX(Math.PI / 2);
+    slash.rotateZ(Math.PI / 4);
+    
+    this.scene.add(slash);
+    
+    const startTime = performance.now();
+    const duration = 200;
+    
+    const animateSlash = () => {
+      const elapsed = performance.now() - startTime;
+      const t = elapsed / duration;
+      
+      if (t >= 1) {
+        this.scene.remove(slash);
+        slash.geometry.dispose();
+        slash.material.dispose();
+        return;
+      }
+      
+      slash.scale.setScalar(1 + t * 0.5);
+      slash.material.opacity = 0.8 * (1 - t);
+      slash.rotateZ(0.15);
+      
+      requestAnimationFrame(animateSlash);
+    };
+    
+    animateSlash();
+  }
+
+  updateKatanaSwing(delta) {
+    if (!this.isSwinging) return;
+    
+    this.swingProgress += delta;
+    const t = this.swingProgress / this.swingDuration;
+    
+    if (t >= 1) {
+      this.isSwinging = false;
+      this.swingProgress = 0;
+      // Reset position
+      this.weaponGroup.rotation.x = 0;
+      this.weaponGroup.rotation.z = 0;
+      return;
+    }
+    
+    // Swing animation: wind up -> swing -> follow through
+    const katana = this.weaponModels.katana;
+    if (!katana) return;
+    
+    if (t < 0.2) {
+      // Wind up
+      const windUp = t / 0.2;
+      this.weaponGroup.rotation.z = -0.3 * windUp;
+      this.weaponGroup.rotation.x = 0.2 * windUp;
+      this.weaponGroup.position.x = this.weaponBasePos.x + 0.1 * windUp;
+    } else if (t < 0.5) {
+      // Swing
+      const swing = (t - 0.2) / 0.3;
+      const easeSwing = 1 - Math.pow(1 - swing, 3);
+      this.weaponGroup.rotation.z = -0.3 + 1.2 * easeSwing;
+      this.weaponGroup.rotation.x = 0.2 - 0.6 * easeSwing;
+      this.weaponGroup.position.x = this.weaponBasePos.x + 0.1 - 0.25 * easeSwing;
+    } else {
+      // Follow through and recover
+      const recover = (t - 0.5) / 0.5;
+      const easeRecover = 1 - Math.pow(1 - recover, 2);
+      this.weaponGroup.rotation.z = 0.9 * (1 - easeRecover);
+      this.weaponGroup.rotation.x = -0.4 * (1 - easeRecover);
+      this.weaponGroup.position.x = this.weaponBasePos.x - 0.15 * (1 - easeRecover);
+    }
   }
 
   shoot() {

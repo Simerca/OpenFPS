@@ -45,7 +45,17 @@ export class Player {
     this.doubleJumpForce = 9;
     this.hasDoubleJumped = false;
 
-    this.keys = { forward: false, back: false, left: false, right: false, space: false };
+    // Dash properties
+    this.isDashing = false;
+    this.dashSpeed = 35;
+    this.dashDuration = 0.15;
+    this.dashTimer = 0;
+    this.dashCooldown = 0;
+    this.dashCooldownTime = 1.0;
+    this.dashDirection = new THREE.Vector3();
+
+    this.keys = { forward: false, back: false, left: false, right: false, space: false, shift: false };
+    this.shiftJustPressed = false;
     this.spaceJustPressed = false;
     this.weaponSystem = null;
     this.sensitivity = 0.002;
@@ -61,7 +71,7 @@ export class Player {
     document.addEventListener('mouseup', (e) => this.onMouseUp(e));
     document.addEventListener('wheel', (e) => this.onWheel(e));
 
-    this.weaponList = ['pistol', 'smg', 'sniper', 'shotgun', 'rocket', 'raygun'];
+    this.weaponList = ['pistol', 'smg', 'sniper', 'shotgun', 'rocket', 'raygun', 'katana'];
     this.currentWeaponIndex = 0;
   }
 
@@ -95,6 +105,12 @@ export class Player {
       this.isCrouching = true;
       this.onCrouchChange?.(true);
     }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (!this.keys.shift) {
+        this.shiftJustPressed = true;
+      }
+      this.keys.shift = true;
+    }
 
     if (e.code === 'Digit1') { this.currentWeaponIndex = 0; this.weaponSystem?.switchWeapon('pistol'); }
     if (e.code === 'Digit2') { this.currentWeaponIndex = 1; this.weaponSystem?.switchWeapon('smg'); }
@@ -102,6 +118,7 @@ export class Player {
     if (e.code === 'Digit4') { this.currentWeaponIndex = 3; this.weaponSystem?.switchWeapon('shotgun'); }
     if (e.code === 'Digit5') { this.currentWeaponIndex = 4; this.weaponSystem?.switchWeapon('rocket'); }
     if (e.code === 'Digit6') { this.currentWeaponIndex = 5; this.weaponSystem?.switchWeapon('raygun'); }
+    if (e.code === 'Digit7') { this.currentWeaponIndex = 6; this.weaponSystem?.switchWeapon('katana'); }
     if (e.code === 'KeyR') this.weaponSystem?.reload();
     if (e.code === 'Tab') {
       e.preventDefault();
@@ -127,6 +144,9 @@ export class Player {
     if (e.code === 'KeyC') {
       this.isCrouching = false;
       this.onCrouchChange?.(false);
+    }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      this.keys.shift = false;
     }
     if (e.code === 'Tab') {
       e.preventDefault();
@@ -166,13 +186,55 @@ export class Player {
   update(delta) {
     if (!this.isAlive) return;
 
+    this.updateDash(delta);
     this.updateMovement(delta);
     this.updateWallride(delta);
     this.updateCamera();
     this.checkJumpZones();
 
-    // Reset space just pressed flag at end of frame
+    // Reset just pressed flags at end of frame
     this.spaceJustPressed = false;
+    this.shiftJustPressed = false;
+  }
+
+  updateDash(delta) {
+    // Update dash cooldown
+    if (this.dashCooldown > 0) {
+      this.dashCooldown -= delta;
+    }
+
+    // Check for dash initiation
+    if (this.shiftJustPressed && !this.isDashing && this.dashCooldown <= 0) {
+      const forward = new THREE.Vector3(0, 0, -1);
+      const right = new THREE.Vector3(1, 0, 0);
+      forward.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+      right.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+
+      this.dashDirection.set(0, 0, 0);
+      if (this.keys.forward) this.dashDirection.add(forward);
+      if (this.keys.back) this.dashDirection.sub(forward);
+      if (this.keys.right) this.dashDirection.add(right);
+      if (this.keys.left) this.dashDirection.sub(right);
+
+      // If no movement keys, dash forward
+      if (this.dashDirection.length() === 0) {
+        this.dashDirection.copy(forward);
+      }
+      this.dashDirection.normalize();
+
+      this.isDashing = true;
+      this.dashTimer = 0;
+      this.dashCooldown = this.dashCooldownTime;
+      this.onDash?.();
+    }
+
+    // Update dash timer
+    if (this.isDashing) {
+      this.dashTimer += delta;
+      if (this.dashTimer >= this.dashDuration) {
+        this.isDashing = false;
+      }
+    }
   }
 
   updateMovement(delta) {
@@ -199,9 +261,17 @@ export class Player {
       moveDir.normalize();
     }
 
-    const speed = this.isCrouching ? this.moveSpeed * 0.4 : this.moveSpeed;
-    this.velocity.x = moveDir.x * speed;
-    this.velocity.z = moveDir.z * speed;
+    // Use dash speed if dashing
+    let speed;
+    if (this.isDashing) {
+      speed = this.dashSpeed;
+      this.velocity.x = this.dashDirection.x * speed;
+      this.velocity.z = this.dashDirection.z * speed;
+    } else {
+      speed = this.isCrouching ? this.moveSpeed * 0.4 : this.moveSpeed;
+      this.velocity.x = moveDir.x * speed;
+      this.velocity.z = moveDir.z * speed;
+    }
 
     // Jump logic with double jump
     if (this.spaceJustPressed) {

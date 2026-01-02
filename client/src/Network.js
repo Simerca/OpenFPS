@@ -150,8 +150,24 @@ export class Network {
         this.game.onPlayerShot(data);
       });
 
+      this.socket.on('playerMelee', (data) => {
+        this.game.onPlayerMelee(data);
+      });
+
       this.socket.on('rocketExplosion', (data) => {
         this.game.onRocketExplosion(data);
+      });
+
+      this.socket.on('rocketFired', (data) => {
+        this.game.onRemoteRocketFired(data);
+      });
+
+      this.socket.on('raygunStart', (data) => {
+        this.game.onRemoteRaygunStart(data);
+      });
+
+      this.socket.on('raygunStop', (data) => {
+        this.game.onRemoteRaygunStop(data);
       });
 
       this.socket.on('playerHit', (data) => {
@@ -246,6 +262,12 @@ export class Network {
   sendShootBoss(isWeakSpot = false) {
     if (this.connected) {
       this.socket.emit('shootBoss', { isWeakSpot });
+    }
+  }
+
+  sendMeleeAttack(data) {
+    if (this.connected) {
+      this.socket.emit('meleeAttack', data);
     }
   }
 
