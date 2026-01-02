@@ -58,6 +58,9 @@ export class Game {
     this.burnDamageTimer = 0;
     this.burnParticles = [];
 
+    this.baseFov = 75;
+    this.targetFov = 75;
+
     this.particlePool = [];
     this.activeParticles = [];
     this.damageTextPool = [];
@@ -333,6 +336,10 @@ export class Game {
     this.player.onTabUp = () => this.hud.hideScoreboard();
     this.player.onInteract = () => this.toggleShop();
     this.player.onCastSpell = () => this.castSpell();
+    this.player.onWallrideStart = () => this.onWallrideStart();
+    this.player.onWallrideEnd = () => this.onWallrideEnd();
+    this.player.onWallJump = () => this.onWallJump();
+    this.player.onDoubleJump = () => this.onDoubleJump();
 
     this.voiceChat.init(this.playerName, 'arena-1');
 
@@ -853,7 +860,7 @@ export class Game {
     if (armJoints) {
       const sinT15 = Math.sin(t * 1.5);
       const sinT2 = Math.sin(t * 2);
-      
+
       armJoints.forEach((joint, i) => {
         const isArm = i < 2;
         if (isArm) {
@@ -1110,7 +1117,7 @@ export class Game {
     for (let i = 0; i < 6; i++) {
       const p = this.getParticle();
       if (!p) continue;
-      
+
       p.material.color.setHex(0x00ff44);
       p.material.opacity = 1;
       p.position.copy(position);
@@ -2037,6 +2044,7 @@ export class Game {
       mesh.userData.isMoving = distMoved > 0.01;
       mesh.userData.lastPos.copy(mesh.position);
       mesh.userData.isCrouching = data.isCrouching || false;
+      mesh.userData.isWallriding = data.isWallriding || false;
 
       const crouchOffset = data.isCrouching ? 0.5 : 0;
       newPos.y -= 1.0 + crouchOffset;
@@ -2045,6 +2053,13 @@ export class Game {
 
       const targetScaleY = data.isCrouching ? 0.6 : 1;
       mesh.scale.y += (targetScaleY - mesh.scale.y) * 0.2;
+
+      // Wallride visual - tilt player towards wall
+      if (data.isWallriding) {
+        mesh.rotation.z = Math.sin(performance.now() * 0.01) * 0.1;
+      } else {
+        mesh.rotation.z *= 0.9;
+      }
 
       if (data.weapon && data.weapon !== mesh.userData.weapon) {
         this.updateRemoteWeaponModel(mesh, data.weapon, data.weaponRarity || mesh.userData.weaponRarity);
@@ -2116,6 +2131,153 @@ export class Game {
 
     this.weaponSystem.startSpellCast((handWorldPos) => {
       this.fireSpellFromHand(handWorldPos);
+    });
+  }
+
+  onWallrideStart() {
+    // Create wallride particles attached to camera
+    if (this.wallrideParticles) {
+      this.wallrideParticles.forEach(p => this.camera.remove(p));
+    }
+    this.wallrideParticles = [];
+
+    for (let i = 0; i < 6; i++) {
+      const spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.02, 4, 4),
+        new THREE.MeshBasicMaterial({
+          color: 0x00ffcc,
+          transparent: true,
+          opacity: 0.8
+        })
+      );
+      spark.position.set(
+        (Math.random() - 0.5) * 0.5,
+        -0.8,
+        -0.5 + (Math.random() - 0.5) * 0.3
+      );
+      spark.userData = {
+        baseX: spark.position.x,
+        speed: 3 + Math.random() * 2,
+        offset: Math.random() * Math.PI * 2
+      };
+      this.camera.add(spark);
+      this.wallrideParticles.push(spark);
+    }
+
+    // Show wallride indicator on HUD
+    this.hud.showWallrideIndicator?.(true);
+
+    // FOV Kick
+    this.targetFov = 90;
+  }
+
+  onWallrideEnd() {
+    // Remove wallride particles
+    if (this.wallrideParticles) {
+      this.wallrideParticles.forEach(p => {
+        if (p.parent) p.parent.remove(p);
+      });
+      this.wallrideParticles = [];
+    }
+
+    this.hud.showWallrideIndicator?.(false);
+
+    // Reset FOV
+    this.targetFov = this.baseFov;
+  }
+
+  onWallJump() {
+    // Create wall jump burst effect
+    const burstCount = 8;
+    for (let i = 0; i < burstCount; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
+
+      p.material.color.setHex(0x00ffcc);
+      p.material.opacity = 1;
+      p.position.copy(this.player.position);
+      p.position.y -= 0.5;
+      p.scale.setScalar(1);
+
+      const angle = (i / burstCount) * Math.PI * 2;
+      p.userData.velocity.set(
+        Math.cos(angle) * 4,
+        2 + Math.random() * 2,
+        Math.sin(angle) * 4
+      );
+      p.userData.life = 0;
+      p.userData.maxLife = 0.5;
+      p.visible = true;
+      this.scene.add(p);
+    }
+  }
+
+  onDoubleJump() {
+    // Create double jump air burst effect
+    const burstCount = 6;
+    for (let i = 0; i < burstCount; i++) {
+      const p = this.getParticle();
+      if (!p) continue;
+
+      p.material.color.setHex(0xffffff);
+      p.material.opacity = 0.8;
+      p.position.copy(this.player.position);
+      p.position.y -= 0.8;
+      p.scale.setScalar(0.8);
+
+      const angle = (i / burstCount) * Math.PI * 2;
+      p.userData.velocity.set(
+        Math.cos(angle) * 3,
+        -2,
+        Math.sin(angle) * 3
+      );
+      p.userData.life = 0;
+      p.userData.maxLife = 0.4;
+      p.visible = true;
+      this.scene.add(p);
+    }
+
+    // Create air ring effect
+    const ringGeo = new THREE.RingGeometry(0.1, 0.5, 16);
+    const ringMat = new THREE.MeshBasicMaterial({ 
+      color: 0x88ccff, 
+      transparent: true, 
+      opacity: 0.6,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.copy(this.player.position);
+    ring.position.y -= 0.8;
+    ring.rotation.x = -Math.PI / 2;
+    this.scene.add(ring);
+
+    // Animate ring expansion
+    const startTime = performance.now();
+    const animateRing = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed < 0.3) {
+        const scale = 1 + elapsed * 8;
+        ring.scale.setScalar(scale);
+        ring.material.opacity = 0.6 * (1 - elapsed / 0.3);
+        requestAnimationFrame(animateRing);
+      } else {
+        this.scene.remove(ring);
+        ringGeo.dispose();
+        ringMat.dispose();
+      }
+    };
+    animateRing();
+  }
+
+  updateWallrideParticles(delta) {
+    if (!this.wallrideParticles || !this.player?.isWallriding) return;
+
+    const time = performance.now() * 0.001;
+    this.wallrideParticles.forEach(p => {
+      const d = p.userData;
+      p.position.x = d.baseX + Math.sin(time * d.speed + d.offset) * 0.1;
+      p.position.y = -0.8 + Math.sin(time * d.speed * 2 + d.offset) * 0.05;
+      p.material.opacity = 0.5 + Math.sin(time * d.speed * 3) * 0.3;
     });
   }
 
@@ -3102,7 +3264,8 @@ export class Game {
             position: this.player.position,
             rotation: { x: this.camera.rotation.x, y: this.player.yaw },
             velocity: this.player.velocity,
-            isCrouching: this.player.isCrouching
+            isCrouching: this.player.isCrouching,
+            isWallriding: this.player.isWallriding
           });
         }
 
@@ -3145,8 +3308,16 @@ export class Game {
     this.updateSpellCooldown(delta);
     this.updateBurning(delta);
     this.updateHealthPickups(delta);
+    this.updateWallrideParticles(delta);
     this.updateVisibility();
     this.updateVoiceChat();
+
+    // Smooth FOV interpolation
+    if (this.camera.fov !== this.targetFov) {
+      this.camera.fov += (this.targetFov - this.camera.fov) * 0.1;
+      this.camera.updateProjectionMatrix();
+    }
+
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -726,5 +726,39 @@ export class HUD {
       overlay.style.animation = 'none';
     }
   }
+
+  showWallrideIndicator(active) {
+    let indicator = document.getElementById('wallride-indicator');
+    
+    if (!indicator) {
+      indicator = document.createElement('div');
+      indicator.id = 'wallride-indicator';
+      indicator.style.cssText = `
+        position: fixed;
+        bottom: 150px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 20px;
+        background: linear-gradient(135deg, rgba(0, 255, 200, 0.3), rgba(0, 150, 255, 0.3));
+        border: 2px solid #00ffcc;
+        border-radius: 4px;
+        font-family: 'Orbitron', monospace;
+        font-size: 14px;
+        color: #00ffcc;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        pointer-events: none;
+        z-index: 60;
+        opacity: 0;
+        transition: opacity 0.15s;
+        text-shadow: 0 0 10px #00ffcc;
+        box-shadow: 0 0 20px rgba(0, 255, 200, 0.3);
+      `;
+      indicator.textContent = 'WALLRIDE';
+      document.getElementById('hud').appendChild(indicator);
+    }
+    
+    indicator.style.opacity = active ? '1' : '0';
+  }
 }
 

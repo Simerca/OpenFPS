@@ -21,6 +21,7 @@ export class World {
     this.createWalls();
     this.createTowers();
     this.createRamps();
+    this.createWallrideStructures();
     this.createDecorations();
   }
 
@@ -186,6 +187,299 @@ export class World {
       mesh.receiveShadow = true;
       this.scene.add(mesh);
     });
+  }
+
+  createWallrideStructures() {
+    // Material for wallride-friendly surfaces (cyan accent)
+    const wallrideMat = new THREE.MeshStandardMaterial({
+      color: 0x3a4a5a,
+      emissive: 0x00ffcc,
+      emissiveIntensity: 0.1,
+      metalness: 0.5,
+      roughness: 0.4
+    });
+
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: 0x00ffcc,
+      emissive: 0x00ffcc,
+      emissiveIntensity: 0.8,
+      metalness: 0.7,
+      roughness: 0.3
+    });
+
+    // === WALLRIDE CORRIDOR 1 (East side) ===
+    // Two parallel tall walls for chaining wallrides
+    const corridor1Walls = [
+      { pos: [35, 5, 15], size: [1, 10, 20] },
+      { pos: [42, 5, 15], size: [1, 10, 20] }
+    ];
+    corridor1Walls.forEach(w => {
+      const geom = new THREE.BoxGeometry(...w.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...w.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      // Accent stripe
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.3, w.size[2]),
+        accentMat
+      );
+      stripe.position.set(w.pos[0] + (w.size[0] > 1 ? 0 : 0.5), 3, w.pos[2]);
+      this.scene.add(stripe);
+    });
+
+    // Reward platform at the end (high, only reachable by wallride)
+    const corridor1Platform = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 1, 6),
+      wallrideMat
+    );
+    corridor1Platform.position.set(38.5, 9, 28);
+    corridor1Platform.castShadow = true;
+    this.scene.add(corridor1Platform);
+    this.colliders.push({ mesh: corridor1Platform, box: new THREE.Box3().setFromObject(corridor1Platform) });
+
+    // === WALLRIDE CORRIDOR 2 (West side, mirrored) ===
+    const corridor2Walls = [
+      { pos: [-35, 5, -15], size: [1, 10, 20] },
+      { pos: [-42, 5, -15], size: [1, 10, 20] }
+    ];
+    corridor2Walls.forEach(w => {
+      const geom = new THREE.BoxGeometry(...w.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...w.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.3, w.size[2]),
+        accentMat
+      );
+      stripe.position.set(w.pos[0] - 0.5, 3, w.pos[2]);
+      this.scene.add(stripe);
+    });
+
+    const corridor2Platform = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 1, 6),
+      wallrideMat
+    );
+    corridor2Platform.position.set(-38.5, 9, -28);
+    corridor2Platform.castShadow = true;
+    this.scene.add(corridor2Platform);
+    this.colliders.push({ mesh: corridor2Platform, box: new THREE.Box3().setFromObject(corridor2Platform) });
+
+    // === VERTICAL PILLARS (for spiral wallrides) ===
+    const pillars = [
+      { pos: [15, 7, 40], size: [3, 14, 3] },
+      { pos: [-15, 7, -40], size: [3, 14, 3] },
+      { pos: [60, 6, 30], size: [2.5, 12, 2.5] },
+      { pos: [-60, 6, -30], size: [2.5, 12, 2.5] }
+    ];
+
+    pillars.forEach(p => {
+      const geom = new THREE.BoxGeometry(...p.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...p.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      // Top platform
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(p.size[0] + 2, 0.5, p.size[2] + 2),
+        wallrideMat
+      );
+      top.position.set(p.pos[0], p.pos[1] + p.size[1] / 2 + 0.25, p.pos[2]);
+      this.scene.add(top);
+      this.colliders.push({ mesh: top, box: new THREE.Box3().setFromObject(top) });
+
+      // Accent rings
+      for (let i = 0; i < 3; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.BoxGeometry(p.size[0] + 0.2, 0.2, p.size[2] + 0.2),
+          accentMat
+        );
+        ring.position.set(p.pos[0], p.pos[1] - p.size[1] / 2 + 3 + i * 4, p.pos[2]);
+        this.scene.add(ring);
+      }
+    });
+
+    // === WALL GAP CHALLENGE (jump between walls) ===
+    const gapChallenge = [
+      { pos: [0, 6, 45], size: [1, 12, 8] },
+      { pos: [6, 6, 45], size: [1, 12, 8] },
+      { pos: [12, 6, 45], size: [1, 12, 8] }
+    ];
+
+    gapChallenge.forEach((w, i) => {
+      const geom = new THREE.BoxGeometry(...w.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...w.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      // Number indicator
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#00ffcc';
+      ctx.font = 'bold 48px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText((i + 1).toString(), 32, 48);
+      const texture = new THREE.CanvasTexture(canvas);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+      label.position.set(w.pos[0], w.pos[1] + 4, w.pos[2] + 4.5);
+      label.scale.set(2, 2, 1);
+      this.scene.add(label);
+    });
+
+    // Final platform for gap challenge
+    const gapPlatform = new THREE.Mesh(
+      new THREE.BoxGeometry(6, 1, 6),
+      wallrideMat
+    );
+    gapPlatform.position.set(18, 11, 45);
+    gapPlatform.castShadow = true;
+    this.scene.add(gapPlatform);
+    this.colliders.push({ mesh: gapPlatform, box: new THREE.Box3().setFromObject(gapPlatform) });
+
+    // === L-SHAPED WALLRIDE CORNER ===
+    const cornerWalls = [
+      { pos: [-15, 5, 50], size: [1, 10, 15] },
+      { pos: [-22, 5, 57], size: [15, 10, 1] }
+    ];
+
+    cornerWalls.forEach(w => {
+      const geom = new THREE.BoxGeometry(...w.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...w.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+    });
+
+    // Corner platform (reward)
+    const cornerPlatform = new THREE.Mesh(
+      new THREE.BoxGeometry(5, 1, 5),
+      wallrideMat
+    );
+    cornerPlatform.position.set(-28, 9, 57);
+    cornerPlatform.castShadow = true;
+    this.scene.add(cornerPlatform);
+    this.colliders.push({ mesh: cornerPlatform, box: new THREE.Box3().setFromObject(cornerPlatform) });
+
+    // === ASCENDING WALL STAIRCASE ===
+    const stairWalls = [
+      { pos: [55, 3, -15], size: [1, 6, 8], height: 3 },
+      { pos: [55, 5, -25], size: [1, 6, 8], height: 5 },
+      { pos: [55, 7, -35], size: [1, 6, 8], height: 7 },
+      { pos: [55, 9, -45], size: [1, 6, 8], height: 9 }
+    ];
+
+    stairWalls.forEach((w, i) => {
+      const geom = new THREE.BoxGeometry(...w.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...w.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      // Arrow indicator pointing up
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.3, 0.8, 4),
+        accentMat
+      );
+      arrow.position.set(w.pos[0] + 0.6, w.pos[1], w.pos[2]);
+      arrow.rotation.z = -Math.PI / 2;
+      this.scene.add(arrow);
+    });
+
+    // Top reward platform
+    const stairPlatform = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 1, 8),
+      wallrideMat
+    );
+    stairPlatform.position.set(60, 13, -50);
+    stairPlatform.castShadow = true;
+    this.scene.add(stairPlatform);
+    this.colliders.push({ mesh: stairPlatform, box: new THREE.Box3().setFromObject(stairPlatform) });
+
+    // === CENTRAL ARENA PILLARS (for combat wallrides) ===
+    const arenaPillars = [
+      { pos: [8, 4, 0], size: [2, 8, 2] },
+      { pos: [-8, 4, 0], size: [2, 8, 2] },
+      { pos: [0, 4, 8], size: [2, 8, 2] },
+      { pos: [0, 4, -8], size: [2, 8, 2] }
+    ];
+
+    arenaPillars.forEach(p => {
+      const geom = new THREE.BoxGeometry(...p.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...p.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      // Glowing top accent
+      const topAccent = new THREE.Mesh(
+        new THREE.BoxGeometry(p.size[0] + 0.2, 0.3, p.size[2] + 0.2),
+        accentMat
+      );
+      topAccent.position.set(p.pos[0], p.pos[1] + p.size[1] / 2 - 0.15, p.pos[2]);
+      this.scene.add(topAccent);
+    });
+
+    // === HALFPIPE WALLS (for back-and-forth wallrides) ===
+    const halfpipeWalls = [
+      { pos: [-55, 5, 20], size: [1, 10, 25] },
+      { pos: [-65, 5, 20], size: [1, 10, 25] }
+    ];
+
+    halfpipeWalls.forEach(w => {
+      const geom = new THREE.BoxGeometry(...w.size);
+      const mesh = new THREE.Mesh(geom, wallrideMat);
+      mesh.position.set(...w.pos);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.colliders.push({ mesh, box: new THREE.Box3().setFromObject(mesh) });
+
+      // Multiple accent stripes
+      for (let i = 0; i < 4; i++) {
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.2, w.size[2]),
+          accentMat
+        );
+        stripe.position.set(
+          w.pos[0] + (w.pos[0] < -60 ? -0.55 : 0.55),
+          1 + i * 2.5,
+          w.pos[2]
+        );
+        this.scene.add(stripe);
+      }
+    });
+
+    // Halfpipe entrance ramp
+    const halfpipeRamp = new THREE.Mesh(
+      new THREE.BoxGeometry(12, 0.5, 8),
+      wallrideMat
+    );
+    halfpipeRamp.position.set(-60, 1.5, 5);
+    halfpipeRamp.rotation.x = 0.25;
+    this.scene.add(halfpipeRamp);
+
+    // Halfpipe top platform
+    const halfpipeTop = new THREE.Mesh(
+      new THREE.BoxGeometry(12, 1, 6),
+      wallrideMat
+    );
+    halfpipeTop.position.set(-60, 9, 35);
+    halfpipeTop.castShadow = true;
+    this.scene.add(halfpipeTop);
+    this.colliders.push({ mesh: halfpipeTop, box: new THREE.Box3().setFromObject(halfpipeTop) });
   }
 
   createDecorations() {
@@ -580,6 +874,73 @@ export class World {
       }
     }
     return null;
+  }
+
+  checkWallNearby(position, height, direction) {
+    const wallCheckDist = 1.5; // Increased range for better initiation
+    const headY = position.y + height / 2;
+    const feetY = position.y - height / 2;
+
+    let closestWall = null;
+    let closestDist = wallCheckDist;
+    let closestNormal = new THREE.Vector3();
+    let tempPoint = new THREE.Vector3();
+
+    for (const collider of this.colliders) {
+      const box = collider.box;
+
+      // Basic vertical overlap check
+      if (feetY > box.max.y || headY < box.min.y) continue;
+
+      // Only wallride on tall objects
+      if (box.max.y - box.min.y < 1.5) continue;
+
+      // Find closest point on box to the player (constrained to same height)
+      const checkPos = new THREE.Vector3(position.x, Math.max(box.min.y, Math.min(box.max.y, position.y)), position.z);
+      box.clampPoint(checkPos, tempPoint);
+
+      const dx = checkPos.x - tempPoint.x;
+      const dz = checkPos.z - tempPoint.z;
+      const distSq = dx * dx + dz * dz;
+      const dist = Math.sqrt(distSq);
+
+      // Handle both being outside and deep inside (overlapping)
+      if (dist < closestDist) {
+        // If dist is near 0, we are inside or on the edge
+        if (dist < 0.01) {
+          const dMinX = Math.abs(position.x - box.min.x);
+          const dMaxX = Math.abs(position.x - box.max.x);
+          const dMinZ = Math.abs(position.z - box.min.z);
+          const dMaxZ = Math.abs(position.z - box.max.z);
+          const faces = [
+            { d: dMinX, n: { x: -1, z: 0 } },
+            { d: dMaxX, n: { x: 1, z: 0 } },
+            { d: dMinZ, n: { x: 0, z: -1 } },
+            { d: dMaxZ, n: { x: 0, z: 1 } }
+          ];
+          faces.sort((a, b) => a.d - b.d);
+
+          closestDist = -faces[0].d; // Negative for "inside"
+          closestNormal.set(faces[0].n.x, 0, faces[0].n.z);
+        } else {
+          closestDist = dist;
+          closestNormal.set(dx, 0, dz).normalize();
+        }
+
+        closestWall = box;
+      }
+    }
+
+    if (closestWall) {
+      return {
+        hasWall: true,
+        normal: { x: closestNormal.x, z: closestNormal.z },
+        wallBox: closestWall,
+        distance: closestDist
+      };
+    }
+
+    return { hasWall: false, normal: null, wallBox: null };
   }
 }
 
