@@ -20,27 +20,38 @@ export class WeaponSystem {
       smg: { current: 30, reserve: 120 },
       sniper: { current: 5, reserve: 20 },
       shotgun: { current: 6, reserve: 24 },
-      rocket: { current: 4, reserve: 12 }
+      rocket: { current: 4, reserve: 12 },
+      raygun: { current: 100, reserve: 0 }
     };
     
+    // Raygun charge system
+    this.raygunCharge = 100;
+    this.raygunMaxCharge = 100;
+    this.raygunDrainRate = 35; // Per second while firing
+    this.raygunRechargeRate = 25; // Per second while not firing
+    this.raygunBeam = null;
+    this.raygunFiring = false;
+    
     this.defaultFOV = 75;
-    this.aimFOV = { pistol: 55, smg: 50, sniper: 25, shotgun: 45, rocket: 50 };
+    this.aimFOV = { pistol: 55, smg: 50, sniper: 25, shotgun: 45, rocket: 50, raygun: 60 };
     this.currentFOV = this.defaultFOV;
     this.targetFOV = this.defaultFOV;
     
     this.aimPositions = {
       pistol: { x: 0, y: -0.08, z: -0.30 },
-      smg: { x: 0, y: -0.075, z: -0.25 },    // Align rear aperture sight with eye
+      smg: { x: 0, y: -0.075, z: -0.25 },
       sniper: { x: 0, y: -0.05, z: -0.25 },
       shotgun: { x: 0, y: -0.08, z: -0.30 },
-      rocket: { x: 0, y: -0.085, z: -0.22 }  // Align rear aperture sight with eye
+      rocket: { x: 0, y: -0.085, z: -0.22 },
+      raygun: { x: 0, y: -0.10, z: -0.30 }
     };
     this.hipPositions = {
       pistol: { x: 0.22, y: -0.18, z: -0.40 },
       smg: { x: 0.25, y: -0.18, z: -0.45 },
       sniper: { x: 0.28, y: -0.20, z: -0.50 },
       shotgun: { x: 0.26, y: -0.18, z: -0.45 },
-      rocket: { x: 0.30, y: -0.15, z: -0.48 }
+      rocket: { x: 0.30, y: -0.15, z: -0.48 },
+      raygun: { x: 0.24, y: -0.16, z: -0.42 }
     };
     this.currentAimPos = { x: 0.22, y: -0.18, z: -0.40 };
     
@@ -108,7 +119,8 @@ export class WeaponSystem {
       { type: 'smg', rarity: 'common' },
       { type: 'sniper', rarity: 'common' },
       { type: 'shotgun', rarity: 'common' },
-      { type: 'rocket', rarity: 'common' }
+      { type: 'rocket', rarity: 'common' },
+      { type: 'raygun', rarity: 'common' }
     ];
     this.rarityColors = {
       common: 0x888888,
@@ -422,6 +434,63 @@ export class WeaponSystem {
     this.weaponModels.rocket = rocket;
     this.weaponGroup.add(rocket);
     
+    // RAYGUN - Futuristic electric weapon
+    const raygun = new THREE.Group();
+    const raygunMat = new THREE.MeshStandardMaterial({ color: 0x225588, metalness: 0.9, roughness: 0.2 });
+    const raygunGlowMat = new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00aaff, emissiveIntensity: 0.5 });
+    const raygunDarkMat = new THREE.MeshStandardMaterial({ color: 0x112233, metalness: 0.8, roughness: 0.3 });
+    
+    // Main body - sleek futuristic shape
+    const raygunBody = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.28), raygunMat);
+    raygun.add(raygunBody);
+    
+    // Front emitter cone
+    const emitterGeom = new THREE.ConeGeometry(0.04, 0.12, 8);
+    const emitter = new THREE.Mesh(emitterGeom, raygunGlowMat);
+    emitter.rotation.x = -Math.PI / 2;
+    emitter.position.set(0, 0, -0.20);
+    raygun.add(emitter);
+    this.raygunEmitter = emitter;
+    
+    // Energy coils around body
+    for (let i = 0; i < 3; i++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.008, 8, 16), raygunGlowMat);
+      coil.rotation.y = Math.PI / 2;
+      coil.position.set(0, 0, -0.05 + i * 0.08);
+      raygun.add(coil);
+    }
+    
+    // Energy core (visible through top)
+    const coreGeom = new THREE.CylinderGeometry(0.025, 0.025, 0.20, 8);
+    const core = new THREE.Mesh(coreGeom, raygunGlowMat);
+    core.rotation.x = Math.PI / 2;
+    core.position.set(0, 0.03, 0);
+    raygun.add(core);
+    this.raygunCore = core;
+    
+    // Handle/grip
+    const raygunGrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), raygunDarkMat);
+    raygunGrip.position.set(0, -0.08, 0.05);
+    raygunGrip.rotation.x = 0.2;
+    raygun.add(raygunGrip);
+    
+    // Charge indicator on side
+    const chargeIndicator = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.15), raygunGlowMat);
+    chargeIndicator.position.set(-0.035, 0, 0);
+    raygun.add(chargeIndicator);
+    this.raygunChargeIndicator = chargeIndicator;
+    
+    // Rear fins
+    const finMat = new THREE.MeshStandardMaterial({ color: 0x334455, metalness: 0.7, roughness: 0.3 });
+    for (let i = -1; i <= 1; i += 2) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.06, 0.08), finMat);
+      fin.position.set(i * 0.04, 0.02, 0.10);
+      raygun.add(fin);
+    }
+    
+    this.weaponModels.raygun = raygun;
+    this.weaponGroup.add(raygun);
+    
     this.rarityGlow = new THREE.PointLight(0x888888, 0, 2);
     this.rarityGlow.position.set(0, 0, -0.2);
     this.weaponGroup.add(this.rarityGlow);
@@ -689,7 +758,8 @@ export class WeaponSystem {
         smg:     { x: -0.05, y: 0.02, z: -0.10 },
         sniper:  { x: -0.045, y: 0.02, z: -0.15 },
         shotgun: { x: -0.055, y: 0.02, z: -0.10 },
-        rocket:  { x: -0.09, y: 0.02, z: -0.05 }  // Further out for the big tube
+        rocket:  { x: -0.09, y: 0.02, z: -0.05 },
+        raygun:  { x: -0.05, y: 0.02, z: -0.05 }
       };
       const pos = positions[this.currentWeapon] || positions.pistol;
       this.killScreen.position.set(pos.x, pos.y, pos.z);
@@ -934,8 +1004,10 @@ export class WeaponSystem {
       smg: { current: 30, reserve: 120 },
       sniper: { current: 5, reserve: 20 },
       shotgun: { current: 6, reserve: 24 },
-      rocket: { current: 4, reserve: 12 }
+      rocket: { current: 4, reserve: 12 },
+      raygun: { current: 100, reserve: 0 }
     };
+    this.raygunCharge = 100;
     this.currentWeapon = 'pistol';
     this.currentRarity = this.getBestRarity('pistol');
     this.isReloading = false;
@@ -985,7 +1057,8 @@ export class WeaponSystem {
         (i === 1 && this.currentWeapon === 'smg') ||
         (i === 2 && this.currentWeapon === 'sniper') ||
         (i === 3 && this.currentWeapon === 'shotgun') ||
-        (i === 4 && this.currentWeapon === 'rocket')
+        (i === 4 && this.currentWeapon === 'rocket') ||
+        (i === 5 && this.currentWeapon === 'raygun')
       );
     });
   }
@@ -1017,7 +1090,13 @@ export class WeaponSystem {
 
   update(delta) {
     if (this.isShooting && !this.isCastingSpell && !this.isInspecting) {
-      this.tryShoot();
+      if (this.currentWeapon === 'raygun') {
+        this.updateRaygunFiring(delta);
+      } else {
+        this.tryShoot();
+      }
+    } else if (this.currentWeapon === 'raygun') {
+      this.updateRaygunRecharge(delta);
     }
     
     this.updateAiming(delta);
@@ -1032,6 +1111,413 @@ export class WeaponSystem {
     this.updateHitParticles(delta);
     this.updateSpellCast(delta);
     this.updateRockets(delta);
+    this.updateRaygunBeam(delta);
+    this.updateRaygunVisuals(delta);
+  }
+
+  updateRaygunFiring(delta) {
+    if (this.raygunCharge <= 0) {
+      this.stopRaygunBeam();
+      return;
+    }
+    
+    this.raygunCharge -= this.raygunDrainRate * delta;
+    this.raygunCharge = Math.max(0, this.raygunCharge);
+    this.ammo.raygun.current = Math.round(this.raygunCharge);
+    this.updateAmmoHUD();
+    
+    if (!this.raygunFiring) {
+      this.startRaygunBeam();
+    }
+    
+    // Deal damage continuously
+    this.raygunDamageTimer = (this.raygunDamageTimer || 0) + delta;
+    if (this.raygunDamageTimer >= 0.1) { // Damage every 100ms
+      this.raygunDamageTimer = 0;
+      this.fireRaygunDamage();
+    }
+  }
+
+  updateRaygunRecharge(delta) {
+    if (this.raygunCharge < this.raygunMaxCharge) {
+      this.raygunCharge += this.raygunRechargeRate * delta;
+      this.raygunCharge = Math.min(this.raygunMaxCharge, this.raygunCharge);
+      this.ammo.raygun.current = Math.round(this.raygunCharge);
+      this.updateAmmoHUD();
+    }
+    this.stopRaygunBeam();
+  }
+
+  startRaygunBeam() {
+    if (this.raygunFiring) return;
+    this.raygunFiring = true;
+    
+    this.raygunBeamGroup = new THREE.Group();
+    
+    // Main electric arcs (thicker, more visible)
+    this.raygunBeamSegments = [];
+    for (let i = 0; i < 8; i++) {
+      const beamMat = new THREE.LineBasicMaterial({ 
+        color: i < 3 ? 0x00ffff : (i < 5 ? 0x4488ff : 0xaa44ff),
+        transparent: true, 
+        opacity: 0.6 + Math.random() * 0.4,
+        linewidth: 3
+      });
+      const points = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)];
+      const geom = new THREE.BufferGeometry().setFromPoints(points);
+      const line = new THREE.Line(geom, beamMat);
+      this.raygunBeamGroup.add(line);
+      this.raygunBeamSegments.push(line);
+    }
+    
+    // Core glow at muzzle
+    const coreGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.9 })
+    );
+    this.raygunCoreGlow = coreGlow;
+    this.raygunBeamGroup.add(coreGlow);
+    
+    // Electric particles pool
+    this.raygunParticles = [];
+    const particleMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.8 });
+    for (let i = 0; i < 30; i++) {
+      const size = 0.02 + Math.random() * 0.04;
+      const particle = new THREE.Mesh(new THREE.SphereGeometry(size, 4, 4), particleMat.clone());
+      particle.visible = false;
+      particle.userData = { velocity: new THREE.Vector3(), life: 0, maxLife: 0 };
+      this.raygunBeamGroup.add(particle);
+      this.raygunParticles.push(particle);
+    }
+    
+    // Impact sparks
+    this.raygunSparks = [];
+    const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+    for (let i = 0; i < 20; i++) {
+      const spark = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.015, 0.08), sparkMat.clone());
+      spark.visible = false;
+      spark.userData = { velocity: new THREE.Vector3(), life: 0 };
+      this.raygunBeamGroup.add(spark);
+      this.raygunSparks.push(spark);
+    }
+    
+    // Impact glow
+    this.raygunImpactGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x00ffff, transparent: true, opacity: 0.6 })
+    );
+    this.raygunImpactGlow.visible = false;
+    this.raygunBeamGroup.add(this.raygunImpactGlow);
+    
+    this.scene.add(this.raygunBeamGroup);
+    this.raygunParticleTimer = 0;
+    
+    // Play sound
+    if (!this.raygunSound) {
+      this.raygunSound = new Audio('/src/Sound/electric.mp3');
+      this.raygunSound.loop = true;
+      this.raygunSound.volume = 0.5;
+    }
+    this.raygunSound.currentTime = 0;
+    this.raygunSound.play().catch(() => {});
+  }
+
+  stopRaygunBeam() {
+    if (!this.raygunFiring) return;
+    this.raygunFiring = false;
+    
+    if (this.raygunBeamGroup) {
+      this.scene.remove(this.raygunBeamGroup);
+      this.raygunBeamSegments.forEach(seg => {
+        seg.geometry.dispose();
+        seg.material.dispose();
+      });
+      this.raygunParticles?.forEach(p => { p.geometry.dispose(); p.material.dispose(); });
+      this.raygunSparks?.forEach(s => { s.geometry.dispose(); s.material.dispose(); });
+      if (this.raygunCoreGlow) {
+        this.raygunCoreGlow.geometry.dispose();
+        this.raygunCoreGlow.material.dispose();
+      }
+      if (this.raygunImpactGlow) {
+        this.raygunImpactGlow.geometry.dispose();
+        this.raygunImpactGlow.material.dispose();
+      }
+      this.raygunBeamGroup = null;
+      this.raygunBeamSegments = [];
+      this.raygunParticles = [];
+      this.raygunSparks = [];
+    }
+    
+    if (this.raygunSound) {
+      this.raygunSound.pause();
+    }
+  }
+
+  updateRaygunBeam(delta) {
+    if (!this.raygunFiring || !this.raygunBeamGroup || !this.raygunBeamSegments) return;
+    
+    const muzzlePos = new THREE.Vector3(0, 0, -0.25);
+    this.weaponModels.raygun?.localToWorld(muzzlePos);
+    
+    const direction = new THREE.Vector3(0, 0, -1);
+    direction.applyQuaternion(this.camera.quaternion);
+    
+    // Large spread for chaotic effect
+    const spreadAngle = 0.12;
+    direction.x += (Math.random() - 0.5) * spreadAngle;
+    direction.y += (Math.random() - 0.5) * spreadAngle;
+    direction.normalize();
+    
+    this.raycaster.set(this.camera.position, direction);
+    this.raycaster.far = 30;
+    
+    let endPoint = this.camera.position.clone().add(direction.clone().multiplyScalar(30));
+    let hasHit = false;
+    
+    const targets = [];
+    if (this.network?.game?.remotePlayers) {
+      this.network.game.remotePlayers.forEach(mesh => {
+        if (mesh.visible) targets.push(mesh);
+      });
+    }
+    if (this.network?.game?.monsters) {
+      this.network.game.monsters.forEach(monster => {
+        if (monster.visible) targets.push(monster);
+      });
+    }
+    if (this.network?.game?.bossMesh && this.network.game.bossMesh.visible) {
+      targets.push(this.network.game.bossMesh);
+    }
+    
+    const intersects = this.raycaster.intersectObjects(targets, true);
+    if (intersects.length > 0) {
+      endPoint = intersects[0].point;
+      hasHit = true;
+    }
+    
+    this.raygunBeamGroup.position.copy(muzzlePos);
+    const localEnd = endPoint.clone().sub(muzzlePos);
+    const beamLength = localEnd.length();
+    
+    // Update electric arcs with branching
+    this.raygunBeamSegments.forEach((segment, index) => {
+      const points = [];
+      const numPoints = 12 + Math.floor(Math.random() * 8);
+      const isBranch = index > 4;
+      const branchStart = isBranch ? 0.3 + Math.random() * 0.4 : 0;
+      const branchEnd = isBranch ? branchStart + 0.2 + Math.random() * 0.3 : 1;
+      
+      for (let i = 0; i <= numPoints; i++) {
+        const t = isBranch ? branchStart + (i / numPoints) * (branchEnd - branchStart) : i / numPoints;
+        const basePoint = localEnd.clone().multiplyScalar(t);
+        
+        // Chaotic jitter - more in middle, branches go off to sides
+        const jitterBase = Math.sin(t * Math.PI) * (isBranch ? 2.0 : 1.5);
+        const branchOffset = isBranch ? (index % 2 === 0 ? 1 : -1) * 0.8 : 0;
+        basePoint.x += (Math.random() - 0.5) * jitterBase + branchOffset * Math.sin(t * Math.PI);
+        basePoint.y += (Math.random() - 0.5) * jitterBase;
+        basePoint.z += (Math.random() - 0.5) * jitterBase * 0.5;
+        
+        points.push(basePoint);
+      }
+      
+      segment.geometry.setFromPoints(points);
+      segment.material.opacity = isBranch ? 0.3 + Math.random() * 0.3 : 0.5 + Math.random() * 0.4;
+      
+      // Dynamic colors: cyan, blue, purple, white flashes
+      if (Math.random() < 0.1) {
+        segment.material.color.setHex(0xffffff); // White flash
+      } else {
+        const hue = 0.5 + (Math.random() - 0.5) * 0.25;
+        segment.material.color.setHSL(hue, 1, 0.5 + Math.random() * 0.3);
+      }
+    });
+    
+    // Update core glow with pulsing
+    if (this.raygunCoreGlow) {
+      const pulse = 0.8 + Math.sin(performance.now() * 0.02) * 0.3 + Math.random() * 0.3;
+      this.raygunCoreGlow.scale.setScalar(pulse);
+      this.raygunCoreGlow.material.opacity = 0.7 + Math.random() * 0.3;
+    }
+    
+    // Spawn electric particles along beam
+    this.raygunParticleTimer = (this.raygunParticleTimer || 0) + delta;
+    if (this.raygunParticleTimer > 0.02 && this.raygunParticles) {
+      this.raygunParticleTimer = 0;
+      
+      // Find inactive particle
+      const particle = this.raygunParticles.find(p => !p.visible);
+      if (particle) {
+        const t = Math.random();
+        particle.position.copy(localEnd).multiplyScalar(t);
+        particle.position.x += (Math.random() - 0.5) * 0.5;
+        particle.position.y += (Math.random() - 0.5) * 0.5;
+        particle.visible = true;
+        particle.userData.life = 0;
+        particle.userData.maxLife = 0.15 + Math.random() * 0.15;
+        particle.userData.velocity.set(
+          (Math.random() - 0.5) * 3,
+          (Math.random() - 0.5) * 3,
+          (Math.random() - 0.5) * 3
+        );
+        particle.material.color.setHSL(0.5 + Math.random() * 0.2, 1, 0.6);
+      }
+    }
+    
+    // Update particles
+    if (this.raygunParticles) {
+      this.raygunParticles.forEach(p => {
+        if (!p.visible) return;
+        p.userData.life += delta;
+        if (p.userData.life >= p.userData.maxLife) {
+          p.visible = false;
+          return;
+        }
+        p.position.add(p.userData.velocity.clone().multiplyScalar(delta));
+        p.material.opacity = 1 - (p.userData.life / p.userData.maxLife);
+        p.scale.setScalar(1 - (p.userData.life / p.userData.maxLife) * 0.5);
+      });
+    }
+    
+    // Impact effects
+    if (this.raygunImpactGlow) {
+      this.raygunImpactGlow.visible = hasHit;
+      if (hasHit) {
+        this.raygunImpactGlow.position.copy(localEnd);
+        this.raygunImpactGlow.scale.setScalar(0.8 + Math.random() * 0.6);
+        this.raygunImpactGlow.material.opacity = 0.5 + Math.random() * 0.3;
+        
+        // Spawn impact sparks
+        if (Math.random() < 0.3 && this.raygunSparks) {
+          const spark = this.raygunSparks.find(s => !s.visible);
+          if (spark) {
+            spark.position.copy(localEnd);
+            spark.visible = true;
+            spark.userData.life = 0;
+            spark.userData.velocity.set(
+              (Math.random() - 0.5) * 8,
+              Math.random() * 5,
+              (Math.random() - 0.5) * 8
+            );
+            spark.lookAt(spark.position.clone().add(spark.userData.velocity));
+          }
+        }
+      }
+    }
+    
+    // Update sparks
+    if (this.raygunSparks) {
+      this.raygunSparks.forEach(s => {
+        if (!s.visible) return;
+        s.userData.life += delta;
+        if (s.userData.life > 0.2) {
+          s.visible = false;
+          return;
+        }
+        s.position.add(s.userData.velocity.clone().multiplyScalar(delta));
+        s.userData.velocity.y -= 15 * delta; // gravity
+        s.lookAt(s.position.clone().add(s.userData.velocity));
+        s.material.opacity = 1 - s.userData.life / 0.2;
+        s.material.color.setHSL(0.5 + Math.random() * 0.1, 1, 0.7);
+      });
+    }
+  }
+
+  fireRaygunDamage() {
+    const direction = new THREE.Vector3(0, 0, -1);
+    direction.applyQuaternion(this.camera.quaternion);
+    
+    // Large spread for imprecision
+    const spreadAngle = 0.15;
+    direction.x += (Math.random() - 0.5) * spreadAngle;
+    direction.y += (Math.random() - 0.5) * spreadAngle;
+    direction.normalize();
+    
+    this.raycaster.set(this.camera.position, direction);
+    this.raycaster.far = 30;
+    
+    // Check players
+    if (this.network?.game?.remotePlayers) {
+      const playerMeshes = [];
+      this.network.game.remotePlayers.forEach((mesh, id) => {
+        if (mesh.visible) {
+          mesh.userData.playerId = id;
+          playerMeshes.push(mesh);
+        }
+      });
+      
+      const playerHits = this.raycaster.intersectObjects(playerMeshes, true);
+      if (playerHits.length > 0) {
+        let hitMesh = playerHits[0].object;
+        while (hitMesh.parent && !hitMesh.userData.playerId) {
+          hitMesh = hitMesh.parent;
+        }
+        if (hitMesh.userData.playerId) {
+          this.network.sendShoot({
+            origin: this.camera.position,
+            direction: direction,
+            hitPlayerId: hitMesh.userData.playerId,
+            isHeadshot: false
+          });
+          return;
+        }
+      }
+    }
+    
+    // Check monsters
+    if (this.network?.game?.monsters) {
+      const monsterMeshes = [];
+      this.network.game.monsters.forEach((monster, id) => {
+        if (monster.visible && monster.userData.health > 0) {
+          monster.userData.monsterId = id;
+          monsterMeshes.push(monster);
+        }
+      });
+      
+      const monsterHits = this.raycaster.intersectObjects(monsterMeshes, true);
+      if (monsterHits.length > 0) {
+        let hitMesh = monsterHits[0].object;
+        while (hitMesh.parent && !hitMesh.userData.monsterId) {
+          hitMesh = hitMesh.parent;
+        }
+        if (hitMesh.userData.monsterId) {
+          this.network.sendShootMonster(hitMesh.userData.monsterId);
+          return;
+        }
+      }
+    }
+    
+    // Check boss
+    if (this.network?.game?.bossMesh && this.network.game.worldBoss) {
+      const bossHits = this.raycaster.intersectObject(this.network.game.bossMesh, true);
+      if (bossHits.length > 0) {
+        this.network.sendShootBoss({ isWeakSpot: false });
+      }
+    }
+  }
+
+  updateRaygunVisuals(delta) {
+    if (!this.raygunCore || !this.raygunEmitter || !this.raygunChargeIndicator) return;
+    
+    const chargePercent = this.raygunCharge / this.raygunMaxCharge;
+    
+    // Pulse the core based on charge
+    const pulse = 0.3 + Math.sin(performance.now() * 0.01) * 0.2;
+    this.raygunCore.material.emissiveIntensity = pulse * chargePercent;
+    
+    // Emitter brightness
+    this.raygunEmitter.material.emissiveIntensity = this.raygunFiring ? 1.0 : 0.3 * chargePercent;
+    
+    // Charge indicator color (cyan when full, red when low)
+    if (chargePercent > 0.3) {
+      this.raygunChargeIndicator.material.color.setHex(0x00ffff);
+      this.raygunChargeIndicator.material.emissive.setHex(0x00aaff);
+    } else {
+      this.raygunChargeIndicator.material.color.setHex(0xff3300);
+      this.raygunChargeIndicator.material.emissive.setHex(0xaa0000);
+    }
+    this.raygunChargeIndicator.scale.y = chargePercent;
+    this.raygunChargeIndicator.position.y = -0.03 * (1 - chargePercent);
   }
 
   updateLegendaryEffect(delta) {

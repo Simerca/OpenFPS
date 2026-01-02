@@ -1191,7 +1191,9 @@ io.on('connection', (socket) => {
       { type: 'smg', rarity: 'common' },
       { type: 'sniper', rarity: 'common' },
       { type: 'shotgun', rarity: 'common' },
-      { type: 'rocket', rarity: 'common' }
+      { type: 'rocket', rarity: 'common' },
+      { type: 'raygun', rarity: 'common' },
+      { type: 'raygun', rarity: 'common' }
     ]
   };
   

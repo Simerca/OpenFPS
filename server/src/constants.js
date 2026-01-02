@@ -42,6 +42,17 @@ export const WEAPONS = {
     reloadTime: 3500,
     explosionRadius: 8,
     projectileSpeed: 45
+  },
+  raygun: {
+    name: 'Ray Gun',
+    damage: 8,
+    fireRate: 50,
+    range: 30,
+    ammo: 100,
+    reloadTime: 0,
+    isBeam: true,
+    chargeTime: 3000,
+    rechargeRate: 500
   }
 };
 

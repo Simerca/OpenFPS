@@ -33,7 +33,9 @@ export class Game {
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
       { type: 'sniper', rarity: 'common' },
-      { type: 'shotgun', rarity: 'common' }
+      { type: 'shotgun', rarity: 'common' },
+      { type: 'rocket', rarity: 'common' },
+      { type: 'raygun', rarity: 'common' }
     ];
     this.inShopZone = false;
     this.shopOpen = false;
@@ -285,8 +287,17 @@ export class Game {
 
   setupScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x1a1a2e);
-    this.scene.fog = new THREE.Fog(0x1a1a2e, 80, 250);
+    
+    // Load cubemap skybox
+    const cubeTextureLoader = new THREE.CubeTextureLoader();
+    cubeTextureLoader.setPath('src/Graphics/sky_17_2k/sky_17_cubemap_2k/');
+    const skyboxTexture = cubeTextureLoader.load([
+      'px.png', 'nx.png',
+      'py.png', 'ny.png',
+      'pz.png', 'nz.png'
+    ]);
+    this.scene.background = skyboxTexture;
+    this.scene.fog = new THREE.Fog(0x4a6080, 100, 300);
 
     this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
     this.camera.position.set(0, 2, 0);
@@ -319,6 +330,221 @@ export class Game {
 
     const hemi = new THREE.HemisphereLight(0x88ccff, 0x445566, 1);
     this.scene.add(hemi);
+    
+    this.createSkyRift();
+  }
+
+  createSkyRift() {
+    this.skyRiftGroup = new THREE.Group();
+    this.skyRiftGroup.position.set(0, 45, -30);
+    this.skyRiftGroup.rotation.x = Math.PI / 4; // More tilted toward player
+    
+    // Main rift opening - elongated tear shape
+    const riftShape = new THREE.Shape();
+    riftShape.moveTo(0, -15);
+    riftShape.bezierCurveTo(8, -10, 10, -3, 10, 0);
+    riftShape.bezierCurveTo(10, 3, 8, 10, 0, 15);
+    riftShape.bezierCurveTo(-8, 10, -10, 3, -10, 0);
+    riftShape.bezierCurveTo(-10, -3, -8, -10, 0, -15);
+    
+    const riftGeom = new THREE.ShapeGeometry(riftShape);
+    const riftMat = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95
+    });
+    const riftCore = new THREE.Mesh(riftGeom, riftMat);
+    this.skyRiftGroup.add(riftCore);
+    
+    // Inner glow layer
+    const innerGlowShape = new THREE.Shape();
+    innerGlowShape.moveTo(0, -13);
+    innerGlowShape.bezierCurveTo(7, -9, 8.5, -2.5, 8.5, 0);
+    innerGlowShape.bezierCurveTo(8.5, 2.5, 7, 9, 0, 13);
+    innerGlowShape.bezierCurveTo(-7, 9, -8.5, 2.5, -8.5, 0);
+    innerGlowShape.bezierCurveTo(-8.5, -2.5, -7, -9, 0, -13);
+    
+    const innerGlowGeom = new THREE.ShapeGeometry(innerGlowShape);
+    const innerGlowMat = new THREE.MeshBasicMaterial({
+      color: 0x330055,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.8
+    });
+    const innerGlow = new THREE.Mesh(innerGlowGeom, innerGlowMat);
+    innerGlow.position.z = 0.1;
+    this.skyRiftGroup.add(innerGlow);
+    
+    // Outer glow/energy ring
+    const outerRingGeom = new THREE.RingGeometry(12, 18, 64);
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: 0x6600aa,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.3
+    });
+    const outerRing = new THREE.Mesh(outerRingGeom, outerRingMat);
+    outerRing.scale.set(1, 1.5, 1);
+    outerRing.position.z = -0.5;
+    this.skyRiftGroup.add(outerRing);
+    this.skyRiftOuterRing = outerRing;
+    
+    // Energy tendrils around the rift
+    this.skyRiftTendrils = [];
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const tendrilGeom = new THREE.PlaneGeometry(1.5, 8);
+      const tendrilMat = new THREE.MeshBasicMaterial({
+        color: 0x9933ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.4
+      });
+      const tendril = new THREE.Mesh(tendrilGeom, tendrilMat);
+      
+      const radius = 11 + Math.random() * 3;
+      tendril.position.x = Math.cos(angle) * radius;
+      tendril.position.y = Math.sin(angle) * radius * 1.5;
+      tendril.position.z = -1;
+      tendril.rotation.z = angle + Math.PI / 2;
+      tendril.userData = {
+        baseAngle: angle,
+        radius: radius,
+        speed: 0.3 + Math.random() * 0.3,
+        phase: Math.random() * Math.PI * 2
+      };
+      
+      this.skyRiftGroup.add(tendril);
+      this.skyRiftTendrils.push(tendril);
+    }
+    
+    // Floating particles/debris
+    this.skyRiftParticles = [];
+    for (let i = 0; i < 20; i++) {
+      const particleGeom = new THREE.SphereGeometry(0.3 + Math.random() * 0.5, 6, 6);
+      const particleMat = new THREE.MeshBasicMaterial({
+        color: Math.random() > 0.5 ? 0x9933ff : 0x6600aa,
+        transparent: true,
+        opacity: 0.6
+      });
+      const particle = new THREE.Mesh(particleGeom, particleMat);
+      
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 5 + Math.random() * 10;
+      particle.position.x = Math.cos(angle) * radius;
+      particle.position.y = Math.sin(angle) * radius * 1.5;
+      particle.position.z = Math.random() * 4 - 2;
+      particle.userData = {
+        orbitAngle: angle,
+        orbitRadius: radius,
+        orbitSpeed: 0.1 + Math.random() * 0.2,
+        floatPhase: Math.random() * Math.PI * 2,
+        floatSpeed: 0.5 + Math.random() * 0.5
+      };
+      
+      this.skyRiftGroup.add(particle);
+      this.skyRiftParticles.push(particle);
+    }
+    
+    // Lightning bolts (static meshes that we'll animate opacity)
+    this.skyRiftLightning = [];
+    for (let i = 0; i < 4; i++) {
+      const points = [];
+      const startAngle = (i / 4) * Math.PI * 2;
+      const startX = Math.cos(startAngle) * 8;
+      const startY = Math.sin(startAngle) * 12;
+      
+      points.push(new THREE.Vector3(startX, startY, 0));
+      let x = startX, y = startY;
+      for (let j = 0; j < 5; j++) {
+        x += (Math.random() - 0.5) * 4;
+        y += (Math.random() - 0.5) * 4;
+        points.push(new THREE.Vector3(x, y, 0));
+      }
+      // End toward center
+      points.push(new THREE.Vector3(x * 0.3, y * 0.3, 0));
+      
+      const lightningGeom = new THREE.BufferGeometry().setFromPoints(points);
+      const lightningMat = new THREE.LineBasicMaterial({
+        color: 0xaa66ff,
+        transparent: true,
+        opacity: 0
+      });
+      const lightning = new THREE.Line(lightningGeom, lightningMat);
+      lightning.userData = {
+        nextFlash: Math.random() * 3000,
+        flashDuration: 0
+      };
+      
+      this.skyRiftGroup.add(lightning);
+      this.skyRiftLightning.push(lightning);
+    }
+    
+    this.scene.add(this.skyRiftGroup);
+    this.skyRiftTime = 0;
+  }
+
+  updateSkyRift(delta) {
+    if (!this.skyRiftGroup) return;
+    
+    this.skyRiftTime += delta;
+    const time = this.skyRiftTime;
+    
+    // Animate outer ring pulsing
+    if (this.skyRiftOuterRing) {
+      this.skyRiftOuterRing.material.opacity = 0.25 + Math.sin(time * 0.5) * 0.1;
+      this.skyRiftOuterRing.rotation.z = time * 0.05;
+    }
+    
+    // Animate tendrils
+    this.skyRiftTendrils.forEach(tendril => {
+      const d = tendril.userData;
+      const wave = Math.sin(time * d.speed + d.phase);
+      tendril.scale.y = 1 + wave * 0.3;
+      tendril.material.opacity = 0.3 + wave * 0.15;
+      tendril.position.z = -1 + Math.sin(time * d.speed * 0.5 + d.phase) * 0.5;
+    });
+    
+    // Animate particles orbiting
+    this.skyRiftParticles.forEach(particle => {
+      const d = particle.userData;
+      d.orbitAngle += d.orbitSpeed * delta;
+      particle.position.x = Math.cos(d.orbitAngle) * d.orbitRadius;
+      particle.position.y = Math.sin(d.orbitAngle) * d.orbitRadius * 1.5;
+      particle.position.z = Math.sin(time * d.floatSpeed + d.floatPhase) * 2;
+      particle.material.opacity = 0.4 + Math.sin(time * 2 + d.floatPhase) * 0.2;
+    });
+    
+    // Animate lightning flashes
+    const now = performance.now();
+    this.skyRiftLightning.forEach(lightning => {
+      const d = lightning.userData;
+      if (d.flashDuration > 0) {
+        d.flashDuration -= delta * 1000;
+        lightning.material.opacity = Math.max(0, d.flashDuration / 150);
+      } else if (now > d.nextFlash) {
+        // Flash!
+        lightning.material.opacity = 0.8;
+        d.flashDuration = 150 + Math.random() * 100;
+        d.nextFlash = now + 2000 + Math.random() * 4000;
+        
+        // Regenerate lightning path
+        const points = [];
+        const startAngle = Math.random() * Math.PI * 2;
+        const startX = Math.cos(startAngle) * 8;
+        const startY = Math.sin(startAngle) * 12;
+        points.push(new THREE.Vector3(startX, startY, 0));
+        let x = startX, y = startY;
+        for (let j = 0; j < 5; j++) {
+          x += (Math.random() - 0.5) * 4;
+          y += (Math.random() - 0.5) * 4;
+          points.push(new THREE.Vector3(x, y, 0));
+        }
+        points.push(new THREE.Vector3(x * 0.3, y * 0.3, 0));
+        lightning.geometry.setFromPoints(points);
+      }
+    });
   }
 
   setupStartScreen() {
@@ -1104,10 +1330,168 @@ export class Game {
   onMonsterRespawn(data) {
     const monster = this.monsters.get(data.id);
     if (monster) {
-      monster.visible = true;
-      monster.position.set(data.position.x, data.position.y, data.position.z);
-      monster.userData.health = data.health;
+      // Create dark portal effect first
+      const portalPos = new THREE.Vector3(data.position.x, data.position.y + 0.5, data.position.z);
+      this.createDarkPortal(portalPos, () => {
+        monster.visible = true;
+        monster.position.set(data.position.x, data.position.y, data.position.z);
+        monster.userData.health = data.health;
+      });
     }
+  }
+
+  createDarkPortal(position, onComplete) {
+    const portalGroup = new THREE.Group();
+    portalGroup.position.copy(position);
+    
+    // Main portal ring
+    const ringGeom = new THREE.RingGeometry(0.1, 1.5, 32);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x220033,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    const ring = new THREE.Mesh(ringGeom, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    portalGroup.add(ring);
+    
+    // Inner swirl
+    const swirlGeom = new THREE.CircleGeometry(1.4, 32);
+    const swirlMat = new THREE.MeshBasicMaterial({
+      color: 0x110022,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide
+    });
+    const swirl = new THREE.Mesh(swirlGeom, swirlMat);
+    swirl.rotation.x = -Math.PI / 2;
+    swirl.position.y = 0.01;
+    portalGroup.add(swirl);
+    
+    // Outer glow ring
+    const glowGeom = new THREE.RingGeometry(1.3, 1.8, 32);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0x6600aa,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0
+    });
+    const glow = new THREE.Mesh(glowGeom, glowMat);
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.02;
+    portalGroup.add(glow);
+    
+    // Particle tendrils rising from portal
+    const tendrils = [];
+    for (let i = 0; i < 8; i++) {
+      const tendrilGeom = new THREE.SphereGeometry(0.08, 6, 6);
+      const tendrilMat = new THREE.MeshBasicMaterial({
+        color: 0x9933ff,
+        transparent: true,
+        opacity: 0
+      });
+      const tendril = new THREE.Mesh(tendrilGeom, tendrilMat);
+      const angle = (i / 8) * Math.PI * 2;
+      tendril.userData = {
+        angle: angle,
+        radius: 0.8 + Math.random() * 0.4,
+        speed: 1 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2
+      };
+      tendril.position.set(
+        Math.cos(angle) * tendril.userData.radius,
+        0,
+        Math.sin(angle) * tendril.userData.radius
+      );
+      portalGroup.add(tendril);
+      tendrils.push(tendril);
+    }
+    
+    this.scene.add(portalGroup);
+    
+    // Animation
+    const startTime = performance.now();
+    const duration = 1500; // 1.5 seconds
+    const spawnDelay = 800; // Monster appears after 0.8s
+    let spawned = false;
+    
+    const animate = () => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      
+      // Phase 1: Portal opens (0-0.3)
+      if (progress < 0.3) {
+        const t = progress / 0.3;
+        const ease = 1 - Math.pow(1 - t, 3);
+        ring.scale.set(ease, ease, ease);
+        ringMat.opacity = ease * 0.8;
+        swirlMat.opacity = ease * 0.9;
+        glowMat.opacity = ease * 0.6;
+        tendrils.forEach(tendril => {
+          tendril.material.opacity = ease * 0.7;
+        });
+      }
+      // Phase 2: Active swirling (0.3-0.7)
+      else if (progress < 0.7) {
+        ringMat.opacity = 0.8;
+        swirlMat.opacity = 0.9;
+        glowMat.opacity = 0.6 + Math.sin(elapsed * 0.01) * 0.2;
+        
+        // Swirl rotation
+        swirl.rotation.z = elapsed * 0.005;
+        glow.rotation.z = -elapsed * 0.003;
+        
+        // Tendrils rise and swirl
+        tendrils.forEach(tendril => {
+          const d = tendril.userData;
+          tendril.position.x = Math.cos(d.angle + elapsed * 0.003 * d.speed) * d.radius;
+          tendril.position.z = Math.sin(d.angle + elapsed * 0.003 * d.speed) * d.radius;
+          tendril.position.y = Math.sin(elapsed * 0.008 + d.phase) * 0.5 + 0.5;
+          tendril.material.opacity = 0.7 + Math.sin(elapsed * 0.01 + d.phase) * 0.3;
+        });
+      }
+      // Phase 3: Portal closes (0.7-1.0)
+      else {
+        const t = (progress - 0.7) / 0.3;
+        const ease = 1 - t;
+        ringMat.opacity = ease * 0.8;
+        swirlMat.opacity = ease * 0.9;
+        glowMat.opacity = ease * 0.6;
+        ring.scale.set(ease, ease, ease);
+        swirl.scale.set(ease, ease, ease);
+        glow.scale.set(ease, ease, ease);
+        tendrils.forEach(tendril => {
+          tendril.material.opacity = ease * 0.7;
+          tendril.position.y *= 0.95;
+        });
+      }
+      
+      // Spawn monster
+      if (!spawned && elapsed >= spawnDelay) {
+        spawned = true;
+        if (onComplete) onComplete();
+      }
+      
+      // Continue or cleanup
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        this.scene.remove(portalGroup);
+        ringGeom.dispose();
+        ringMat.dispose();
+        swirlGeom.dispose();
+        swirlMat.dispose();
+        glowGeom.dispose();
+        glowMat.dispose();
+        tendrils.forEach(t => {
+          t.geometry.dispose();
+          t.material.dispose();
+        });
+      }
+    };
+    
+    animate();
   }
 
   createHealthPickupMesh(pickupData) {
@@ -3798,6 +4182,7 @@ export class Game {
     this.updateHealthPickups(delta);
     this.updateAirdrop(delta);
     this.updateWallrideParticles(delta);
+    this.updateSkyRift(delta);
     this.updateVisibility();
     this.updateVoiceChat();
 
