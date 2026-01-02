@@ -534,5 +534,11 @@ export class Player {
       this.isGrounded = false;
     }
   }
+
+  setRotation(yaw, pitch = 0) {
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.updateCamera();
+  }
 }
 

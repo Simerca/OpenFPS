@@ -70,8 +70,14 @@ function startNewRound() {
   roundState.phase = 'playing';
   roundState.timeRemaining = ROUND_DURATION;
 
+  if (currentMapId === 'arena_3') {
+    resetPayloadState();
+  }
+
   const players = gameState.getPlayers();
-  Object.values(players).forEach(player => {
+  const playerList = Object.values(players);
+
+  playerList.forEach((player, index) => {
     player.kills = 0;
     player.deaths = 0;
     player.headshots = 0;
@@ -94,16 +100,31 @@ function startNewRound() {
       { type: 'katana', rarity: 'common' }
     ];
 
-    const spawnPoint = currentMap.SPAWN_POINTS[Math.floor(Math.random() * currentMap.SPAWN_POINTS.length)];
-    player.position = { ...spawnPoint };
+    // Re-balance teams for Payload mode
+    if (currentMapId === 'arena_3') {
+      player.team = index % 2 === 0 ? 'red' : 'blue';
+    }
+
+    respawnPlayer(player);
   });
 
   io.emit('roundStart', {
-    timeRemaining: ROUND_DURATION,
-    players: gameState.getPlayers()
+    mapId: currentMapId,
+    roundState: {
+      phase: roundState.phase,
+      timeRemaining: roundState.timeRemaining
+    }
   });
 
   io.emit('scoreUpdate', getScoreboard());
+}
+
+function balanceAllTeams() {
+  const players = gameState.getPlayers();
+  const playerList = Object.values(players);
+  playerList.forEach((p, index) => {
+    p.team = index % 2 === 0 ? 'red' : 'blue';
+  });
 }
 
 setInterval(updateRoundTimer, 1000);
@@ -495,6 +516,11 @@ function switchMap(mapId) {
   activeAirdrop = null;
   airdropTimer = AIRDROP_SPAWN_INTERVAL;
 
+  if (currentMapId === 'arena_3') {
+    resetPayloadState();
+    balanceAllTeams(); // Re-balance teams when switching to payload map
+  }
+
   // Respawn all players
   const players = gameState.getPlayers();
   Object.values(players).forEach(player => {
@@ -503,17 +529,6 @@ function switchMap(mapId) {
 
   io.emit('mapChange', { mapId });
   io.emit('adminMessage', { message: `Map changed to ${currentMapId}`, type: 'warning' });
-
-  if (currentMapId === 'arena_3') {
-    resetPayloadState();
-    // Re-assign teams for all players
-    const players = gameState.getPlayers();
-    let count = 0;
-    Object.values(players).forEach(p => {
-      p.team = count % 2 === 0 ? 'red' : 'blue';
-      count++;
-    });
-  }
 }
 
 function resetPayloadState() {
@@ -672,6 +687,30 @@ function updateMonsters() {
       monster.position.x += Math.sin(monster.rotation) * speed;
       monster.position.z += Math.cos(monster.rotation) * speed;
     }
+  });
+}
+
+function respawnPlayer(player) {
+  player.health = player.maxHealth;
+  player.isAlive = true;
+
+  let possibleSpawnPoints = currentMap.SPAWN_POINTS;
+  const teamSpawns = currentMap.SPAWN_POINTS.filter(sp => sp.team === player.team);
+  if (teamSpawns.length > 0) {
+    possibleSpawnPoints = teamSpawns;
+  }
+  const spawnPoint = possibleSpawnPoints[Math.floor(Math.random() * possibleSpawnPoints.length)];
+  player.position = { ...spawnPoint };
+  player.rotation.y = spawnPoint.rotY || 0;
+
+  io.emit('playerRespawn', {
+    playerId: player.id,
+    position: player.position,
+    rotation: player.rotation,
+    health: player.health,
+    maxHealth: player.maxHealth,
+    isAlive: player.isAlive,
+    team: player.team // Include team info for client sync
   });
 }
 
@@ -1353,7 +1392,11 @@ let colorCounter = 0;
 
 const AVAILABLE_SKINS = [
   '/src/Graphics/Skins/93f87c6dad9d8bea.png',
-  '/src/Graphics/Skins/461c0775cae9de9e.png'
+  '/src/Graphics/Skins/461c0775cae9de9e.png',
+  '/src/Graphics/Skins/537836feca2abb7d.png',
+  '/src/Graphics/Skins/ef42ab9ffa3288bb.png',
+  '/src/Graphics/Skins/f67871887324a68a.png',
+  '/src/Graphics/Skins/fd241d40cbd99f15.png'
 ];
 
 io.on('connection', (socket) => {
@@ -1369,7 +1412,20 @@ io.on('connection', (socket) => {
 
   console.log(`Player connected: ${playerName} (${socket.id})${noMonsters ? ' [No Monsters Mode]' : ''}`);
 
-  const spawnPoint = currentMap.SPAWN_POINTS[Math.floor(Math.random() * currentMap.SPAWN_POINTS.length)];
+  // Assign team based on current counts for balance
+  const players = gameState.getPlayers();
+  const redCount = Object.values(players).filter(p => p.team === 'red').length;
+  const blueCount = Object.values(players).filter(p => p.team === 'blue').length;
+  const playerTeam = redCount <= blueCount ? 'red' : 'blue';
+
+  // Filter spawn points by team if applicable
+  let possibleSpawnPoints = currentMap.SPAWN_POINTS;
+  const teamSpawns = currentMap.SPAWN_POINTS.filter(sp => sp.team === playerTeam);
+  if (teamSpawns.length > 0) {
+    possibleSpawnPoints = teamSpawns;
+  }
+
+  const spawnPoint = possibleSpawnPoints[Math.floor(Math.random() * possibleSpawnPoints.length)];
   const initialSpawn = { ...spawnPoint };
   const colorIndex = colorCounter++;
 
@@ -1379,7 +1435,7 @@ io.on('connection', (socket) => {
     colorIndex: colorIndex,
     skinUrl: skinUrl,
     position: { ...initialSpawn },
-    rotation: { x: 0, y: 0 },
+    rotation: { x: 0, y: initialSpawn.rotY || 0 },
     velocity: { x: 0, y: 0, z: 0 },
     health: 100,
     weapon: 'pistol',
@@ -1396,7 +1452,7 @@ io.on('connection', (socket) => {
     killStreak: 0,
     lastKillTime: 0,
     noMonsters: noMonsters,
-    team: gameState.getPlayerCount() % 2 === 0 ? 'red' : 'blue',
+    team: playerTeam,
     inventory: [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
@@ -2021,8 +2077,15 @@ function getScoreboard() {
 }
 
 function respawnPlayer(player) {
-  const spawnPoint = currentMap.SPAWN_POINTS[Math.floor(Math.random() * currentMap.SPAWN_POINTS.length)];
+  let possibleSpawnPoints = currentMap.SPAWN_POINTS;
+  const teamSpawns = currentMap.SPAWN_POINTS.filter(sp => sp.team === player.team);
+  if (teamSpawns.length > 0) {
+    possibleSpawnPoints = teamSpawns;
+  }
+
+  const spawnPoint = possibleSpawnPoints[Math.floor(Math.random() * possibleSpawnPoints.length)];
   player.position = { ...spawnPoint };
+  player.rotation.y = spawnPoint.rotY || 0;
   player.health = player.maxHealth;
   player.isAlive = true;
   player.weapon = 'pistol';
@@ -2030,6 +2093,8 @@ function respawnPlayer(player) {
   io.emit('playerRespawn', {
     playerId: player.id,
     position: player.position,
+    rotation: player.rotation,
+    team: player.team,
     health: player.health
   });
 }
@@ -2062,7 +2127,7 @@ function updatePayloads() {
   if (currentMapId !== 'arena_3' || !currentMap.PAYLOAD_PATHS) return;
 
   const players = Object.values(gameState.getPlayers());
-  const PROXIMITY = 10;
+  const PROXIMITY = 12;
   const MOVE_SPEED = 0.0005; // Adjust for track length
 
   ['red', 'blue'].forEach(team => {

@@ -9,7 +9,11 @@ import { minecraftSkinManager, MinecraftSkin } from './MinecraftSkin.js';
 
 const AVAILABLE_SKINS = [
   '/src/Graphics/Skins/93f87c6dad9d8bea.png',
-  '/src/Graphics/Skins/461c0775cae9de9e.png'
+  '/src/Graphics/Skins/461c0775cae9de9e.png',
+  '/src/Graphics/Skins/537836feca2abb7d.png',
+  '/src/Graphics/Skins/ef42ab9ffa3288bb.png',
+  '/src/Graphics/Skins/f67871887324a68a.png',
+  '/src/Graphics/Skins/fd241d40cbd99f15.png'
 ];
 
 export class Game {
@@ -563,31 +567,221 @@ export class Game {
       usernameInput.value = savedName;
     }
 
-    const savedSkin = localStorage.getItem('mmofps_skin');
-    if (savedSkin) {
-      const skinSelect = document.getElementById('skin-select');
-      if (skinSelect) skinSelect.value = savedSkin;
-      document.querySelectorAll('.skin-option').forEach(opt => {
-        opt.classList.toggle('active', opt.dataset.skin === savedSkin);
+    const savedMap = localStorage.getItem('mmofps_map');
+    if (savedMap) {
+      const mapSelect = document.getElementById('map-select');
+      if (mapSelect) mapSelect.value = savedMap;
+      document.querySelectorAll('.map-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.map === savedMap);
       });
     }
 
-    document.querySelectorAll('.skin-option').forEach(option => {
-      option.addEventListener('click', () => {
-        document.querySelectorAll('.skin-option').forEach(o => o.classList.remove('active'));
-        option.classList.add('active');
-        const skinSelect = document.getElementById('skin-select');
-        if (skinSelect) {
-          skinSelect.value = option.dataset.skin;
-          localStorage.setItem('mmofps_skin', option.dataset.skin);
+    document.querySelectorAll('.map-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.map-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        const mapSelect = document.getElementById('map-select');
+        if (mapSelect) {
+          mapSelect.value = card.dataset.map;
+          localStorage.setItem('mmofps_map', card.dataset.map);
         }
       });
     });
+
+    this.setupSkinPreview();
 
     startBtn.addEventListener('click', () => this.startGame());
     usernameInput.addEventListener('keydown', (e) => {
       if (e.code === 'Enter') this.startGame();
     });
+  }
+
+  setupSkinPreview() {
+    const canvas = document.getElementById('skin-preview-canvas');
+    if (!canvas) return;
+
+    const wrapper = canvas.parentElement;
+    const width = wrapper.clientWidth || 280;
+    const height = wrapper.clientHeight || 340;
+
+    this.skinPreview = {
+      renderer: new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }),
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(35, width / height, 0.1, 100),
+      model: null,
+      animTime: 0,
+      currentSkinIndex: 0,
+      skins: [...AVAILABLE_SKINS],
+      isDragging: false,
+      rotation: 0,
+      targetRotation: 0
+    };
+
+    const sp = this.skinPreview;
+    sp.renderer.setSize(width, height);
+    sp.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    sp.renderer.setClearColor(0x000000, 0);
+
+    sp.camera.position.set(0, 1.0, 3.5);
+    sp.camera.lookAt(0, 1.0, 0);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    sp.scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0x00ffcc, 0.8);
+    keyLight.position.set(2, 3, 2);
+    sp.scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xff3366, 0.3);
+    fillLight.position.set(-2, 1, -1);
+    sp.scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x4488ff, 0.4);
+    rimLight.position.set(0, 2, -3);
+    sp.scene.add(rimLight);
+
+    const savedSkin = localStorage.getItem('mmofps_skin');
+    if (savedSkin && sp.skins.includes(savedSkin)) {
+      sp.currentSkinIndex = sp.skins.indexOf(savedSkin);
+    }
+
+    this.loadSkinPreviewModel(sp.skins[sp.currentSkinIndex]);
+    this.updateSkinThumbnails();
+
+    document.querySelectorAll('.skin-thumb').forEach((thumb, index) => {
+      thumb.addEventListener('click', () => {
+        sp.currentSkinIndex = index;
+        this.loadSkinPreviewModel(sp.skins[index]);
+        this.updateSkinThumbnails();
+      });
+    });
+
+    const prevBtn = document.getElementById('prev-skin');
+    const nextBtn = document.getElementById('next-skin');
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        sp.currentSkinIndex = (sp.currentSkinIndex - 1 + sp.skins.length) % sp.skins.length;
+        sp.targetRotation -= Math.PI * 2;
+        this.loadSkinPreviewModel(sp.skins[sp.currentSkinIndex]);
+        this.updateSkinThumbnails();
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        sp.currentSkinIndex = (sp.currentSkinIndex + 1) % sp.skins.length;
+        sp.targetRotation += Math.PI * 2;
+        this.loadSkinPreviewModel(sp.skins[sp.currentSkinIndex]);
+        this.updateSkinThumbnails();
+      });
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      sp.isDragging = true;
+      sp.lastMouseX = e.clientX;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (sp.isDragging) {
+        const deltaX = e.clientX - sp.lastMouseX;
+        sp.targetRotation += deltaX * 0.01;
+        sp.lastMouseX = e.clientX;
+      }
+    });
+
+    canvas.addEventListener('mouseup', () => sp.isDragging = false);
+    canvas.addEventListener('mouseleave', () => sp.isDragging = false);
+
+    this.animateSkinPreview();
+  }
+
+  async loadSkinPreviewModel(skinUrl) {
+    const sp = this.skinPreview;
+    if (!sp) return;
+
+    if (sp.model) {
+      sp.scene.remove(sp.model);
+      sp.model.traverse(child => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            child.material.forEach(m => m.dispose());
+          } else {
+            child.material.dispose();
+          }
+        }
+      });
+    }
+
+    try {
+      sp.model = await minecraftSkinManager.createPlayerModel(skinUrl, 1.0);
+      sp.model.position.y = 0;
+      sp.scene.add(sp.model);
+
+      const skinSelect = document.getElementById('skin-select');
+      if (skinSelect) {
+        skinSelect.value = skinUrl;
+        localStorage.setItem('mmofps_skin', skinUrl);
+      }
+    } catch (e) {
+      console.error('Failed to load skin preview:', e);
+    }
+  }
+
+  updateSkinThumbnails() {
+    const sp = this.skinPreview;
+    if (!sp) return;
+
+    document.querySelectorAll('.skin-thumb').forEach((thumb, index) => {
+      thumb.classList.toggle('active', index === sp.currentSkinIndex);
+    });
+  }
+
+  animateSkinPreview() {
+    const sp = this.skinPreview;
+    if (!sp || !sp.renderer) return;
+
+    const animate = () => {
+      if (!this.skinPreview) return;
+
+      sp.animTime += 0.016;
+
+      if (sp.model && sp.model.userData.pivots) {
+        const pivots = sp.model.userData.pivots;
+        const t = sp.animTime;
+
+        const idleAmp = 0.08;
+        const idleSpeed = 2;
+
+        if (pivots.rightArm) {
+          pivots.rightArm.rotation.x = Math.sin(t * idleSpeed) * idleAmp;
+          pivots.rightArm.rotation.z = 0.05;
+        }
+        if (pivots.leftArm) {
+          pivots.leftArm.rotation.x = Math.sin(t * idleSpeed + Math.PI) * idleAmp;
+          pivots.leftArm.rotation.z = -0.05;
+        }
+        if (pivots.rightLeg) {
+          pivots.rightLeg.rotation.x = Math.sin(t * idleSpeed * 0.5) * idleAmp * 0.3;
+        }
+        if (pivots.leftLeg) {
+          pivots.leftLeg.rotation.x = Math.sin(t * idleSpeed * 0.5 + Math.PI) * idleAmp * 0.3;
+        }
+        if (pivots.head) {
+          pivots.head.rotation.y = Math.sin(t * 0.5) * 0.1;
+          pivots.head.rotation.x = Math.sin(t * 0.3) * 0.05;
+        }
+
+        sp.rotation += (sp.targetRotation - sp.rotation) * 0.1;
+        sp.model.rotation.y = sp.rotation;
+      }
+
+      sp.renderer.render(sp.scene, sp.camera);
+      requestAnimationFrame(animate);
+    };
+
+    animate();
   }
 
   getUsername() {
@@ -599,6 +793,11 @@ export class Game {
 
   async startGame() {
     this.playerName = this.getUsername();
+
+    if (this.skinPreview) {
+      this.skinPreview.renderer.dispose();
+      this.skinPreview = null;
+    }
 
     const noMonstersToggle = document.getElementById('no-monsters-toggle');
     this.noMonstersMode = noMonstersToggle ? noMonstersToggle.checked : false;
@@ -1010,6 +1209,10 @@ export class Game {
       data.players[data.id]?.position.y || 2,
       data.players[data.id]?.position.z || 0
     ));
+
+    if (data.players[data.id] && data.players[data.id].rotation) {
+      this.player.setRotation(data.players[data.id].rotation.y, data.players[data.id].rotation.x);
+    }
 
     this.world.setJumpZones(data.jumpZones);
     this.weaponSystem.setWeaponsData(data.weapons);
@@ -4306,9 +4509,17 @@ export class Game {
 
   onPlayerRespawn(data) {
     if (data.playerId === this.player.id) {
+      if (data.team && data.team !== this.player.team) {
+        this.player.team = data.team;
+        this.hud.showNotification(`Team changed to ${data.team.toUpperCase()}`, 'info');
+      }
+
       this.player.isAlive = true;
       this.player.health = data.health;
       this.player.position.set(data.position.x, data.position.y, data.position.z);
+      if (data.rotation) {
+        this.player.setRotation(data.rotation.y, data.rotation.x);
+      }
       this.spectatingKillerId = null;
       this.spectatingKillerName = null;
       this.hud.hideDeathScreen();

@@ -172,10 +172,10 @@ export const MAPS = {
   },
   arena_3: {
     SPAWN_POINTS: [
-      { x: 130, y: 6, z: 0 },
-      { x: -130, y: 6, z: 0 },
-      { x: 120, y: 6, z: 20 },
-      { x: -120, y: 6, z: -20 }
+      { x: 130, y: 6, z: 0, team: 'red', rotY: -Math.PI / 2 },
+      { x: -130, y: 6, z: 0, team: 'blue', rotY: Math.PI / 2 },
+      { x: 120, y: 6, z: 20, team: 'red', rotY: -Math.PI / 2 },
+      { x: -120, y: 6, z: -20, team: 'blue', rotY: Math.PI / 2 }
     ],
     JUMP_ZONES: [
       { x: 60, y: 0.5, z: 30, radius: 3, force: 25 },
