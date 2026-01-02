@@ -386,7 +386,7 @@ function spawnMonsters() {
 
 function updateMonsters() {
   const players = gameState.getPlayers();
-  const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position));
+  const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position) && !p.noMonsters);
   
   monsters.forEach(monster => {
     if (monster.health <= 0) return;
@@ -496,7 +496,14 @@ function respawnMonster(monster) {
   monster.position.x = monster.patrolCenter.x;
   monster.position.z = monster.patrolCenter.z;
   monster.state = 'patrol';
-  io.emit('monsterRespawn', { id: monster.id, position: monster.position, health: monster.health });
+  
+  const allPlayers = gameState.getPlayers();
+  io.sockets.sockets.forEach((socket) => {
+    const player = allPlayers[socket.id];
+    if (!player || !player.noMonsters) {
+      socket.emit('monsterRespawn', { id: monster.id, position: monster.position, health: monster.health });
+    }
+  });
 }
 
 function checkAndApplyLevelUp(player, socket) {
@@ -873,7 +880,7 @@ function updateBoss() {
   
   const now = Date.now();
   const players = gameState.getPlayers();
-  const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position));
+  const playerList = Object.values(players).filter(p => p.isAlive && !isInShopZone(p.position) && !p.noMonsters);
   
   if (!worldBoss.attackPattern) worldBoss.attackPattern = 0;
   if (!worldBoss.lastRangedAttack) worldBoss.lastRangedAttack = now;
@@ -1009,7 +1016,7 @@ function updateBoss() {
 }
 
 function bossFireballTargeted(target) {
-  if (!worldBoss || !target) return;
+  if (!worldBoss || !target || target.noMonsters) return;
   
   const origin = { x: worldBoss.position.x, y: worldBoss.position.y + 3, z: worldBoss.position.z };
   const dest = { x: target.position.x, y: target.position.y + 1, z: target.position.z };
@@ -1046,7 +1053,7 @@ function bossFireballSpread(count) {
   }
   
   setTimeout(() => {
-    const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
+    const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive && !p.noMonsters);
     players.forEach(player => {
       const dx = player.position.x - worldBoss.position.x;
       const dz = player.position.z - worldBoss.position.z;
@@ -1060,7 +1067,7 @@ function bossFireballSpread(count) {
 }
 
 function bossFireballBarrage(target, count) {
-  if (!worldBoss || !target) return;
+  if (!worldBoss || !target || target.noMonsters) return;
   
   const origin = { x: worldBoss.position.x, y: worldBoss.position.y + 3, z: worldBoss.position.z };
   
@@ -1114,7 +1121,7 @@ function bossFireballSpiral(count) {
   
   setTimeout(() => {
     if (!worldBoss) return;
-    const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive);
+    const players = Object.values(gameState.getPlayers()).filter(p => p.isAlive && !p.noMonsters);
     players.forEach(player => {
       const dx = player.position.x - worldBoss.position.x;
       const dz = player.position.z - worldBoss.position.z;
@@ -1128,7 +1135,7 @@ function bossFireballSpiral(count) {
 }
 
 function applyFireballDamage(player, damage) {
-  if (!player || !player.isAlive || isInShopZone(player.position)) return;
+  if (!player || !player.isAlive || isInShopZone(player.position) || player.noMonsters) return;
   
   player.health -= damage;
   
@@ -1161,7 +1168,8 @@ let colorCounter = 0;
 
 io.on('connection', (socket) => {
   const playerName = socket.handshake.query.name || `Player${Math.floor(Math.random() * 1000)}`;
-  console.log(`Player connected: ${playerName} (${socket.id})`);
+  const noMonsters = socket.handshake.query.noMonsters === 'true';
+  console.log(`Player connected: ${playerName} (${socket.id})${noMonsters ? ' [No Monsters Mode]' : ''}`);
   
   const initialSpawn = { x: (Math.random() - 0.5) * 10, y: 3.5, z: -120 + (Math.random() - 0.5) * 10 };
   const colorIndex = colorCounter++;
@@ -1187,6 +1195,7 @@ io.on('connection', (socket) => {
     coins: 0,
     killStreak: 0,
     lastKillTime: 0,
+    noMonsters: noMonsters,
     inventory: [
       { type: 'pistol', rarity: 'common' },
       { type: 'smg', rarity: 'common' },
@@ -1210,10 +1219,11 @@ io.on('connection', (socket) => {
     shopItems: SHOP_ITEMS,
     teleporters: TELEPORTERS,
     scoreboard: getScoreboard(),
-    monsters: Object.fromEntries(monsters),
-    worldBoss: worldBoss,
-    bossTimer: bossSpawnTimer,
-    healthPickups: Object.fromEntries(healthPickups)
+    monsters: noMonsters ? {} : Object.fromEntries(monsters),
+    worldBoss: noMonsters ? null : worldBoss,
+    bossTimer: noMonsters ? null : bossSpawnTimer,
+    healthPickups: Object.fromEntries(healthPickups),
+    noMonsters: noMonsters
   });
   
   socket.broadcast.emit('playerJoined', player);
@@ -1817,14 +1827,23 @@ function respawnPlayer(player) {
 }
 
 setInterval(() => {
-  io.emit('gameState', {
-    players: gameState.getPlayers(),
-    monsters: Object.fromEntries(monsters),
-    worldBoss: worldBoss,
-    bossTimer: worldBoss ? null : bossSpawnTimer,
-    airdrop: activeAirdrop,
-    airdropTimer: activeAirdrop ? null : airdropTimer,
-    timestamp: Date.now()
+  const allPlayers = gameState.getPlayers();
+  const monstersData = Object.fromEntries(monsters);
+  const timestamp = Date.now();
+  
+  io.sockets.sockets.forEach((socket) => {
+    const player = allPlayers[socket.id];
+    const hideMonsters = player && player.noMonsters;
+    
+    socket.emit('gameState', {
+      players: allPlayers,
+      monsters: hideMonsters ? {} : monstersData,
+      worldBoss: hideMonsters ? null : worldBoss,
+      bossTimer: hideMonsters ? null : (worldBoss ? null : bossSpawnTimer),
+      airdrop: activeAirdrop,
+      airdropTimer: activeAirdrop ? null : airdropTimer,
+      timestamp: timestamp
+    });
   });
 }, 1000 / TICK_RATE);
 

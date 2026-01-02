@@ -138,7 +138,9 @@ export class WeaponSystem {
       smg: 0,
       sniper: 0,
       shotgun: 0,
-      rocket: 0
+      rocket: 0,
+      raygun: 0,
+      katana: 0
     };
 
     this.isCastingSpell = false;

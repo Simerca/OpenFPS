@@ -7,7 +7,7 @@ export class Network {
     this.connected = false;
   }
 
-  connect(playerName) {
+  connect(playerName, noMonsters = false) {
     return new Promise((resolve, reject) => {
       const serverUrl = window.location.hostname === 'localhost' 
         ? 'http://localhost:3001' 
@@ -15,7 +15,7 @@ export class Network {
       
       this.socket = io(serverUrl, {
         transports: ['websocket'],
-        query: { name: playerName }
+        query: { name: playerName, noMonsters: noMonsters ? 'true' : 'false' }
       });
 
       this.socket.on('connect', () => {

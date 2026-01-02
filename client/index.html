@@ -637,6 +637,69 @@
       color: #556;
     }
     
+    #game-options {
+      margin: 20px 0;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+    }
+    
+    .option-toggle {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    
+    .option-toggle input {
+      display: none;
+    }
+    
+    .toggle-slider {
+      width: 50px;
+      height: 26px;
+      background: #223;
+      border: 1px solid #445;
+      border-radius: 13px;
+      position: relative;
+      transition: all 0.3s ease;
+    }
+    
+    .toggle-slider::before {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: #667;
+      border-radius: 50%;
+      top: 2px;
+      left: 3px;
+      transition: all 0.3s ease;
+    }
+    
+    .option-toggle input:checked + .toggle-slider {
+      background: #00ffcc22;
+      border-color: #00ffcc;
+    }
+    
+    .option-toggle input:checked + .toggle-slider::before {
+      transform: translateX(24px);
+      background: #00ffcc;
+      box-shadow: 0 0 10px #00ffcc88;
+    }
+    
+    .toggle-label {
+      color: #889;
+      font-size: 14px;
+      font-family: 'Rajdhani', sans-serif;
+      letter-spacing: 1px;
+    }
+    
+    .option-toggle input:checked ~ .toggle-label {
+      color: #00ffcc;
+    }
+    
     #start-btn {
       font-family: 'Orbitron', sans-serif;
       font-size: 16px;
@@ -1558,6 +1621,13 @@
       <p>Browser-based multiplayer combat</p>
       <div id="username-input">
         <input type="text" id="username" placeholder="Enter your name" maxlength="16" autocomplete="off">
+      </div>
+      <div id="game-options">
+        <label class="option-toggle">
+          <input type="checkbox" id="no-monsters-toggle">
+          <span class="toggle-slider"></span>
+          <span class="toggle-label">Mode sans monstres</span>
+        </label>
       </div>
       <button id="start-btn">Enter Arena</button>
       <button id="fullscreen-btn">⛶ Fullscreen</button>

@@ -572,6 +572,9 @@ export class Game {
 
   async startGame() {
     this.playerName = this.getUsername();
+    
+    const noMonstersToggle = document.getElementById('no-monsters-toggle');
+    this.noMonstersMode = noMonstersToggle ? noMonstersToggle.checked : false;
 
     document.getElementById('start-screen').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
@@ -582,7 +585,7 @@ export class Game {
     this.initSpatialAudio();
 
     this.network = new Network(this);
-    await this.network.connect(this.playerName);
+    await this.network.connect(this.playerName, this.noMonstersMode);
 
     this.player = new Player(this.camera, this.scene, this.world);
     this.weaponSystem = new WeaponSystem(this.scene, this.camera, this.network);
@@ -1257,11 +1260,15 @@ export class Game {
       this.playMonsterDeathAnimation(monster);
     }
     
-    // Random kill voice line when we killed the monster (20% chance)
-    if (data.killerId === this.player?.id && Math.random() < 0.2) {
-      const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
-      voice.currentTime = 0;
-      voice.play().catch(() => {});
+    if (data.killerId === this.player?.id) {
+      this.weaponSystem?.addKill();
+      
+      // Random kill voice line (20% chance)
+      if (Math.random() < 0.2) {
+        const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
+        voice.currentTime = 0;
+        voice.play().catch(() => {});
+      }
     }
   }
 
@@ -2318,11 +2325,15 @@ export class Game {
     this.hud.showBossAlert(`BOSS DEFEATED BY ${data.killerName}!`);
     this.stopBossMusic();
     
-    // Kill voice line for boss kill (50% chance - it's a boss after all!)
-    if (data.killerId === this.player?.id && Math.random() < 0.5) {
-      const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
-      voice.currentTime = 0;
-      voice.play().catch(() => {});
+    if (data.killerId === this.player?.id) {
+      this.weaponSystem?.addKill();
+      
+      // Kill voice line for boss kill (50% chance - it's a boss after all!)
+      if (Math.random() < 0.5) {
+        const voice = this.killVoices[Math.floor(Math.random() * this.killVoices.length)];
+        voice.currentTime = 0;
+        voice.play().catch(() => {});
+      }
     }
   }
 
