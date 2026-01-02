@@ -338,10 +338,14 @@ export class World {
     // These paths match the server's PAYLOAD_PATHS for arena_3
     const paths = {
       red: [
-        [120, 5.5, 0], [80, 4.5, 10], [40, 4.5, 0], [0, 8.5, 0]
+        [170, 5.5, 0], [150, 4.5, 15], [130, 3.5, 30], [110, 3.5, 35],
+        [90, 4.5, 25], [70, 5.5, 10], [50, 6.5, -10], [30, 7.5, -20],
+        [10, 8.5, -10], [0, 9.5, 0]
       ],
       blue: [
-        [-120, 5.5, 0], [-80, 4.5, -10], [-40, 4.5, 0], [0, 8.5, 0]
+        [-170, 5.5, 0], [-150, 4.5, -15], [-130, 3.5, -30], [-110, 3.5, -35],
+        [-90, 4.5, -25], [-70, 5.5, -10], [-50, 6.5, 10], [-30, 7.5, 20],
+        [-10, 8.5, 10], [0, 9.5, 0]
       ]
     };
 
@@ -392,7 +396,7 @@ export class World {
       roughness: 0.5
     });
     const redPayload = new THREE.Mesh(payloadGeom, redMat);
-    redPayload.position.set(120, 7, 0);
+    redPayload.position.set(170, 7, 0);
     this.scene.add(redPayload);
     this.meshes.push(redPayload);
     this.payloads.red = redPayload;
@@ -406,7 +410,7 @@ export class World {
       roughness: 0.5
     });
     const bluePayload = new THREE.Mesh(payloadGeom, blueMat);
-    bluePayload.position.set(-120, 7, 0);
+    bluePayload.position.set(-170, 7, 0);
     this.scene.add(bluePayload);
     this.meshes.push(bluePayload);
     this.payloads.blue = bluePayload;

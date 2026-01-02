@@ -402,99 +402,107 @@
       margin-top: 8px;
     }
 
-    #spell-cooldown {
+    #abilities-container {
       position: fixed;
-      bottom: 40px;
-      left: 340px;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
       display: flex;
-      align-items: center;
-      gap: 10px;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 8px 15px;
-      border-radius: 8px;
-      border: 1px solid #4488ff44;
+      gap: 15px;
+      z-index: 100;
     }
 
-    .spell-icon {
-      width: 40px;
-      height: 40px;
-      background: linear-gradient(135deg, #4488ff 0%, #2255aa 100%);
-      border-radius: 8px;
+    #spell-cooldown,
+    #dash-cooldown {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 18px;
-      font-weight: bold;
-      color: #fff;
-      box-shadow: 0 0 15px #4488ff88;
+      gap: 6px;
+      background: rgba(0, 10, 20, 0.85);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #00ffcc33;
+      min-width: 70px;
     }
 
-    .spell-icon.on-cooldown {
-      background: linear-gradient(135deg, #334455 0%, #223344 100%);
-      box-shadow: none;
-      color: #667;
-    }
-
-    .spell-bar {
-      width: 80px;
-      height: 8px;
-      background: #223;
-      border-radius: 4px;
-      overflow: hidden;
-    }
-
-    .spell-fill {
-      height: 100%;
-      width: 100%;
-      background: linear-gradient(90deg, #4488ff 0%, #88aaff 100%);
-      transition: width 0.1s;
+    #spell-cooldown {
+      border-color: #ff664433;
     }
 
     #dash-cooldown {
-      position: fixed;
-      bottom: 40px;
-      left: 460px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(0, 0, 0, 0.6);
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: 1px solid #88ccff44;
+      border-color: #00ffcc33;
     }
 
-    .dash-icon {
-      width: 32px;
-      height: 32px;
-      background: linear-gradient(135deg, #88ccff 0%, #4488cc 100%);
-      border-radius: 6px;
+    .ability-key {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      color: #556;
+      letter-spacing: 1px;
+    }
+
+    .ability-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
-      box-shadow: 0 0 12px #88ccff88;
+      font-size: 20px;
+      transition: all 0.2s ease;
     }
 
-    .dash-icon.on-cooldown {
-      background: linear-gradient(135deg, #334455 0%, #223344 100%);
+    .ability-icon.spell {
+      background: linear-gradient(135deg, #ff6644 0%, #cc3322 100%);
+      box-shadow: 0 0 15px #ff664488;
+    }
+
+    .ability-icon.dash {
+      background: linear-gradient(135deg, #00ffcc 0%, #00aa88 100%);
+      box-shadow: 0 0 15px #00ffcc88;
+    }
+
+    .ability-icon.on-cooldown {
+      background: linear-gradient(135deg, #334 0%, #223 100%);
       box-shadow: none;
-      opacity: 0.5;
+      opacity: 0.6;
     }
 
-    .dash-bar {
-      width: 50px;
-      height: 6px;
-      background: #223;
-      border-radius: 3px;
+    .ability-bar {
+      width: 60px;
+      height: 4px;
+      background: #1a1a2e;
+      border-radius: 2px;
       overflow: hidden;
     }
 
-    .dash-fill {
+    .ability-fill {
       height: 100%;
       width: 100%;
-      background: linear-gradient(90deg, #88ccff 0%, #aaddff 100%);
-      transition: width 0.05s;
+      transition: width 0.1s ease;
+    }
+
+    .ability-fill.spell-fill {
+      background: linear-gradient(90deg, #ff6644 0%, #ffaa66 100%);
+    }
+
+    .ability-fill.dash-fill {
+      background: linear-gradient(90deg, #00ffcc 0%, #66ffdd 100%);
+    }
+
+    .ability-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      color: #00ffcc;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    #spell-cooldown .ability-text {
+      color: #ff6644;
+    }
+
+    .ability-text.cooldown {
+      color: #556;
     }
 
     .spell-text {
@@ -2272,10 +2280,22 @@
         </div>
       </div>
 
-      <div id="dash-cooldown">
-        <div class="dash-icon">⚡</div>
-        <div class="dash-bar">
-          <div class="dash-fill" style="width: 100%"></div>
+      <div id="abilities-container">
+        <div id="spell-cooldown">
+          <div class="ability-key">F</div>
+          <div class="ability-icon spell">🔥</div>
+          <div class="ability-bar">
+            <div class="ability-fill spell-fill"></div>
+          </div>
+          <div class="ability-text">READY</div>
+        </div>
+        <div id="dash-cooldown">
+          <div class="ability-key">⇧</div>
+          <div class="ability-icon dash">⚡</div>
+          <div class="ability-bar">
+            <div class="ability-fill dash-fill"></div>
+          </div>
+          <div class="ability-text">READY</div>
         </div>
       </div>
 

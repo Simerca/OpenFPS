@@ -126,71 +126,66 @@ export const MAPS = {
         ground: { size: [250, 1, 250], color: 0x1a1a2e },
         platforms: [
             // Central Hub
-            { pos: [0, 15, 0], size: [25, 1, 25] },
-            { pos: [0, 25, 0], size: [15, 1, 15] },
+            { pos: [0, 10, 0], size: [25, 1, 25] },
+            { pos: [0, 16, 0], size: [15, 1, 15] },
             // Peripheral High Grounds
-            { pos: [60, 12, 60], size: [20, 1, 20] },
-            { pos: [-60, 12, 60], size: [20, 1, 20] },
-            { pos: [60, 12, -60], size: [20, 1, 20] },
-            { pos: [-60, 12, -60], size: [20, 1, 20] },
+            { pos: [60, 8, 60], size: [20, 1, 20] },
+            { pos: [-60, 8, 60], size: [20, 1, 20] },
+            { pos: [60, 8, -60], size: [20, 1, 20] },
+            { pos: [-60, 8, -60], size: [20, 1, 20] },
             // Sniping Perches
-            { pos: [110, 20, 110], size: [10, 1, 10] },
-            { pos: [-110, 20, 110], size: [10, 1, 10] },
-            { pos: [110, 20, -110], size: [10, 1, 10] },
-            { pos: [-110, 20, -110], size: [10, 1, 10] },
+            { pos: [110, 12, 110], size: [10, 1, 10] },
+            { pos: [-110, 12, 110], size: [10, 1, 10] },
+            { pos: [110, 12, -110], size: [10, 1, 10] },
+            { pos: [-110, 12, -110], size: [10, 1, 10] },
             // Intermediate steps
-            { pos: [30, 8, 30], size: [10, 1, 10] },
-            { pos: [-30, 8, 30], size: [10, 1, 10] },
-            { pos: [30, 8, -30], size: [10, 1, 10] },
-            { pos: [-30, 8, -30], size: [10, 1, 10] },
+            { pos: [30, 4, 30], size: [10, 1, 10] },
+            { pos: [-30, 4, 30], size: [10, 1, 10] },
+            { pos: [30, 4, -30], size: [10, 1, 10] },
+            { pos: [-30, 4, -30], size: [10, 1, 10] },
         ],
         walls: [
             // Outer Perimeter
-            { pos: [125, 10, 0], size: [4, 20, 250] },
-            { pos: [-125, 10, 0], size: [4, 20, 250] },
-            { pos: [0, 10, 125], size: [250, 20, 4] },
-            { pos: [0, 10, -125], size: [250, 20, 4] },
+            { pos: [125, 6, 0], size: [4, 12, 250] },
+            { pos: [-125, 6, 0], size: [4, 12, 250] },
+            { pos: [0, 6, 125], size: [250, 12, 4] },
+            { pos: [0, 6, -125], size: [250, 12, 4] },
             // Inner Dividers - Sector A
-            { pos: [45, 3, 0], size: [2, 6, 40] },
-            { pos: [0, 3, 45], size: [40, 6, 2] },
+            { pos: [45, 2, 0], size: [2, 4, 40] },
+            { pos: [0, 2, 45], size: [40, 4, 2] },
             // Inner Dividers - Sector B
-            { pos: [-45, 3, 0], size: [2, 6, 40] },
-            { pos: [0, 3, -45], size: [40, 6, 2] },
+            { pos: [-45, 2, 0], size: [2, 4, 40] },
+            { pos: [0, 2, -45], size: [40, 4, 2] },
         ],
         towers: [
-            { pos: [0, 20, 0], size: [8, 40, 8] }, // Central Obelisk
-            { pos: [90, 15, 90], size: [12, 30, 12] },
-            { pos: [-90, 15, 90], size: [12, 30, 12] },
-            { pos: [90, 15, -90], size: [12, 30, 12] },
-            { pos: [-90, 15, -90], size: [12, 30, 12] },
+            { pos: [0, 10, 0], size: [8, 20, 8] }, // Central Obelisk
+            { pos: [90, 8, 90], size: [12, 16, 12] },
+            { pos: [-90, 8, 90], size: [12, 16, 12] },
+            { pos: [90, 8, -90], size: [12, 16, 12] },
+            { pos: [-90, 8, -90], size: [12, 16, 12] },
             // Gate Towers
-            { pos: [0, 15, 110], size: [15, 30, 10] },
-            { pos: [0, 15, -110], size: [15, 30, 10] },
+            { pos: [0, 8, 110], size: [15, 16, 10] },
+            { pos: [0, 8, -110], size: [15, 16, 10] },
         ],
-        ramps: [
-            { pos: [18, 4, 18], rot: [0.4, 0, -0.4], size: [12, 0.5, 6] },
-            { pos: [-18, 4, 18], rot: [0.4, 0, 0.4], size: [12, 0.5, 6] },
-            { pos: [18, 4, -18], rot: [-0.4, 0, -0.4], size: [12, 0.5, 6] },
-            { pos: [-18, 4, -18], rot: [-0.4, 0, 0.4], size: [12, 0.5, 6] },
-        ],
+        ramps: [], // Removed slanted ramps
         wallrides: [
             // Spire spiral
-            { pos: [10, 15, 10], size: [1, 30, 12], stripe: true },
-            { pos: [-10, 15, -10], size: [1, 30, 12], stripe: true },
+            { pos: [10, 10, 10], size: [1, 20, 12], stripe: true },
+            { pos: [-10, 10, -10], size: [1, 20, 12], stripe: true },
             // Perimeter challenge
-            { pos: [115, 10, 60], size: [2, 20, 80], multiStripe: true },
-            { pos: [-115, 10, -60], size: [2, 20, 80], multiStripe: true },
+            { pos: [115, 6, 60], size: [2, 12, 80], multiStripe: true },
+            { pos: [-115, 6, -60], size: [2, 12, 80], multiStripe: true },
         ],
         wallridePlatforms: [
-            { pos: [0, 41, 0], size: [15, 1, 15] }, // Spire Crown
-            { pos: [110, 21, 100], size: [12, 1, 10] },
-            { pos: [-110, 21, -100], size: [12, 1, 10] },
+            { pos: [0, 21, 0], size: [15, 1, 15] }, // Spire Crown
+            { pos: [110, 14, 100], size: [12, 1, 10] },
+            { pos: [-110, 14, -100], size: [12, 1, 10] },
         ],
         pillars: [
-            { pos: [80, 15, 0], size: [5, 30, 5], top: true, rings: 5 },
-            { pos: [-80, 15, 0], size: [5, 30, 5], top: true, rings: 5 },
-            { pos: [0, 15, 80], size: [5, 30, 5], top: true, rings: 5 },
-            { pos: [0, 15, -80], size: [5, 30, 5], top: true, rings: 5 },
+            { pos: [80, 8, 0], size: [5, 16, 5], top: true, rings: 3 },
+            { pos: [-80, 8, 0], size: [5, 16, 5], top: true, rings: 3 },
+            { pos: [0, 8, 80], size: [5, 16, 5], top: true, rings: 3 },
+            { pos: [0, 8, -80], size: [5, 16, 5], top: true, rings: 3 },
         ],
         decorations: {
             positions: [
@@ -210,56 +205,141 @@ export const MAPS = {
     arena_3: {
         name: "Nexus-Crossing",
         mode: "payload",
-        ground: { size: [300, 1, 150], color: 0x24243e },
+        ground: { size: [420, 1, 200], color: 0x1a1a2e },
         platforms: [
-            { pos: [120, 5, 0], size: [30, 1, 40] },
-            { pos: [-120, 5, 0], size: [30, 1, 40] },
-            { pos: [0, 8, 0], size: [40, 1, 20] },
-            { pos: [60, 12, 30], size: [15, 1, 15] },
-            { pos: [-60, 12, 30], size: [15, 1, 15] },
-            { pos: [60, 12, -30], size: [15, 1, 15] },
-            { pos: [-60, 12, -30], size: [15, 1, 15] },
+            // Red spawn area
+            { pos: [180, 5, 0], size: [40, 1, 60] },
+            { pos: [160, 8, 40], size: [20, 1, 20] },
+            { pos: [160, 8, -40], size: [20, 1, 20] },
+            // Blue spawn area
+            { pos: [-180, 5, 0], size: [40, 1, 60] },
+            { pos: [-160, 8, 40], size: [20, 1, 20] },
+            { pos: [-160, 8, -40], size: [20, 1, 20] },
+            // Mid platforms along payload path
+            { pos: [130, 4, 30], size: [25, 1, 20] },
+            { pos: [-130, 4, -30], size: [25, 1, 20] },
+            { pos: [90, 6, 25], size: [20, 1, 15] },
+            { pos: [-90, 6, -25], size: [20, 1, 15] },
+            { pos: [50, 8, -10], size: [20, 1, 20] },
+            { pos: [-50, 8, 10], size: [20, 1, 20] },
+            // Center control point
+            { pos: [0, 10, 0], size: [30, 1, 30] },
+            { pos: [0, 14, 0], size: [15, 1, 15] },
+            // High ground flanks
+            { pos: [100, 12, -50], size: [18, 1, 15] },
+            { pos: [-100, 12, 50], size: [18, 1, 15] },
+            { pos: [60, 10, 50], size: [15, 1, 12] },
+            { pos: [-60, 10, -50], size: [15, 1, 12] },
+            // Sniper perches
+            { pos: [140, 15, 60], size: [12, 1, 10] },
+            { pos: [-140, 15, -60], size: [12, 1, 10] },
+            { pos: [0, 18, 60], size: [15, 1, 10] },
+            { pos: [0, 18, -60], size: [15, 1, 10] },
         ],
         walls: [
-            { pos: [150, 10, 0], size: [2, 20, 150] },
-            { pos: [-150, 10, 0], size: [2, 20, 150] },
-            { pos: [0, 10, 75], size: [300, 20, 2] },
-            { pos: [0, 10, -75], size: [300, 20, 2] },
-            { pos: [80, 5, 20], size: [60, 10, 2] },
-            { pos: [-80, 5, 20], size: [60, 10, 2] },
-            { pos: [80, 5, -20], size: [60, 10, 2] },
-            { pos: [-80, 5, -20], size: [60, 10, 2] },
+            // Outer boundaries
+            { pos: [210, 12, 0], size: [2, 24, 200] },
+            { pos: [-210, 12, 0], size: [2, 24, 200] },
+            { pos: [0, 12, 100], size: [420, 24, 2] },
+            { pos: [0, 12, -100], size: [420, 24, 2] },
+            // Cover walls along path - Red side
+            { pos: [150, 4, 20], size: [2, 8, 25] },
+            { pos: [150, 4, -20], size: [2, 8, 25] },
+            { pos: [110, 5, 40], size: [30, 10, 2] },
+            { pos: [110, 5, -10], size: [20, 10, 2] },
+            // Cover walls along path - Blue side
+            { pos: [-150, 4, -20], size: [2, 8, 25] },
+            { pos: [-150, 4, 20], size: [2, 8, 25] },
+            { pos: [-110, 5, -40], size: [30, 10, 2] },
+            { pos: [-110, 5, 10], size: [20, 10, 2] },
+            // Mid barriers
+            { pos: [70, 4, 0], size: [2, 8, 30] },
+            { pos: [-70, 4, 0], size: [2, 8, 30] },
+            { pos: [30, 6, 25], size: [25, 12, 2] },
+            { pos: [-30, 6, -25], size: [25, 12, 2] },
+            // Center cover
+            { pos: [15, 6, 15], size: [2, 12, 15] },
+            { pos: [-15, 6, -15], size: [2, 12, 15] },
         ],
         towers: [
-            { pos: [40, 15, 40], size: [8, 30, 8] },
-            { pos: [-40, 15, 40], size: [8, 30, 8] },
-            { pos: [40, 15, -40], size: [8, 30, 8] },
-            { pos: [-40, 15, -40], size: [8, 30, 8] },
+            // Corner towers
+            { pos: [180, 15, 80], size: [10, 30, 10] },
+            { pos: [-180, 15, -80], size: [10, 30, 10] },
+            { pos: [180, 15, -80], size: [10, 30, 10] },
+            { pos: [-180, 15, 80], size: [10, 30, 10] },
+            // Mid towers
+            { pos: [100, 12, 60], size: [8, 24, 8] },
+            { pos: [-100, 12, -60], size: [8, 24, 8] },
+            { pos: [50, 10, 45], size: [6, 20, 6] },
+            { pos: [-50, 10, -45], size: [6, 20, 6] },
+            // Center obelisks
+            { pos: [25, 8, 0], size: [5, 16, 5] },
+            { pos: [-25, 8, 0], size: [5, 16, 5] },
         ],
         ramps: [
-            { pos: [30, 4, 0], rot: [0.26, 0, 0], size: [20, 0.5, 10] },
-            { pos: [-30, 4, 0], rot: [0.26, 0, 0], size: [20, 0.5, 10] },
+            // Red side access
+            { pos: [165, 4, 0], rot: [0, 0, -0.25], size: [15, 0.5, 12] },
+            { pos: [145, 6, 50], rot: [0.3, 0, 0], size: [12, 0.5, 10] },
+            // Blue side access
+            { pos: [-165, 4, 0], rot: [0, 0, 0.25], size: [15, 0.5, 12] },
+            { pos: [-145, 6, -50], rot: [-0.3, 0, 0], size: [12, 0.5, 10] },
+            // Mid access ramps
+            { pos: [75, 5, 30], rot: [0.25, 0.5, 0], size: [10, 0.5, 8] },
+            { pos: [-75, 5, -30], rot: [-0.25, -0.5, 0], size: [10, 0.5, 8] },
+            // Center ramps
+            { pos: [12, 5, 0], rot: [0, 0, -0.35], size: [10, 0.5, 8] },
+            { pos: [-12, 5, 0], rot: [0, 0, 0.35], size: [10, 0.5, 8] },
+            { pos: [0, 12, 12], rot: [0.4, 0, 0], size: [8, 0.5, 8] },
+            { pos: [0, 12, -12], rot: [-0.4, 0, 0], size: [8, 0.5, 8] },
         ],
         wallrides: [
-            { pos: [0, 15, 50], size: [100, 20, 1], stripe: true },
-            { pos: [0, 15, -50], size: [100, 20, 1], stripe: true },
+            // Long flanking walls
+            { pos: [120, 10, 70], size: [80, 20, 2], stripe: true },
+            { pos: [-120, 10, -70], size: [80, 20, 2], stripe: true },
+            // Mid corridor walls
+            { pos: [60, 8, 30], size: [2, 16, 40], multiStripe: true },
+            { pos: [-60, 8, -30], size: [2, 16, 40], multiStripe: true },
+            // Center arena walls
+            { pos: [0, 12, 40], size: [50, 24, 2], stripe: true },
+            { pos: [0, 12, -40], size: [50, 24, 2], stripe: true },
+            // Spawn connectors
+            { pos: [170, 8, 55], size: [2, 16, 30], arrow: true },
+            { pos: [-170, 8, -55], size: [2, 16, 30], arrow: true },
         ],
         wallridePlatforms: [
-            { pos: [40, 25, 40], size: [10, 1, 10] },
-            { pos: [-40, 25, 40], size: [10, 1, 10] },
+            { pos: [120, 18, 70], size: [15, 1, 8] },
+            { pos: [-120, 18, -70], size: [15, 1, 8] },
+            { pos: [60, 14, 50], size: [10, 1, 8] },
+            { pos: [-60, 14, -50], size: [10, 1, 8] },
+            { pos: [0, 22, 40], size: [12, 1, 6] },
+            { pos: [0, 22, -40], size: [12, 1, 6] },
         ],
         pillars: [
-            { pos: [100, 10, 50], size: [4, 20, 4], top: true },
-            { pos: [-100, 10, 50], size: [4, 20, 4], top: true },
+            { pos: [130, 8, 0], size: [4, 16, 4], top: true, rings: 2 },
+            { pos: [-130, 8, 0], size: [4, 16, 4], top: true, rings: 2 },
+            { pos: [80, 10, 45], size: [3, 20, 3], top: true, rings: 3 },
+            { pos: [-80, 10, -45], size: [3, 20, 3], top: true, rings: 3 },
+            { pos: [40, 8, 30], size: [3, 16, 3], top: true },
+            { pos: [-40, 8, -30], size: [3, 16, 3], top: true },
         ],
         decorations: {
             positions: [
-                [10, 0.25, 10], [-10, 0.25, 10], [140, 0.25, 0], [-140, 0.25, 0]
+                [170, 0.25, 30], [-170, 0.25, -30],
+                [130, 0.25, 50], [-130, 0.25, -50],
+                [90, 0.25, 40], [-90, 0.25, -40],
+                [50, 0.25, 30], [-50, 0.25, -30],
+                [20, 0.25, 20], [-20, 0.25, -20],
+                [100, 0.25, -30], [-100, 0.25, 30],
+                [60, 0.25, -45], [-60, 0.25, 45],
             ],
             lights: [
-                { pos: [0, 40, 0], color: 0xffffff, intensity: 50, distance: 300 },
-                { pos: [120, 20, 0], color: 0xff3333, intensity: 30, distance: 150 },
-                { pos: [-120, 20, 0], color: 0x3333ff, intensity: 30, distance: 150 },
+                { pos: [0, 50, 0], color: 0xffffff, intensity: 60, distance: 400 },
+                { pos: [180, 25, 0], color: 0xff3333, intensity: 40, distance: 180 },
+                { pos: [-180, 25, 0], color: 0x3366ff, intensity: 40, distance: 180 },
+                { pos: [100, 20, 50], color: 0xff6644, intensity: 25, distance: 100 },
+                { pos: [-100, 20, -50], color: 0x4466ff, intensity: 25, distance: 100 },
+                { pos: [0, 30, 60], color: 0x00ffcc, intensity: 30, distance: 120 },
+                { pos: [0, 30, -60], color: 0xff00cc, intensity: 30, distance: 120 },
             ]
         }
     }

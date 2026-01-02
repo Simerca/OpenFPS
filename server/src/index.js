@@ -100,11 +100,6 @@ function startNewRound() {
       { type: 'katana', rarity: 'common' }
     ];
 
-    // Re-balance teams for Payload mode
-    if (currentMapId === 'arena_3') {
-      player.team = index % 2 === 0 ? 'red' : 'blue';
-    }
-
     respawnPlayer(player);
   });
 
@@ -122,9 +117,27 @@ function startNewRound() {
 function balanceAllTeams() {
   const players = gameState.getPlayers();
   const playerList = Object.values(players);
-  playerList.forEach((p, index) => {
-    p.team = index % 2 === 0 ? 'red' : 'blue';
-  });
+  
+  // Sort by current team to minimize changes, then redistribute
+  const redPlayers = playerList.filter(p => p.team === 'red');
+  const bluePlayers = playerList.filter(p => p.team === 'blue');
+  
+  // Only rebalance if difference is more than 1
+  const diff = Math.abs(redPlayers.length - bluePlayers.length);
+  if (diff <= 1) return;
+  
+  // Move players from larger team to smaller
+  if (redPlayers.length > bluePlayers.length) {
+    const toMove = Math.floor((redPlayers.length - bluePlayers.length) / 2);
+    for (let i = 0; i < toMove; i++) {
+      redPlayers[i].team = 'blue';
+    }
+  } else {
+    const toMove = Math.floor((bluePlayers.length - redPlayers.length) / 2);
+    for (let i = 0; i < toMove; i++) {
+      bluePlayers[i].team = 'red';
+    }
+  }
 }
 
 setInterval(updateRoundTimer, 1000);
@@ -2074,29 +2087,6 @@ function getScoreboard() {
     deaths: p.deaths,
     headshots: p.headshots
   })).sort((a, b) => b.kills - a.kills);
-}
-
-function respawnPlayer(player) {
-  let possibleSpawnPoints = currentMap.SPAWN_POINTS;
-  const teamSpawns = currentMap.SPAWN_POINTS.filter(sp => sp.team === player.team);
-  if (teamSpawns.length > 0) {
-    possibleSpawnPoints = teamSpawns;
-  }
-
-  const spawnPoint = possibleSpawnPoints[Math.floor(Math.random() * possibleSpawnPoints.length)];
-  player.position = { ...spawnPoint };
-  player.rotation.y = spawnPoint.rotY || 0;
-  player.health = player.maxHealth;
-  player.isAlive = true;
-  player.weapon = 'pistol';
-
-  io.emit('playerRespawn', {
-    playerId: player.id,
-    position: player.position,
-    rotation: player.rotation,
-    team: player.team,
-    health: player.health
-  });
 }
 
 setInterval(() => {

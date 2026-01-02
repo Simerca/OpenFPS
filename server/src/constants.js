@@ -172,37 +172,70 @@ export const MAPS = {
   },
   arena_3: {
     SPAWN_POINTS: [
-      { x: 130, y: 6, z: 0, team: 'red', rotY: -Math.PI / 2 },
-      { x: -130, y: 6, z: 0, team: 'blue', rotY: Math.PI / 2 },
-      { x: 120, y: 6, z: 20, team: 'red', rotY: -Math.PI / 2 },
-      { x: -120, y: 6, z: -20, team: 'blue', rotY: Math.PI / 2 }
+      { x: 180, y: 6, z: 0, team: 'red', rotY: -Math.PI / 2 },
+      { x: 180, y: 6, z: 25, team: 'red', rotY: -Math.PI / 2 },
+      { x: 180, y: 6, z: -25, team: 'red', rotY: -Math.PI / 2 },
+      { x: 170, y: 6, z: 40, team: 'red', rotY: -Math.PI / 2 },
+      { x: -180, y: 6, z: 0, team: 'blue', rotY: Math.PI / 2 },
+      { x: -180, y: 6, z: 25, team: 'blue', rotY: Math.PI / 2 },
+      { x: -180, y: 6, z: -25, team: 'blue', rotY: Math.PI / 2 },
+      { x: -170, y: 6, z: -40, team: 'blue', rotY: Math.PI / 2 }
     ],
     JUMP_ZONES: [
-      { x: 60, y: 0.5, z: 30, radius: 3, force: 25 },
-      { x: -60, y: 0.5, z: -30, radius: 3, force: 25 }
+      { x: 120, y: 0.5, z: 40, radius: 3, force: 25 },
+      { x: -120, y: 0.5, z: -40, radius: 3, force: 25 },
+      { x: 60, y: 0.5, z: -30, radius: 3, force: 28 },
+      { x: -60, y: 0.5, z: 30, radius: 3, force: 28 },
+      { x: 0, y: 0.5, z: 50, radius: 4, force: 30 },
+      { x: 0, y: 0.5, z: -50, radius: 4, force: 30 },
+      { x: 90, y: 0.5, z: 0, radius: 3, force: 22 },
+      { x: -90, y: 0.5, z: 0, radius: 3, force: 22 }
     ],
-    SHOP_ZONE: { x: 0, y: 8, z: 30, radius: 8 },
-    TELEPORTERS: [],
+    SHOP_ZONE: { x: 0, y: 8, z: 60, radius: 10 },
+    TELEPORTERS: [
+      { id: 'flank_red', x: 150, y: 0.5, z: 50, radius: 2, destX: 80, destY: 12, destZ: -40 },
+      { id: 'flank_blue', x: -150, y: 0.5, z: -50, radius: 2, destX: -80, destY: 12, destZ: 40 }
+    ],
     HEALTH_PICKUPS: [
-      { id: 'h1', x: 0, y: 9, z: 0, healAmount: 100, respawnTime: 30000 },
-      { id: 'h2', x: 60, y: 13, z: 30, healAmount: 50, respawnTime: 20000 },
-      { id: 'h3', x: -60, y: 13, z: -30, healAmount: 50, respawnTime: 20000 }
+      { id: 'h_center', x: 0, y: 9, z: 0, healAmount: 100, respawnTime: 30000 },
+      { id: 'h_red_1', x: 140, y: 6, z: 30, healAmount: 50, respawnTime: 15000 },
+      { id: 'h_red_2', x: 100, y: 8, z: -20, healAmount: 50, respawnTime: 15000 },
+      { id: 'h_blue_1', x: -140, y: 6, z: -30, healAmount: 50, respawnTime: 15000 },
+      { id: 'h_blue_2', x: -100, y: 8, z: 20, healAmount: 50, respawnTime: 15000 },
+      { id: 'h_mid_1', x: 50, y: 10, z: 40, healAmount: 75, respawnTime: 20000 },
+      { id: 'h_mid_2', x: -50, y: 10, z: -40, healAmount: 75, respawnTime: 20000 },
+      { id: 'h_sniper_1', x: 0, y: 15, z: 35, healAmount: 25, respawnTime: 12000 },
+      { id: 'h_sniper_2', x: 0, y: 15, z: -35, healAmount: 25, respawnTime: 12000 }
     ],
     MONSTER_SPAWNS: [
-      { x: 0, z: 50 }, { x: 0, z: -50 }
+      { x: 0, z: 70 }, { x: 0, z: -70 },
+      { x: 80, z: 50 }, { x: -80, z: -50 },
+      { x: 40, z: 60 }, { x: -40, z: -60 }
     ],
     PAYLOAD_PATHS: {
       red: [
-        { x: 120, y: 6, z: 0 },
-        { x: 80, y: 4, z: 10 },
-        { x: 40, y: 4, z: 0 },
-        { x: 0, y: 8, z: 0 }
+        { x: 170, y: 6, z: 0 },
+        { x: 150, y: 5, z: 15 },
+        { x: 130, y: 4, z: 30 },
+        { x: 110, y: 4, z: 35 },
+        { x: 90, y: 5, z: 25 },
+        { x: 70, y: 6, z: 10 },
+        { x: 50, y: 7, z: -10 },
+        { x: 30, y: 8, z: -20 },
+        { x: 10, y: 9, z: -10 },
+        { x: 0, y: 10, z: 0 }
       ],
       blue: [
-        { x: -120, y: 6, z: 0 },
-        { x: -80, y: 4, z: -10 },
-        { x: -40, y: 4, z: 0 },
-        { x: 0, y: 8, z: 0 }
+        { x: -170, y: 6, z: 0 },
+        { x: -150, y: 5, z: -15 },
+        { x: -130, y: 4, z: -30 },
+        { x: -110, y: 4, z: -35 },
+        { x: -90, y: 5, z: -25 },
+        { x: -70, y: 6, z: -10 },
+        { x: -50, y: 7, z: 10 },
+        { x: -30, y: 8, z: 20 },
+        { x: -10, y: 9, z: 10 },
+        { x: 0, y: 10, z: 0 }
       ]
     }
   }
