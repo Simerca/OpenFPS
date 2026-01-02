@@ -11,7 +11,7 @@ export const WEAPONS = {
     name: 'SMG',
     damage: 15,
     fireRate: 80,
-    range: 60,
+    range: 120,
     ammo: 30,
     reloadTime: 2000
   },
@@ -27,7 +27,7 @@ export const WEAPONS = {
     name: 'Shotgun',
     damage: 15,
     fireRate: 900,
-    range: 25,
+    range: 40,
     ammo: 6,
     reloadTime: 2500,
     pellets: 8,

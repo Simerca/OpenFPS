@@ -2062,32 +2062,44 @@ export class WeaponSystem {
     const spread = weapon?.spread || 0;
 
     const origin = this.camera.position.clone();
+    this.raycaster.camera = this.camera;
+    this.raycaster.far = weapon?.range || 500; // Use weapon range
 
     const remotePlayers = this.network.game.getRemotePlayers();
     const playerMeshes = Array.from(remotePlayers.values());
 
+    // Collect all player mesh targets with their IDs
     const hitTargets = [];
     playerMeshes.forEach(mesh => {
+      if (!mesh || !mesh.visible) return;
+      hitTargets.push(mesh);
       mesh.traverse(child => {
         if (child.isMesh) {
+          child.userData.parentPlayerId = mesh.userData?.id;
           hitTargets.push(child);
         }
       });
     });
 
+    // Collect all monster mesh targets
     const monsterMeshes = Array.from(this.network.game.monsters.values());
     const monsterTargets = [];
     monsterMeshes.forEach(mesh => {
-      if (mesh.visible) {
-        mesh.children.forEach(child => {
-          if (child.isMesh) monsterTargets.push(child);
-        });
-      }
+      if (!mesh || !mesh.visible) return;
+      monsterTargets.push(mesh);
+      mesh.traverse(child => {
+        if (child.isMesh) {
+          child.userData.parentMonsterId = mesh.userData?.id;
+          monsterTargets.push(child);
+        }
+      });
     });
 
+    // Collect boss targets
     const bossTargets = [];
     if (this.network.game.bossMesh && this.network.game.bossMesh.visible) {
-      this.network.game.bossMesh.children.forEach(child => {
+      bossTargets.push(this.network.game.bossMesh);
+      this.network.game.bossMesh.traverse(child => {
         if (child.isMesh) bossTargets.push(child);
       });
     }
@@ -2116,9 +2128,10 @@ export class WeaponSystem {
 
       this.raycaster.set(origin, direction);
 
-      const playerIntersects = this.raycaster.intersectObjects(hitTargets, false);
-      const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, false);
-      const bossIntersects = this.raycaster.intersectObjects(bossTargets, false);
+      // Use recursive intersection for better hit detection
+      const playerIntersects = this.raycaster.intersectObjects(hitTargets, true);
+      const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, true);
+      const bossIntersects = this.raycaster.intersectObjects(bossTargets, true);
 
       const playerDist = playerIntersects.length > 0 ? playerIntersects[0].distance : Infinity;
       const monsterDist = monsterIntersects.length > 0 ? monsterIntersects[0].distance : Infinity;
@@ -2133,12 +2146,17 @@ export class WeaponSystem {
           isHeadshot = true;
         }
 
-        let parent = hitObject;
-        while (parent && !parent.userData?.id) {
-          parent = parent.parent;
+        // Try to find player ID from object or parent chain
+        let foundId = hitObject.userData?.id || hitObject.userData?.parentPlayerId;
+        if (!foundId) {
+          let parent = hitObject.parent;
+          while (parent && !foundId) {
+            foundId = parent.userData?.id || parent.userData?.parentPlayerId;
+            parent = parent.parent;
+          }
         }
-        if (parent?.userData?.id) {
-          hitPlayerId = parent.userData.id;
+        if (foundId) {
+          hitPlayerId = foundId;
           pelletHits++;
           this.createHitEffect(playerIntersects[0].point, isHeadshot ? 0xffcc00 : 0xff4444);
         }
@@ -2151,12 +2169,19 @@ export class WeaponSystem {
         }
         this.createHitEffect(bossIntersects[0].point, hitBossWeakSpot ? 0xffff00 : 0xff4400);
       } else if (monsterIntersects.length > 0) {
-        let hitObj = monsterIntersects[0].object;
-        while (hitObj.parent && !hitObj.userData?.id) {
-          hitObj = hitObj.parent;
+        const hitObject = monsterIntersects[0].object;
+        
+        // Try to find monster ID from object or parent chain
+        let foundId = hitObject.userData?.id || hitObject.userData?.parentMonsterId;
+        if (!foundId) {
+          let parent = hitObject.parent;
+          while (parent && !foundId) {
+            foundId = parent.userData?.id || parent.userData?.parentMonsterId;
+            parent = parent.parent;
+          }
         }
-        if (hitObj.userData?.id) {
-          hitMonsterId = hitObj.userData.id;
+        if (foundId) {
+          hitMonsterId = foundId;
           pelletHits++;
           this.createHitEffect(monsterIntersects[0].point, 0x442244);
         }
