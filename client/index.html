@@ -884,6 +884,35 @@
       box-shadow: 0 0 15px rgba(0, 255, 204, 0.4);
     }
 
+    .map-icon.payload {
+      background: linear-gradient(135deg, #4488ff 0%, #2266cc 100%);
+    }
+
+    .map-card.active .map-icon.payload {
+      background: linear-gradient(135deg, #66aaff 0%, #4488ff 100%);
+      box-shadow: 0 0 15px rgba(68, 136, 255, 0.4);
+    }
+
+    .map-cards {
+      max-height: 200px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #00ffcc33 transparent;
+    }
+
+    .map-cards::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .map-cards::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .map-cards::-webkit-scrollbar-thumb {
+      background: #00ffcc33;
+      border-radius: 2px;
+    }
+
     .map-info {
       display: flex;
       flex-direction: column;
@@ -2428,30 +2457,8 @@
 
           <div class="launcher-section">
             <label class="section-label">Select Arena</label>
-            <div class="map-cards">
-              <div class="map-card active" data-map="arena_1">
-                <div class="map-icon">I</div>
-                <div class="map-info">
-                  <span class="map-name">Hyper-Arena</span>
-                  <span class="map-mode">Classic</span>
-                </div>
-              </div>
-              <div class="map-card" data-map="arena_2">
-                <div class="map-icon">II</div>
-                <div class="map-info">
-                  <span class="map-name">Neo-Citadel</span>
-                  <span class="map-mode">Classic</span>
-                </div>
-              </div>
-              <div class="map-card" data-map="arena_3">
-                <div class="map-icon">III</div>
-                <div class="map-info">
-                  <span class="map-name">Nexus-Crossing</span>
-                  <span class="map-mode">Payload</span>
-                </div>
-              </div>
-            </div>
-            <input type="hidden" id="map-select" value="arena_1">
+            <div class="map-cards"></div>
+            <input type="hidden" id="map-select" value="">
           </div>
 
           <div class="launcher-section">

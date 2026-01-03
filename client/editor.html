@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MMOFPS Map Editor</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-tertiary: #21262d;
+      --accent: #58a6ff;
+      --accent-dim: #1f6feb;
+      --success: #3fb950;
+      --warning: #d29922;
+      --danger: #f85149;
+      --text-primary: #c9d1d9;
+      --text-secondary: #8b949e;
+      --border: #30363d;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+    }
+
+    #viewport {
+      flex: 1;
+      position: relative;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    #sidebar {
+      width: 320px;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #sidebar-header {
+      padding: 16px;
+      background: var(--bg-tertiary);
+      border-bottom: 1px solid var(--border);
+    }
+
+    #sidebar-header h1 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    #tabs {
+      display: flex;
+      background: var(--bg-tertiary);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab {
+      flex: 1;
+      padding: 10px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      color: var(--text-secondary);
+    }
+
+    .tab:hover { color: var(--text-primary); }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(88, 166, 255, 0.08);
+    }
+
+    #panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .section {
+      margin-bottom: 16px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 0.5px;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: inherit;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--accent-dim);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent); }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 10px;
+    }
+
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #000; }
+
+    .element-list {
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    .element-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .element-item:last-child { border-bottom: none; }
+    .element-item:hover { background: var(--bg-tertiary); }
+    .element-item.selected { background: rgba(88, 166, 255, 0.15); }
+
+    .element-info {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .element-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.delete:hover {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      letter-spacing: 0.3px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .form-row .form-group {
+      flex: 1;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-primary);
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    input[type="color"] {
+      padding: 2px;
+      height: 32px;
+    }
+
+    .toolbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      gap: 4px;
+      z-index: 100;
+    }
+
+    .tool-btn {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.15s;
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .tool-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .status-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 332px;
+      display: flex;
+      gap: 16px;
+      padding: 8px 12px;
+      background: rgba(22, 27, 34, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+      z-index: 100;
+    }
+
+    .status-item {
+      color: var(--text-secondary);
+    }
+
+    .status-item span {
+      color: var(--text-primary);
+    }
+
+    .controls-help {
+      position: absolute;
+      top: 12px;
+      right: 332px;
+      padding: 8px 12px;
+      background: rgba(22, 27, 34, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 10px;
+      color: var(--text-secondary);
+      z-index: 100;
+    }
+
+    .controls-help kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      font-size: 10px;
+      margin: 0 2px;
+    }
+
+    #import-export {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+      display: flex;
+      gap: 8px;
+    }
+
+    #import-export .btn { flex: 1; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      width: 600px;
+      max-height: 80vh;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px;
+      background: var(--bg-tertiary);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 16px;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+
+    .modal-body textarea {
+      width: 100%;
+      height: 300px;
+      padding: 12px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text-primary);
+      resize: vertical;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      background: var(--bg-tertiary);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .empty-state {
+      padding: 24px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 11px;
+    }
+
+    .color-preview {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: auto;
+    }
+
+    .map-settings {
+      padding: 12px;
+      background: var(--bg-tertiary);
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+
+    .grid-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-tertiary);
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+
+    #property-editor {
+      padding: 12px;
+      background: var(--bg-tertiary);
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+
+    #property-editor h3 {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 9px;
+      font-weight: 600;
+      border-radius: 3px;
+      margin-left: 6px;
+    }
+
+    .badge-red { background: #f85149; color: #fff; }
+    .badge-blue { background: #58a6ff; color: #000; }
+  </style>
+</head>
+<body>
+  <div id="viewport">
+    <div id="canvas-container"></div>
+    
+    <div class="toolbar">
+      <button class="tool-btn active" data-tool="select" title="Select (V)">V</button>
+      <button class="tool-btn" data-tool="translate" title="Move (G)">G</button>
+      <button class="tool-btn" data-tool="rotate" title="Rotate (R)">R</button>
+      <button class="tool-btn" data-tool="scale" title="Scale (S)">S</button>
+    </div>
+
+    <div class="controls-help">
+      <kbd>LMB</kbd> Orbit <kbd>RMB</kbd> Pan <kbd>Scroll</kbd> Zoom <kbd>Del</kbd> Delete
+    </div>
+
+    <div class="status-bar">
+      <div class="status-item">Grid: <span id="grid-status">ON</span></div>
+      <div class="status-item">Snap: <span id="snap-status">1.0</span></div>
+      <div class="status-item">Elements: <span id="element-count">0</span></div>
+      <div class="status-item">Selected: <span id="selected-info">None</span></div>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <h1>MAP EDITOR</h1>
+    </div>
+
+    <div id="tabs">
+      <div class="tab active" data-panel="structure">STRUCT</div>
+      <div class="tab" data-panel="gameplay">GAME</div>
+      <div class="tab" data-panel="settings">SETUP</div>
+    </div>
+
+    <div id="panel-content">
+      <div class="panel active" id="panel-structure">
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">PLATFORMS</span>
+            <button class="btn btn-primary btn-sm" data-add="platform">+ Add</button>
+          </div>
+          <div class="element-list" id="list-platforms"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">WALLS</span>
+            <button class="btn btn-primary btn-sm" data-add="wall">+ Add</button>
+          </div>
+          <div class="element-list" id="list-walls"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">TOWERS</span>
+            <button class="btn btn-primary btn-sm" data-add="tower">+ Add</button>
+          </div>
+          <div class="element-list" id="list-towers"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">RAMPS</span>
+            <button class="btn btn-primary btn-sm" data-add="ramp">+ Add</button>
+          </div>
+          <div class="element-list" id="list-ramps"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">WALLRIDES</span>
+            <button class="btn btn-primary btn-sm" data-add="wallride">+ Add</button>
+          </div>
+          <div class="element-list" id="list-wallrides"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">WALLRIDE PLATFORMS</span>
+            <button class="btn btn-primary btn-sm" data-add="wallridePlatform">+ Add</button>
+          </div>
+          <div class="element-list" id="list-wallridePlatforms"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">PILLARS</span>
+            <button class="btn btn-primary btn-sm" data-add="pillar">+ Add</button>
+          </div>
+          <div class="element-list" id="list-pillars"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">LIGHTS</span>
+            <button class="btn btn-primary btn-sm" data-add="light">+ Add</button>
+          </div>
+          <div class="element-list" id="list-lights"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">DECORATIONS</span>
+            <button class="btn btn-primary btn-sm" data-add="decoration">+ Add</button>
+          </div>
+          <div class="element-list" id="list-decorations"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-gameplay">
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">SPAWN POINTS</span>
+            <button class="btn btn-primary btn-sm" data-add="spawn">+ Add</button>
+          </div>
+          <div class="element-list" id="list-spawns"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">JUMP ZONES</span>
+            <button class="btn btn-primary btn-sm" data-add="jumpZone">+ Add</button>
+          </div>
+          <div class="element-list" id="list-jumpZones"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">TELEPORTERS</span>
+            <button class="btn btn-primary btn-sm" data-add="teleporter">+ Add</button>
+          </div>
+          <div class="element-list" id="list-teleporters"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">HEALTH PICKUPS</span>
+            <button class="btn btn-primary btn-sm" data-add="healthPickup">+ Add</button>
+          </div>
+          <div class="element-list" id="list-healthPickups"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">MONSTER SPAWNS</span>
+            <button class="btn btn-primary btn-sm" data-add="monsterSpawn">+ Add</button>
+          </div>
+          <div class="element-list" id="list-monsterSpawns"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <span class="section-title">SHOP ZONE</span>
+            <button class="btn btn-primary btn-sm" data-add="shopZone">+ Set</button>
+          </div>
+          <div class="element-list" id="list-shopZone"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-settings">
+        <div class="map-settings">
+          <div class="form-group">
+            <label class="form-label">MAP NAME</label>
+            <input type="text" id="map-name" value="arena_new" placeholder="arena_name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">DISPLAY NAME</label>
+            <input type="text" id="map-display-name" value="New Arena" placeholder="Display Name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">GAME MODE</label>
+            <select id="map-mode">
+              <option value="">Default (Deathmatch)</option>
+              <option value="payload">Payload</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title" style="margin-bottom: 8px;">GROUND</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">SIZE X</label>
+              <input type="number" id="ground-size-x" value="160" step="10">
+            </div>
+            <div class="form-group">
+              <label class="form-label">SIZE Z</label>
+              <input type="number" id="ground-size-z" value="160" step="10">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">COLOR</label>
+            <input type="color" id="ground-color" value="#3a3a4a">
+          </div>
+          <button class="btn btn-primary" id="apply-ground">Apply Ground</button>
+        </div>
+
+        <div class="grid-toggle">
+          <input type="checkbox" id="show-grid" checked>
+          <label for="show-grid" style="font-size: 11px;">Show Grid</label>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">SNAP INCREMENT</label>
+          <select id="snap-value">
+            <option value="0.5">0.5</option>
+            <option value="1" selected>1.0</option>
+            <option value="2">2.0</option>
+            <option value="5">5.0</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="property-editor" style="display: none;">
+      <h3>PROPERTIES</h3>
+      <div id="property-fields"></div>
+    </div>
+
+    <div id="import-export">
+      <button class="btn btn-success" id="btn-export">Export</button>
+      <button class="btn btn-warning" id="btn-import">Import</button>
+      <button class="btn btn-danger" id="btn-clear">Clear</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-export">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Export Map Data</h2>
+        <button class="icon-btn" onclick="closeModal('modal-export')">X</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">MapData.js (Visual)</label>
+          <textarea id="export-mapdata" readonly></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">constants.js (Gameplay)</label>
+          <textarea id="export-constants" readonly></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="copyExport('mapdata')">Copy MapData</button>
+        <button class="btn btn-primary" onclick="copyExport('constants')">Copy Constants</button>
+        <button class="btn" onclick="closeModal('modal-export')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-import">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Import Map Data</h2>
+        <button class="icon-btn" onclick="closeModal('modal-import')">X</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Paste MapData.js content (the map object)</label>
+          <textarea id="import-mapdata" placeholder='{ "name": "Arena", "ground": {...}, ... }'></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Paste constants.js content (optional)</label>
+          <textarea id="import-constants" placeholder='{ "SPAWN_POINTS": [...], ... }'></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-success" onclick="doImport()">Import</button>
+        <button class="btn" onclick="closeModal('modal-import')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="/src/editor/MapEditor.js"></script>
+</body>
+</html>
+

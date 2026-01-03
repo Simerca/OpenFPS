@@ -3002,11 +3002,6 @@ export class Game {
     nameSprite.position.y = 2.1;
     group.add(nameSprite);
 
-    const voiceIndicator = this.createVoiceIndicator();
-    voiceIndicator.position.set(0.4, 2.1, 0);
-    voiceIndicator.visible = false;
-    group.add(voiceIndicator);
-
     group.userData = {
       ...group.userData,
       id: playerData.id,
@@ -3016,7 +3011,6 @@ export class Game {
       weaponRarity: playerData.weaponRarity || 'common',
       weaponGroup: weaponGroup,
       nameSprite: nameSprite,
-      voiceIndicator: voiceIndicator,
       color: color,
       rightArmPivot: pivots.rightArm,
       leftArmPivot: pivots.leftArm,

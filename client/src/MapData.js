@@ -342,5 +342,144 @@ export const MAPS = {
                 { pos: [0, 30, -60], color: 0xff00cc, intensity: 30, distance: 120 },
             ]
         }
-    }
+    },
+    arena_new: {
+        "name": "New Arena",
+        "ground": {
+          "size": [
+            160,
+            1,
+            160
+          ],
+          "color": 3816010
+        },
+        "platforms": [
+          {
+            "pos": [
+              0,
+              5,
+              0
+            ],
+            "size": [
+              10,
+              1,
+              10
+            ]
+          }
+        ],
+        "walls": [
+          {
+            "pos": [
+              0,
+              2,
+              10
+            ],
+            "size": [
+              1,
+              4,
+              6
+            ]
+          }
+        ],
+        "towers": [
+          {
+            "pos": [
+              20,
+              4,
+              20
+            ],
+            "size": [
+              4,
+              8,
+              4
+            ]
+          }
+        ],
+        "ramps": [
+          {
+            "pos": [
+              10,
+              2.5,
+              0
+            ],
+            "size": [
+              8,
+              0.5,
+              4
+            ],
+            "rot": [
+              0,
+              0,
+              -0.4
+            ]
+          }
+        ],
+        "wallrides": [
+          {
+            "pos": [
+              30,
+              5,
+              15
+            ],
+            "size": [
+              1,
+              10,
+              20
+            ],
+            "stripe": true
+          }
+        ],
+        "wallridePlatforms": [
+          {
+            "pos": [
+              30,
+              9,
+              28
+            ],
+            "size": [
+              8,
+              1,
+              6
+            ]
+          }
+        ],
+        "pillars": [
+          {
+            "pos": [
+              15,
+              7,
+              40
+            ],
+            "size": [
+              3,
+              14,
+              3
+            ],
+            "top": true,
+            "rings": 3
+          }
+        ],
+        "decorations": {
+          "positions": [
+            [
+              15,
+              0.25,
+              15
+            ]
+          ],
+          "lights": [
+            {
+              "pos": [
+                0,
+                20,
+                0
+              ],
+              "color": 16777215,
+              "intensity": 20,
+              "distance": 80
+            }
+          ]
+        }
+      }
 };
+

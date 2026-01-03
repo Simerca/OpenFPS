@@ -240,6 +240,56 @@ export const MAPS = {
         { x: 0, y: 10, z: 0 }
       ]
     }
+  },
+  arena_new: {
+    "SPAWN_POINTS": [
+      {
+        "x": 49,
+        "y": 2,
+        "z": -22
+      },
+      {
+        "x": 0,
+        "y": 2,
+        "z": -48
+      }
+    ],
+    "JUMP_ZONES": [],
+    "SHOP_ZONE": {
+      "x": 64,
+      "y": 2,
+      "z": -61,
+      "radius": 10
+    },
+    "TELEPORTERS": [],
+    "HEALTH_PICKUPS": [
+      {
+        "id": "health_12",
+        "x": 65,
+        "y": 1,
+        "z": -15,
+        "healAmount": 50,
+        "respawnTime": 15000
+      },
+      {
+        "id": "health_13",
+        "x": 59,
+        "y": 1,
+        "z": 20,
+        "healAmount": 50,
+        "respawnTime": 15000
+      }
+    ],
+    "MONSTER_SPAWNS": [
+      {
+        "x": 35,
+        "z": 49
+      },
+      {
+        "x": 35,
+        "z": -42
+      }
+    ]
   }
 };
 
