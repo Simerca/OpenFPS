@@ -1,0 +1,87 @@
+{
+  "id": "custom_example",
+  "name": "Example Arena",
+  "version": "1.0",
+  "author": "Community",
+  "description": "An example custom map to demonstrate the plugin system",
+  "mode": "Classic",
+  "map": {
+    "name": "Example Arena",
+    "ground": {
+      "size": [120, 1, 120],
+      "color": 2236962
+    },
+    "platforms": [
+      { "pos": [0, 8, 0], "size": [20, 1, 20] },
+      { "pos": [30, 5, 30], "size": [12, 1, 12] },
+      { "pos": [-30, 5, 30], "size": [12, 1, 12] },
+      { "pos": [30, 5, -30], "size": [12, 1, 12] },
+      { "pos": [-30, 5, -30], "size": [12, 1, 12] },
+      { "pos": [0, 12, 0], "size": [8, 1, 8] }
+    ],
+    "walls": [
+      { "pos": [15, 2, 0], "size": [1, 4, 10] },
+      { "pos": [-15, 2, 0], "size": [1, 4, 10] },
+      { "pos": [0, 2, 15], "size": [10, 4, 1] },
+      { "pos": [0, 2, -15], "size": [10, 4, 1] }
+    ],
+    "towers": [
+      { "pos": [45, 6, 45], "size": [6, 12, 6] },
+      { "pos": [-45, 6, -45], "size": [6, 12, 6] }
+    ],
+    "ramps": [
+      { "pos": [8, 4, 0], "size": [10, 0.5, 6], "rot": [0, 0, -0.4] },
+      { "pos": [-8, 4, 0], "size": [10, 0.5, 6], "rot": [0, 0, 0.4] }
+    ],
+    "wallrides": [
+      { "pos": [20, 5, 20], "size": [1, 10, 15], "stripe": true },
+      { "pos": [-20, 5, -20], "size": [1, 10, 15], "stripe": true }
+    ],
+    "wallridePlatforms": [
+      { "pos": [20, 9, 30], "size": [8, 1, 6] },
+      { "pos": [-20, 9, -30], "size": [8, 1, 6] }
+    ],
+    "pillars": [
+      { "pos": [35, 6, 0], "size": [3, 12, 3], "top": true, "rings": 2 },
+      { "pos": [-35, 6, 0], "size": [3, 12, 3], "top": true, "rings": 2 }
+    ],
+    "decorations": {
+      "positions": [
+        [10, 0.25, 10],
+        [-10, 0.25, 10],
+        [10, 0.25, -10],
+        [-10, 0.25, -10]
+      ],
+      "lights": [
+        { "pos": [0, 25, 0], "color": 16777215, "intensity": 25, "distance": 100 },
+        { "pos": [40, 15, 40], "color": 16744448, "intensity": 15, "distance": 50 },
+        { "pos": [-40, 15, -40], "color": 4456703, "intensity": 15, "distance": 50 }
+      ]
+    }
+  },
+  "gameplay": {
+    "SPAWN_POINTS": [
+      { "x": 25, "y": 2, "z": 25 },
+      { "x": -25, "y": 2, "z": 25 },
+      { "x": 25, "y": 2, "z": -25 },
+      { "x": -25, "y": 2, "z": -25 },
+      { "x": 0, "y": 10, "z": 0 }
+    ],
+    "JUMP_ZONES": [
+      { "x": 0, "y": 0.5, "z": 25, "radius": 3, "force": 22 },
+      { "x": 0, "y": 0.5, "z": -25, "radius": 3, "force": 22 }
+    ],
+    "SHOP_ZONE": null,
+    "TELEPORTERS": [],
+    "HEALTH_PICKUPS": [
+      { "id": "hp1", "x": 0, "y": 9, "z": 0, "healAmount": 50, "respawnTime": 20000 }
+    ],
+    "MONSTER_SPAWNS": [
+      { "x": 50, "z": 0 },
+      { "x": -50, "z": 0 },
+      { "x": 0, "z": 50 },
+      { "x": 0, "z": -50 }
+    ]
+  }
+}
+

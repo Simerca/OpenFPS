@@ -894,7 +894,7 @@
     }
 
     .map-cards {
-      max-height: 200px;
+      max-height: 320px;
       overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-color: #00ffcc33 transparent;
@@ -911,6 +911,49 @@
     .map-cards::-webkit-scrollbar-thumb {
       background: #00ffcc33;
       border-radius: 2px;
+    }
+
+    .map-separator {
+      padding: 8px 12px;
+      font-size: 9px;
+      color: #ffaa00;
+      letter-spacing: 2px;
+      text-align: center;
+      border-top: 1px solid #ffaa0033;
+      border-bottom: 1px solid #ffaa0033;
+      background: rgba(255, 170, 0, 0.05);
+      margin: 4px 0;
+    }
+
+    .map-card.custom {
+      border-left: 2px solid #ffaa00;
+    }
+
+    .map-card.custom.active {
+      border-color: #ffaa00;
+      background: rgba(255, 170, 0, 0.1);
+    }
+
+    .map-icon.custom {
+      background: linear-gradient(135deg, #ffaa00 0%, #cc8800 100%);
+    }
+
+    .map-card.custom.active .map-icon {
+      background: linear-gradient(135deg, #ffcc44 0%, #ffaa00 100%);
+      box-shadow: 0 0 15px rgba(255, 170, 0, 0.4);
+    }
+
+    .map-author {
+      font-size: 9px;
+      color: #556;
+      font-style: italic;
+    }
+
+    .map-loading {
+      padding: 20px;
+      text-align: center;
+      color: #556;
+      font-size: 12px;
     }
 
     .map-info {

@@ -207,6 +207,7 @@ class MapEditor {
     });
     
     document.getElementById('btn-export').addEventListener('click', () => this.showExport());
+    document.getElementById('btn-export-zip').addEventListener('click', () => this.exportAsZip());
     document.getElementById('btn-import').addEventListener('click', () => this.showImport());
     document.getElementById('btn-clear').addEventListener('click', () => this.clearAll());
     
@@ -1294,6 +1295,139 @@ class MapEditor {
     };
     
     return `${this.mapSettings.name}: ${JSON.stringify(data, null, 2)}`;
+  }
+
+  exportAsZip() {
+    const mapData = this.getMapDataObject();
+    const gameplayData = this.getGameplayDataObject();
+    
+    const fullMapData = {
+      id: this.mapSettings.name,
+      name: this.mapSettings.displayName,
+      version: '1.0',
+      author: 'Map Editor',
+      description: `Custom map: ${this.mapSettings.displayName}`,
+      mode: this.mapSettings.mode || 'deathmatch',
+      map: mapData,
+      gameplay: gameplayData
+    };
+    
+    const zip = new JSZip();
+    zip.file('map.json', JSON.stringify(fullMapData, null, 2));
+    
+    const readme = `# ${this.mapSettings.displayName}
+
+Custom map for MMOFPS
+
+## Installation
+1. Extract this ZIP file
+2. Place the map.json file in the /public/maps folder
+3. Restart the game or refresh the browser
+
+## Map Info
+- ID: ${this.mapSettings.name}
+- Mode: ${this.mapSettings.mode || 'Deathmatch'}
+- Ground Size: ${this.mapSettings.ground.sizeX}x${this.mapSettings.ground.sizeZ}
+`;
+    zip.file('README.txt', readme);
+    
+    zip.generateAsync({ type: 'blob' }).then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${this.mapSettings.name}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  getMapDataObject() {
+    const map = {
+      name: this.mapSettings.displayName,
+      ground: { 
+        size: [this.mapSettings.ground.sizeX, 1, this.mapSettings.ground.sizeZ], 
+        color: this.mapSettings.ground.color 
+      },
+      platforms: this.elements.platforms.map(el => ({ pos: el.data.pos, size: el.data.size })),
+      walls: this.elements.walls.map(el => ({ pos: el.data.pos, size: el.data.size })),
+      towers: this.elements.towers.map(el => ({ pos: el.data.pos, size: el.data.size })),
+      ramps: this.elements.ramps.map(el => {
+        const d = { pos: el.data.pos, size: el.data.size };
+        if (el.data.rot && (el.data.rot[0] !== 0 || el.data.rot[1] !== 0 || el.data.rot[2] !== 0)) {
+          d.rot = el.data.rot;
+        }
+        return d;
+      }),
+      wallrides: this.elements.wallrides.map(el => {
+        const d = { pos: el.data.pos, size: el.data.size };
+        if (el.data.stripe) d.stripe = true;
+        if (el.data.multiStripe) d.multiStripe = true;
+        if (el.data.arrow) d.arrow = true;
+        if (el.data.topAccent) d.topAccent = true;
+        if (el.data.label) d.label = el.data.label;
+        return d;
+      }),
+      wallridePlatforms: this.elements.wallridePlatforms.map(el => ({ pos: el.data.pos, size: el.data.size })),
+      pillars: this.elements.pillars.map(el => {
+        const d = { pos: el.data.pos, size: el.data.size };
+        if (el.data.top) d.top = true;
+        if (el.data.rings) d.rings = el.data.rings;
+        return d;
+      }),
+      decorations: {
+        positions: this.elements.decorations.map(el => el.data.pos),
+        lights: this.elements.lights.map(el => ({
+          pos: el.data.pos,
+          color: el.data.color,
+          intensity: el.data.intensity,
+          distance: el.data.distance
+        }))
+      }
+    };
+    
+    if (this.mapSettings.mode) {
+      map.mode = this.mapSettings.mode;
+    }
+    
+    return map;
+  }
+
+  getGameplayDataObject() {
+    return {
+      SPAWN_POINTS: this.elements.spawns.map(el => {
+        const sp = { x: el.data.x, y: el.data.y, z: el.data.z };
+        if (el.data.team) sp.team = el.data.team;
+        if (el.data.rotY) sp.rotY = el.data.rotY;
+        return sp;
+      }),
+      JUMP_ZONES: this.elements.jumpZones.map(el => ({
+        x: el.data.x, y: el.data.y, z: el.data.z,
+        radius: el.data.radius, force: el.data.force
+      })),
+      SHOP_ZONE: this.elements.shopZone ? {
+        x: this.elements.shopZone.data.x,
+        y: this.elements.shopZone.data.y,
+        z: this.elements.shopZone.data.z,
+        radius: this.elements.shopZone.data.radius
+      } : null,
+      TELEPORTERS: this.elements.teleporters.map(el => ({
+        id: el.data.id,
+        x: el.data.x, y: el.data.y, z: el.data.z,
+        radius: el.data.radius,
+        destX: el.data.destX, destY: el.data.destY, destZ: el.data.destZ
+      })),
+      HEALTH_PICKUPS: this.elements.healthPickups.map(el => ({
+        id: el.data.id,
+        x: el.data.x, y: el.data.y, z: el.data.z,
+        healAmount: el.data.healAmount,
+        respawnTime: el.data.respawnTime
+      })),
+      MONSTER_SPAWNS: this.elements.monsterSpawns.map(el => ({
+        x: el.data.x, z: el.data.z
+      }))
+    };
   }
 
   showImport() {
