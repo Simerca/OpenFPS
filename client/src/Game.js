@@ -1421,6 +1421,8 @@ export class Game {
     group.userData.animTime = Math.random() * Math.PI * 2;
     group.userData.twitchTime = 0;
     group.userData.lastTwitch = 0;
+    group.userData.isDying = false;
+    group.userData.isRespawning = false;
 
     group.position.set(monsterData.position.x, monsterData.position.y, monsterData.position.z);
     group.rotation.y = monsterData.rotation || 0;
@@ -1439,15 +1441,18 @@ export class Game {
       return;
     }
 
-    if (data.health <= 0) {
-      monster.visible = false;
+    if (monster.userData.isDying || monster.userData.isRespawning) {
       return;
     }
 
-    monster.visible = true;
+    monster.userData.health = data.health;
+
+    if (data.health <= 0) {
+      return;
+    }
+
     monster.position.lerp(new THREE.Vector3(data.position.x, data.position.y, data.position.z), 0.3);
     monster.rotation.y = data.rotation;
-    monster.userData.health = data.health;
 
     // Throttle animation updates for performance
     monster.userData.animTime += 0.2;
@@ -1555,6 +1560,7 @@ export class Game {
   }
 
   playMonsterDeathAnimation(monster) {
+    monster.userData.isDying = true;
     const startTime = performance.now();
     const duration = 800;
     const startY = monster.position.y;
@@ -1625,12 +1631,14 @@ export class Game {
   onMonsterRespawn(data) {
     const monster = this.monsters.get(data.id);
     if (monster) {
-      // Create dark portal effect first
+      monster.userData.isRespawning = true;
       const portalPos = new THREE.Vector3(data.position.x, data.position.y + 0.5, data.position.z);
       this.createDarkPortal(portalPos, () => {
-        monster.visible = true;
-        monster.position.set(data.position.x, data.position.y, data.position.z);
+        monster.userData.isDying = false;
+        monster.userData.isRespawning = false;
         monster.userData.health = data.health;
+        monster.position.set(data.position.x, data.position.y, data.position.z);
+        monster.visible = true;
       });
     }
   }
@@ -3020,7 +3028,9 @@ export class Game {
       animTime: Math.random() * Math.PI * 2,
       lastPos: group.position.clone(),
       isMoving: false,
-      isMinecraftSkin: true
+      isMinecraftSkin: true,
+      isDead: !playerData.isAlive,
+      isDying: false
     };
 
     this.updateRemoteWeaponModel(group, playerData.weapon || 'pistol', playerData.weaponRarity || 'common');
@@ -5080,21 +5090,29 @@ export class Game {
     const playerPos = this.player.position;
 
     this.monsters.forEach(monster => {
+      if (monster.userData.isDying || monster.userData.isRespawning) {
+        return;
+      }
       const dx = monster.position.x - playerPos.x;
       const dz = monster.position.z - playerPos.z;
       const distSq = dx * dx + dz * dz;
-      monster.visible = distSq < maxDistSq && monster.userData.health > 0;
+      const shouldBeVisible = distSq < maxDistSq && monster.userData.health > 0;
+      if (monster.visible !== shouldBeVisible) {
+        monster.visible = shouldBeVisible;
+      }
     });
 
     this.remotePlayers.forEach(player => {
       if (player.userData.isDead || player.userData.isDying) {
-        player.visible = false;
         return;
       }
       const dx = player.position.x - playerPos.x;
       const dz = player.position.z - playerPos.z;
       const distSq = dx * dx + dz * dz;
-      player.visible = distSq < maxDistSq;
+      const shouldBeVisible = distSq < maxDistSq;
+      if (player.visible !== shouldBeVisible) {
+        player.visible = shouldBeVisible;
+      }
     });
   }
 
