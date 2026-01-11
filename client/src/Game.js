@@ -58,6 +58,13 @@ export class Game {
     this.inShopZone = false;
     this.shopOpen = false;
 
+    // Kill cam system - replays killer's perspective from server data
+    this.isPlayingKillCam = false;
+    this.killCamStartTime = 0;
+    this.killCamDuration = 3000;
+    this.killCamData = null;
+    this.killCamFrameIndex = 0;
+
     this.musicTracks = [];
     this.currentTrackIndex = 0;
     this.bossMusic = null;
@@ -4438,7 +4445,9 @@ export class Game {
       this.player.isAlive = false;
       this.spectatingKillerId = data.killerId;
       this.spectatingKillerName = data.killerName;
-      this.hud.showDeathScreen(data.killerName, data.weapon || 'pistol', data.isHeadshot);
+
+      // Start kill cam
+      this.startKillCam(data);
 
       // Random death voice line (30% chance)
       if (Math.random() < 0.3) {
@@ -4619,6 +4628,11 @@ export class Game {
       if (data.team && data.team !== this.player.team) {
         this.player.team = data.team;
         this.hud.showNotification(`Team changed to ${data.team.toUpperCase()}`, 'info');
+      }
+
+      // Clean up kill cam if still playing
+      if (this.isPlayingKillCam) {
+        this.endKillCam();
       }
 
       this.player.isAlive = true;
@@ -5069,6 +5083,12 @@ export class Game {
   }
 
   updateSpectatorCamera(delta) {
+    // If kill cam is playing, use kill cam camera
+    if (this.isPlayingKillCam) {
+      this.updateKillCam(delta);
+      return;
+    }
+
     if (!this.spectatingKillerId) return;
 
     const killerMesh = this.remotePlayers.get(this.spectatingKillerId);
@@ -5098,12 +5118,163 @@ export class Game {
     this.camera.lookAt(lookTarget);
   }
 
+  startKillCam(deathData) {
+    const { killerId, killerName, weapon, isHeadshot, replay } = deathData;
+
+    // Check if we have replay data from server
+    if (!replay || replay.length < 10) {
+      // No replay data - show death screen directly
+      this.hud.showDeathScreen(killerName, weapon || 'pistol', isHeadshot);
+      return;
+    }
+
+    // Store death position for fallback
+    const deathPos = this.player.position.clone();
+
+    this.killCamData = {
+      killerId,
+      killerName,
+      weapon: weapon || 'pistol',
+      isHeadshot,
+      deathPosition: deathPos,
+      replay: replay // Server-side recorded frames
+    };
+
+    this.isPlayingKillCam = true;
+    this.killCamStartTime = performance.now();
+    this.killCamFrameIndex = 0;
+
+    // Calculate duration based on replay length (aim for ~30fps playback)
+    this.killCamDuration = Math.min(replay.length * 33, 4000);
+
+    // Hide death screen during kill cam
+    if (this.hud?.deathScreen) {
+      this.hud.deathScreen.style.display = 'none';
+    }
+
+    // Create overlay
+    this.showKillCamOverlay(killerName, weapon || 'pistol');
+  }
+
+  showKillCamOverlay(killerName, weapon) {
+    // Remove existing overlay
+    const existing = document.getElementById('killcam-overlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'killcam-overlay';
+
+    const weaponNames = {
+      pistol: 'PISTOL', smg: 'SMG', sniper: 'SNIPER', shotgun: 'SHOTGUN',
+      rocket: 'ROCKET', raygun: 'RAYGUN', katana: 'KATANA', spell: 'FIREBALL',
+      monster: 'MONSTER', boss: 'WORLD BOSS', fireball: 'FIREBALL', fire: 'FIRE'
+    };
+
+    overlay.innerHTML = `
+      <div class="killcam-vignette"></div>
+      <div class="killcam-banner">
+        <span class="killcam-label">KILL CAM</span>
+        <span class="killcam-rec">REC</span>
+      </div>
+      <div class="killcam-info">
+        <span class="killcam-killer-label">${killerName}</span>
+        <span class="killcam-weapon-label">${weaponNames[weapon] || weapon.toUpperCase()}</span>
+      </div>
+      <div class="killcam-progress">
+        <div class="killcam-progress-bar"></div>
+      </div>
+    `;
+
+    const hud = document.getElementById('hud');
+    (hud || document.body).appendChild(overlay);
+  }
+
+  updateKillCam(delta) {
+    if (!this.isPlayingKillCam || !this.killCamData) {
+      return;
+    }
+
+    const elapsed = performance.now() - this.killCamStartTime;
+    const progress = Math.min(elapsed / this.killCamDuration, 1);
+
+    // Update progress bar
+    const bar = document.querySelector('.killcam-progress-bar');
+    if (bar) bar.style.width = `${progress * 100}%`;
+
+    // End kill cam
+    if (progress >= 1) {
+      this.endKillCam();
+      return;
+    }
+
+    const replay = this.killCamData.replay;
+    if (!replay || replay.length === 0) {
+      this.endKillCam();
+      return;
+    }
+
+    // Get current frame from replay data
+    const frameIndex = Math.min(Math.floor(progress * replay.length), replay.length - 1);
+    const frame = replay[frameIndex];
+
+    if (!frame) {
+      return;
+    }
+
+    // Position camera exactly where killer was looking
+    // frame.p = position {x, y, z}
+    // frame.r = rotation {x (pitch), y (yaw)}
+    const targetPos = new THREE.Vector3(frame.p.x, frame.p.y + 1.6, frame.p.z); // Add eye height
+
+    // Smooth camera movement to killer's position
+    this.camera.position.lerp(targetPos, 0.15);
+
+    // Apply killer's rotation exactly
+    // Y rotation (yaw) - horizontal look
+    // X rotation (pitch) - vertical look
+    const targetRotY = frame.r.y;
+    const targetRotX = frame.r.x;
+
+    // Smooth rotation interpolation
+    this.camera.rotation.y += (targetRotY - this.camera.rotation.y) * 0.15;
+    this.camera.rotation.x += (targetRotX - this.camera.rotation.x) * 0.15;
+    this.camera.rotation.z = 0;
+    this.camera.rotation.order = 'YXZ';
+  }
+
+  endKillCam() {
+    // Remove overlay
+    const overlay = document.getElementById('killcam-overlay');
+    if (overlay) overlay.remove();
+
+    this.isPlayingKillCam = false;
+
+    // Show death screen
+    if (this.killCamData && this.hud && !this.player?.isAlive) {
+      this.hud.showDeathScreen(
+        this.killCamData.killerName,
+        this.killCamData.weapon,
+        this.killCamData.isHeadshot
+      );
+    }
+
+    this.killCamData = null;
+  }
+
   updateVisibility() {
     if (!this.player) return;
 
     const maxDist = 120;
     const maxDistSq = maxDist * maxDist;
     const playerPos = this.player.position;
+
+    // Raycaster for wall checks
+    if (!this.visibilityRaycaster) {
+      this.visibilityRaycaster = new THREE.Raycaster();
+    }
+
+    // Get world collision meshes
+    const worldMeshes = this.world?.colliders?.map(c => c.mesh) || [];
 
     this.monsters.forEach(monster => {
       if (monster.userData.isDying || monster.userData.isRespawning) {
@@ -5123,11 +5294,28 @@ export class Game {
         return;
       }
       const dx = player.position.x - playerPos.x;
+      const dy = player.position.y - playerPos.y;
       const dz = player.position.z - playerPos.z;
       const distSq = dx * dx + dz * dz;
       const shouldBeVisible = distSq < maxDistSq;
+
       if (player.visible !== shouldBeVisible) {
         player.visible = shouldBeVisible;
+      }
+
+      // Check line of sight for nameSprite
+      const nameSprite = player.userData.nameSprite;
+      if (nameSprite && shouldBeVisible && worldMeshes.length > 0) {
+        const dist = Math.sqrt(distSq + dy * dy);
+        const direction = new THREE.Vector3(dx, dy + 1.5, dz).normalize();
+
+        this.visibilityRaycaster.set(this.camera.position, direction);
+        this.visibilityRaycaster.far = dist + 1;
+
+        const intersects = this.visibilityRaycaster.intersectObjects(worldMeshes, false);
+        const wallBlocking = intersects.length > 0 && intersects[0].distance < dist - 0.5;
+
+        nameSprite.visible = !wallBlocking;
       }
     });
   }

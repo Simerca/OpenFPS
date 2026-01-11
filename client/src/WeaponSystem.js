@@ -1534,6 +1534,14 @@ export class WeaponSystem {
     this.raycaster.far = 30;
     this.raycaster.camera = this.camera;
 
+    // Get world colliders for wall checks
+    const worldColliders = this.network.game.world?.colliders || [];
+    const worldMeshes = worldColliders.map(c => c.mesh).filter(m => m);
+
+    // Check wall collision first
+    const wallHits = this.raycaster.intersectObjects(worldMeshes, false);
+    const wallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
+
     try {
       // Check players
       if (this.network?.game?.remotePlayers) {
@@ -1546,7 +1554,7 @@ export class WeaponSystem {
         });
 
         const playerHits = this.raycaster.intersectObjects(playerMeshes, true);
-        if (playerHits.length > 0) {
+        if (playerHits.length > 0 && playerHits[0].distance < wallDist) {
           let hitMesh = playerHits[0].object;
           while (hitMesh.parent && !hitMesh.userData.playerId) {
             hitMesh = hitMesh.parent;
@@ -1574,7 +1582,7 @@ export class WeaponSystem {
         });
 
         const monsterHits = this.raycaster.intersectObjects(monsterMeshes, true);
-        if (monsterHits.length > 0) {
+        if (monsterHits.length > 0 && monsterHits[0].distance < wallDist) {
           let hitMesh = monsterHits[0].object;
           while (hitMesh.parent && !hitMesh.userData.monsterId) {
             hitMesh = hitMesh.parent;
@@ -1589,7 +1597,7 @@ export class WeaponSystem {
       // Check boss
       if (this.network?.game?.bossMesh && this.network.game.worldBoss && this.network.game.bossMesh.matrixWorld) {
         const bossHits = this.raycaster.intersectObject(this.network.game.bossMesh, true);
-        if (bossHits.length > 0) {
+        if (bossHits.length > 0 && bossHits[0].distance < wallDist) {
           this.network.sendShootBoss({ isWeakSpot: false });
         }
       }
@@ -1795,6 +1803,19 @@ export class WeaponSystem {
     // Get forward direction for cone check
     const forward = new THREE.Vector3(0, 0, -1);
     forward.applyQuaternion(this.camera.quaternion);
+
+    // Get world colliders for wall checks
+    const worldColliders = this.network.game.world?.colliders || [];
+    const worldMeshes = worldColliders.map(c => c.mesh).filter(m => m);
+
+    // Helper function to check if wall blocks line of sight
+    const isBlockedByWall = (targetPos, targetDist) => {
+      const direction = targetPos.clone().sub(origin).normalize();
+      this.raycaster.set(origin, direction);
+      this.raycaster.far = targetDist + 1;
+      const wallHits = this.raycaster.intersectObjects(worldMeshes, false);
+      return wallHits.length > 0 && wallHits[0].distance < targetDist - 0.3;
+    };
     
     try {
       // HYBRID APPROACH: Raycast + Distance/Cone check
@@ -1817,7 +1838,10 @@ export class WeaponSystem {
           toTarget.normalize();
           const dot = forward.dot(toTarget);
           if (dot >= coneAngle) {
-            hitPlayerId = mesh.userData.id;
+            // Check if wall blocks the melee attack
+            if (!isBlockedByWall(targetPos, dist)) {
+              hitPlayerId = mesh.userData.id;
+            }
           }
         }
       });
@@ -1837,7 +1861,10 @@ export class WeaponSystem {
             toTarget.normalize();
             const dot = forward.dot(toTarget);
             if (dot >= coneAngle) {
-              hitMonsterId = monster.userData.id;
+              // Check if wall blocks the melee attack
+              if (!isBlockedByWall(targetPos, dist)) {
+                hitMonsterId = monster.userData.id;
+              }
             }
           }
         });
@@ -1857,7 +1884,10 @@ export class WeaponSystem {
           toTarget.normalize();
           const dot = forward.dot(toTarget);
           if (dot >= coneAngle * 0.7) { // Wider angle for boss
-            hitBoss = true;
+            // Check if wall blocks the melee attack
+            if (!isBlockedByWall(bossPos, dist)) {
+              hitBoss = true;
+            }
           }
         }
       }
@@ -2106,9 +2136,9 @@ export class WeaponSystem {
       });
     }
 
-    const worldObjects = this.scene.children.filter(obj =>
-      obj.isMesh && !playerMeshes.includes(obj) && obj !== this.camera
-    );
+    // Use world colliders for wall detection
+    const worldColliders = this.network.game.world?.colliders || [];
+    const worldObjects = worldColliders.map(c => c.mesh).filter(m => m);
 
     let hitPlayerId = null;
     let hitMonsterId = null;
@@ -2130,6 +2160,10 @@ export class WeaponSystem {
 
       this.raycaster.set(origin, direction);
 
+      // Check wall collision first
+      const worldIntersects = this.raycaster.intersectObjects(worldObjects, false);
+      const wallDist = worldIntersects.length > 0 ? worldIntersects[0].distance : Infinity;
+
       // Use recursive intersection for better hit detection
       const playerIntersects = this.raycaster.intersectObjects(hitTargets, true);
       const monsterIntersects = this.raycaster.intersectObjects(monsterTargets, true);
@@ -2141,7 +2175,8 @@ export class WeaponSystem {
 
       const minDist = Math.min(playerDist, monsterDist, bossDist);
 
-      if (minDist === playerDist && playerIntersects.length > 0) {
+      // Only register hit if no wall is blocking
+      if (minDist === playerDist && playerIntersects.length > 0 && playerDist < wallDist) {
         const hitObject = playerIntersects[0].object;
 
         if (hitObject.userData?.isHead) {
@@ -2162,7 +2197,7 @@ export class WeaponSystem {
           pelletHits++;
           this.createHitEffect(playerIntersects[0].point, isHeadshot ? 0xffcc00 : 0xff4444);
         }
-      } else if (minDist === bossDist && bossIntersects.length > 0) {
+      } else if (minDist === bossDist && bossIntersects.length > 0 && bossDist < wallDist) {
         hitBoss = true;
         pelletHits++;
         const hitObject = bossIntersects[0].object;
@@ -2170,7 +2205,7 @@ export class WeaponSystem {
           hitBossWeakSpot = true;
         }
         this.createHitEffect(bossIntersects[0].point, hitBossWeakSpot ? 0xffff00 : 0xff4400);
-      } else if (monsterIntersects.length > 0) {
+      } else if (monsterIntersects.length > 0 && monsterDist < wallDist) {
         const hitObject = monsterIntersects[0].object;
         
         // Try to find monster ID from object or parent chain
@@ -2189,8 +2224,8 @@ export class WeaponSystem {
         }
       }
 
-      const worldIntersects = this.raycaster.intersectObjects(worldObjects, false);
-      if (worldIntersects.length > 0 && minDist === Infinity) {
+      // Show wall impact if bullet hit a wall
+      if (worldIntersects.length > 0 && (minDist === Infinity || wallDist <= minDist)) {
         const hit = worldIntersects[0];
         if (hit.face) {
           this.createImpact(hit.point, hit.face.normal);
