@@ -10,7 +10,12 @@ import { minecraftSkinManager, MinecraftSkin } from './MinecraftSkin.js';
 const AVAILABLE_SKINS = [
   '/src/Graphics/Skins/93f87c6dad9d8bea.png',
   '/src/Graphics/Skins/461c0775cae9de9e.png',
+  '/src/Graphics/Skins/4bcca23dabd86ea7.png',
   '/src/Graphics/Skins/537836feca2abb7d.png',
+  '/src/Graphics/Skins/8ca9e54e2cc7f099.png',
+  '/src/Graphics/Skins/bb6ca22980f8d600.png',
+  '/src/Graphics/Skins/bf3c388612a44910.png',
+  '/src/Graphics/Skins/e82e7bebf56a58eb.png',
   '/src/Graphics/Skins/ef42ab9ffa3288bb.png',
   '/src/Graphics/Skins/f67871887324a68a.png',
   '/src/Graphics/Skins/fd241d40cbd99f15.png'
@@ -4433,7 +4438,7 @@ export class Game {
       this.player.isAlive = false;
       this.spectatingKillerId = data.killerId;
       this.spectatingKillerName = data.killerName;
-      this.hud.showDeathScreen(data.killerName);
+      this.hud.showDeathScreen(data.killerName, data.weapon || 'pistol', data.isHeadshot);
 
       // Random death voice line (30% chance)
       if (Math.random() < 0.3) {
@@ -4473,7 +4478,7 @@ export class Game {
       this.playPlayerDeathAnimation(mesh, data.isHeadshot);
     }
 
-    this.hud.addKillFeed(data.killerName || 'Unknown', data.victimName || 'Unknown', data.isHeadshot);
+    this.hud.addKillFeed(data.killerName || 'Unknown', data.victimName || 'Unknown', data.isHeadshot, data.weapon || 'pistol');
   }
 
   playPlayerDeathAnimation(playerMesh, isHeadshot) {

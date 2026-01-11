@@ -678,7 +678,8 @@ function updateMonsters() {
               killerId: monster.id,
               killerName: 'Monster',
               victimName: nearestPlayer.name,
-              isHeadshot: false
+              isHeadshot: false,
+              weapon: 'monster'
             });
             setTimeout(() => respawnPlayer(nearestPlayer), 3000);
           }
@@ -1024,7 +1025,8 @@ function updateAOEZones() {
             killerId: zone.casterId,
             killerName: caster?.name || 'Spell',
             victimName: player.name,
-            isHeadshot: false
+            isHeadshot: false,
+            weapon: 'spell'
           });
 
           setTimeout(() => respawnPlayer(player), 3000);
@@ -1240,7 +1242,8 @@ function updateBoss() {
             killerId: worldBoss.id,
             killerName: 'World Boss',
             victimName: nearestPlayer.name,
-            isHeadshot: false
+            isHeadshot: false,
+            weapon: 'boss'
           });
           setTimeout(() => respawnPlayer(nearestPlayer), 3000);
         }
@@ -1396,7 +1399,8 @@ function applyFireballDamage(player, damage) {
       killerId: 'world_boss',
       killerName: 'World Boss',
       victimName: player.name,
-      isHeadshot: false
+      isHeadshot: false,
+      weapon: 'fireball'
     });
     setTimeout(() => respawnPlayer(player), 3000);
   }
@@ -1405,9 +1409,14 @@ function applyFireballDamage(player, damage) {
 let colorCounter = 0;
 
 const AVAILABLE_SKINS = [
-  '/src/Graphics/Skins/93f87c6dad9d8bea.png',
   '/src/Graphics/Skins/461c0775cae9de9e.png',
+  '/src/Graphics/Skins/4bcca23dabd86ea7.png',
   '/src/Graphics/Skins/537836feca2abb7d.png',
+  '/src/Graphics/Skins/8ca9e54e2cc7f099.png',
+  '/src/Graphics/Skins/93f87c6dad9d8bea.png',
+  '/src/Graphics/Skins/bb6ca22980f8d600.png',
+  '/src/Graphics/Skins/bf3c388612a44910.png',
+  '/src/Graphics/Skins/e82e7bebf56a58eb.png',
   '/src/Graphics/Skins/ef42ab9ffa3288bb.png',
   '/src/Graphics/Skins/f67871887324a68a.png',
   '/src/Graphics/Skins/fd241d40cbd99f15.png'
@@ -1669,7 +1678,8 @@ io.on('connection', (socket) => {
               killerId: socket.id,
               killerName: player.name,
               victimName: target.name,
-              isHeadshot: false
+              isHeadshot: false,
+              weapon: 'rocket'
             });
 
             io.emit('scoreUpdate', getScoreboard());
@@ -1924,7 +1934,8 @@ io.on('connection', (socket) => {
             killerId: socket.id,
             killerName: killerPlayer?.name || 'Unknown',
             victimName: target.name || 'Unknown',
-            isHeadshot: data.isHeadshot
+            isHeadshot: data.isHeadshot,
+            weapon: killerPlayer?.weapon || 'pistol'
           });
 
           io.emit('scoreUpdate', getScoreboard());
@@ -1992,7 +2003,8 @@ io.on('connection', (socket) => {
             killerId: socket.id,
             killerName: killer?.name || 'Unknown',
             victimName: target.name || 'Unknown',
-            isHeadshot: false
+            isHeadshot: false,
+            weapon: 'katana'
           });
 
           io.emit('scoreUpdate', getScoreboard());
@@ -2066,7 +2078,8 @@ io.on('connection', (socket) => {
         killerId: 'world_boss',
         killerName: 'Fire',
         victimName: player.name,
-        isHeadshot: false
+        isHeadshot: false,
+        weapon: 'fire'
       });
       setTimeout(() => respawnPlayer(player), 3000);
     }

@@ -587,17 +587,83 @@
       position: absolute;
       top: 20px;
       right: 20px;
-      width: 320px;
+      width: 340px;
     }
 
     .kill-entry {
-      background: rgba(0, 0, 0, 0.7);
-      padding: 8px 14px;
+      background: rgba(0, 0, 0, 0.75);
+      padding: 8px 12px;
       margin-bottom: 4px;
-      font-size: 14px;
+      font-size: 13px;
       color: #fff;
       border-left: 3px solid #ff3366;
       animation: killFade 4s forwards;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 2px;
+    }
+
+    .kill-entry .killer-name {
+      color: #ff6b6b;
+      font-weight: 600;
+      max-width: 100px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .kill-entry .victim-name {
+      color: #69b7ff;
+      font-weight: 600;
+      max-width: 100px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .kill-entry .weapon-icon {
+      width: 22px;
+      height: 22px;
+      fill: #fff;
+      flex-shrink: 0;
+      opacity: 0.9;
+    }
+
+    .kill-entry .weapon-icon.spell {
+      fill: #ff6644;
+    }
+
+    .kill-entry .weapon-icon.monster {
+      fill: #aa44ff;
+    }
+
+    .kill-entry .weapon-icon.boss {
+      fill: #ff3300;
+    }
+
+    .kill-entry .weapon-icon.fire {
+      fill: #ff8800;
+    }
+
+    .kill-entry .hs-badge {
+      background: linear-gradient(135deg, #ffcc00, #ff8800);
+      color: #000;
+      font-size: 9px;
+      font-weight: bold;
+      padding: 2px 4px;
+      border-radius: 2px;
+      letter-spacing: 1px;
+      flex-shrink: 0;
+    }
+
+    .kill-entry.headshot {
+      border-left-color: #ffcc00;
+      background: linear-gradient(90deg, rgba(255, 204, 0, 0.15), rgba(0, 0, 0, 0.75));
+    }
+
+    .kill-entry.headshot .killer-name {
+      color: #ffcc00;
     }
 
     @keyframes killFade {
@@ -749,15 +815,15 @@
 
     .skin-thumbnails {
       display: grid;
-      grid-template-columns: repeat(6, 38px);
-      gap: 6px;
+      grid-template-columns: repeat(6, 36px);
+      gap: 5px;
       justify-content: center;
       margin-top: 12px;
     }
 
     .skin-thumb {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       border: 2px solid #334;
       border-radius: 5px;
       cursor: pointer;
@@ -1141,6 +1207,111 @@
       font-size: 18px;
       color: #667;
       margin-top: 20px;
+    }
+
+    .death-respawn-text {
+      position: absolute;
+      bottom: 150px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 16px;
+      color: #667;
+      letter-spacing: 2px;
+      animation: respawnPulse 1.5s infinite;
+    }
+
+    @keyframes respawnPulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    .killcam-container {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      animation: killcamSlide 0.5s ease-out;
+    }
+
+    @keyframes killcamSlide {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -40%);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, -50%);
+      }
+    }
+
+    .killcam-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      color: #ff3366;
+      letter-spacing: 4px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    .killcam-killer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: linear-gradient(180deg, rgba(255, 51, 102, 0.15), rgba(0, 0, 0, 0.8));
+      border: 2px solid #ff3366;
+      border-radius: 12px;
+      padding: 25px 40px;
+      margin-bottom: 15px;
+    }
+
+    .killcam-killer-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 32px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 20px rgba(255, 51, 102, 0.6);
+    }
+
+    .killcam-weapon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .killcam-weapon-icon {
+      width: 50px;
+      height: 50px;
+      fill: #ff3366;
+      filter: drop-shadow(0 0 8px rgba(255, 51, 102, 0.6));
+    }
+
+    .killcam-weapon-name {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      color: #ff6666;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .killcam-hs {
+      background: linear-gradient(135deg, #ffcc00, #ff8800);
+      color: #000;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      font-weight: bold;
+      padding: 6px 14px;
+      border-radius: 4px;
+      letter-spacing: 2px;
+      animation: hsPulse 1s infinite;
+    }
+
+    @keyframes hsPulse {
+      0%, 100% { box-shadow: 0 0 10px #ffcc00; }
+      50% { box-shadow: 0 0 25px #ffcc00; }
     }
 
     .spectate-info {
@@ -2476,17 +2647,32 @@
             <div class="skin-thumb" data-skin="/src/Graphics/Skins/461c0775cae9de9e.png">
               <img src="/src/Graphics/Skins/461c0775cae9de9e.png" alt="Skin 2">
             </div>
+            <div class="skin-thumb" data-skin="/src/Graphics/Skins/4bcca23dabd86ea7.png">
+              <img src="/src/Graphics/Skins/4bcca23dabd86ea7.png" alt="Skin 3">
+            </div>
             <div class="skin-thumb" data-skin="/src/Graphics/Skins/537836feca2abb7d.png">
-              <img src="/src/Graphics/Skins/537836feca2abb7d.png" alt="Skin 3">
+              <img src="/src/Graphics/Skins/537836feca2abb7d.png" alt="Skin 4">
+            </div>
+            <div class="skin-thumb" data-skin="/src/Graphics/Skins/8ca9e54e2cc7f099.png">
+              <img src="/src/Graphics/Skins/8ca9e54e2cc7f099.png" alt="Skin 5">
+            </div>
+            <div class="skin-thumb" data-skin="/src/Graphics/Skins/bb6ca22980f8d600.png">
+              <img src="/src/Graphics/Skins/bb6ca22980f8d600.png" alt="Skin 6">
+            </div>
+            <div class="skin-thumb" data-skin="/src/Graphics/Skins/bf3c388612a44910.png">
+              <img src="/src/Graphics/Skins/bf3c388612a44910.png" alt="Skin 7">
+            </div>
+            <div class="skin-thumb" data-skin="/src/Graphics/Skins/e82e7bebf56a58eb.png">
+              <img src="/src/Graphics/Skins/e82e7bebf56a58eb.png" alt="Skin 8">
             </div>
             <div class="skin-thumb" data-skin="/src/Graphics/Skins/ef42ab9ffa3288bb.png">
-              <img src="/src/Graphics/Skins/ef42ab9ffa3288bb.png" alt="Skin 4">
+              <img src="/src/Graphics/Skins/ef42ab9ffa3288bb.png" alt="Skin 9">
             </div>
             <div class="skin-thumb" data-skin="/src/Graphics/Skins/f67871887324a68a.png">
-              <img src="/src/Graphics/Skins/f67871887324a68a.png" alt="Skin 5">
+              <img src="/src/Graphics/Skins/f67871887324a68a.png" alt="Skin 10">
             </div>
             <div class="skin-thumb" data-skin="/src/Graphics/Skins/fd241d40cbd99f15.png">
-              <img src="/src/Graphics/Skins/fd241d40cbd99f15.png" alt="Skin 6">
+              <img src="/src/Graphics/Skins/fd241d40cbd99f15.png" alt="Skin 11">
             </div>
           </div>
           <input type="hidden" id="skin-select" value="/src/Graphics/Skins/93f87c6dad9d8bea.png">
@@ -2523,8 +2709,7 @@
     </div>
 
     <div id="death-screen">
-      <h2>Eliminated</h2>
-      <p>Respawning...</p>
+      <div class="death-respawn-text">Respawning...</div>
     </div>
   </div>
 

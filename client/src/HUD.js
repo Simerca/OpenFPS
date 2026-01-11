@@ -358,13 +358,35 @@ export class HUD {
     setTimeout(() => overlay.remove(), 300);
   }
 
-  addKillFeed(killerName, victimName, isHeadshot = false) {
+  addKillFeed(killerName, victimName, isHeadshot = false, weapon = 'pistol') {
     const entry = document.createElement('div');
     entry.className = 'kill-entry';
     if (isHeadshot) entry.classList.add('headshot');
 
-    const hsText = isHeadshot ? ' [HEADSHOT]' : '';
-    entry.textContent = `${killerName} eliminated ${victimName}${hsText}`;
+    const weaponIcons = {
+      pistol: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M7 5h10v2H7z"/><path d="M5 7h14v4H5z"/><path d="M7 11h2v6H7z"/><path d="M17 9h2v2h-2z"/></svg>',
+      smg: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M4 8h16v3H4z"/><path d="M6 11h2v5H6z"/><path d="M18 9h3v2h-3z"/><path d="M4 9h2v2H4z"/></svg>',
+      sniper: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M2 11h20v2H2z"/><path d="M8 9h2v6H8z"/><path d="M18 10h4v1h-4z"/><circle cx="15" cy="12" r="2"/></svg>',
+      shotgun: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M3 10h18v4H3z"/><path d="M6 14h3v4H6z"/><path d="M19 11h3v2h-3z"/></svg>',
+      rocket: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M2 11h14v2H2z"/><path d="M14 8l6 4-6 4z"/><path d="M4 13h2v4H4z"/></svg>',
+      raygun: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M4 10h12v4H4z"/><circle cx="18" cy="12" r="3"/><path d="M6 14h2v3H6z"/></svg>',
+      katana: '<svg class="weapon-icon" viewBox="0 0 24 24"><path d="M4 4l2 2 12 12-2 2z"/><path d="M3 19l2 2 2-2-2-2z"/></svg>',
+      spell: '<svg class="weapon-icon spell" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+      monster: '<svg class="weapon-icon monster" viewBox="0 0 24 24"><path d="M12 4c-4 0-7 3-7 7 0 5 7 9 7 9s7-4 7-9c0-4-3-7-7-7z"/><circle cx="9" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg>',
+      boss: '<svg class="weapon-icon boss" viewBox="0 0 24 24"><path d="M12 2L4 7v6c0 5 8 9 8 9s8-4 8-9V7z"/><path d="M8 10h8v2H8z"/><path d="M10 14h4v2h-4z"/></svg>',
+      fireball: '<svg class="weapon-icon fire" viewBox="0 0 24 24"><path d="M12 2c-3 4-6 6-6 10 0 4 3 7 6 7s6-3 6-7c0-4-3-6-6-10z"/></svg>',
+      fire: '<svg class="weapon-icon fire" viewBox="0 0 24 24"><path d="M12 2c-3 4-6 6-6 10 0 4 3 7 6 7s6-3 6-7c0-4-3-6-6-10z"/></svg>'
+    };
+
+    const icon = weaponIcons[weapon] || weaponIcons.pistol;
+    const hsIndicator = isHeadshot ? '<span class="hs-badge">HS</span>' : '';
+
+    entry.innerHTML = `
+      <span class="killer-name">${killerName}</span>
+      ${icon}
+      ${hsIndicator}
+      <span class="victim-name">${victimName}</span>
+    `;
 
     this.killFeed.insertBefore(entry, this.killFeed.firstChild);
 
@@ -375,14 +397,57 @@ export class HUD {
     }
   }
 
-  showDeathScreen(killerName) {
+  showDeathScreen(killerName, weapon = 'pistol', isHeadshot = false) {
     this.deathScreen.style.display = 'flex';
 
-    // Hide vignette when dead
     if (this.lowHealthVignette) {
       this.lowHealthVignette.style.opacity = 0;
       this.lowHealthVignette.classList.remove('pulsing');
     }
+
+    const weaponIcons = {
+      pistol: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M7 5h10v2H7z"/><path d="M5 7h14v4H5z"/><path d="M7 11h2v6H7z"/><path d="M17 9h2v2h-2z"/></svg>',
+      smg: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M4 8h16v3H4z"/><path d="M6 11h2v5H6z"/><path d="M18 9h3v2h-3z"/><path d="M4 9h2v2H4z"/></svg>',
+      sniper: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M2 11h20v2H2z"/><path d="M8 9h2v6H8z"/><path d="M18 10h4v1h-4z"/><circle cx="15" cy="12" r="2"/></svg>',
+      shotgun: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M3 10h18v4H3z"/><path d="M6 14h3v4H6z"/><path d="M19 11h3v2h-3z"/></svg>',
+      rocket: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M2 11h14v2H2z"/><path d="M14 8l6 4-6 4z"/><path d="M4 13h2v4H4z"/></svg>',
+      raygun: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M4 10h12v4H4z"/><circle cx="18" cy="12" r="3"/><path d="M6 14h2v3H6z"/></svg>',
+      katana: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M4 4l2 2 12 12-2 2z"/><path d="M3 19l2 2 2-2-2-2z"/></svg>',
+      spell: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+      monster: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M12 4c-4 0-7 3-7 7 0 5 7 9 7 9s7-4 7-9c0-4-3-7-7-7z"/><circle cx="9" cy="10" r="1.5"/><circle cx="15" cy="10" r="1.5"/></svg>',
+      boss: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M12 2L4 7v6c0 5 8 9 8 9s8-4 8-9V7z"/><path d="M8 10h8v2H8z"/><path d="M10 14h4v2h-4z"/></svg>',
+      fireball: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M12 2c-3 4-6 6-6 10 0 4 3 7 6 7s6-3 6-7c0-4-3-6-6-10z"/></svg>',
+      fire: '<svg class="killcam-weapon-icon" viewBox="0 0 24 24"><path d="M12 2c-3 4-6 6-6 10 0 4 3 7 6 7s6-3 6-7c0-4-3-6-6-10z"/></svg>'
+    };
+
+    const weaponNames = {
+      pistol: 'Pistol', smg: 'SMG', sniper: 'Sniper', shotgun: 'Shotgun',
+      rocket: 'Rocket', raygun: 'Raygun', katana: 'Katana', spell: 'Fireball',
+      monster: 'Monster', boss: 'World Boss', fireball: 'Fireball', fire: 'Fire'
+    };
+
+    let killcamContainer = this.deathScreen.querySelector('.killcam-container');
+    if (!killcamContainer) {
+      killcamContainer = document.createElement('div');
+      killcamContainer.className = 'killcam-container';
+      this.deathScreen.insertBefore(killcamContainer, this.deathScreen.firstChild);
+    }
+
+    const icon = weaponIcons[weapon] || weaponIcons.pistol;
+    const weaponName = weaponNames[weapon] || weapon.toUpperCase();
+    const hsHtml = isHeadshot ? '<div class="killcam-hs">HEADSHOT</div>' : '';
+
+    killcamContainer.innerHTML = `
+      <div class="killcam-title">KILLED BY</div>
+      <div class="killcam-killer">
+        <div class="killcam-weapon">
+          ${icon}
+          <span class="killcam-weapon-name">${weaponName}</span>
+        </div>
+        <div class="killcam-killer-name">${killerName || 'Unknown'}</div>
+      </div>
+      ${hsHtml}
+    `;
 
     let spectateInfo = this.deathScreen.querySelector('.spectate-info');
     if (!spectateInfo) {
