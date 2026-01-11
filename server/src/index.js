@@ -108,7 +108,8 @@ function startNewRound() {
     roundState: {
       phase: roundState.phase,
       timeRemaining: roundState.timeRemaining
-    }
+    },
+    players: gameState.getPlayers()
   });
 
   io.emit('scoreUpdate', getScoreboard());

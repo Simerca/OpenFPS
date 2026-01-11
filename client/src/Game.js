@@ -1231,8 +1231,19 @@ export class Game {
       const playerData = data.players[data.id];
       this.inventory = playerData?.inventory || [{ type: 'pistol', rarity: 'common' }];
       this.playerCoins = playerData?.coins || 0;
+      this.playerLevel = playerData?.level || 1;
+      this.playerXp = playerData?.xp || 0;
+      this.playerMaxHealth = playerData?.maxHealth || 100;
+      
+      if (this.player) {
+        this.player.health = playerData?.health || 100;
+        this.player.maxHealth = this.playerMaxHealth;
+      }
+      
       this.hud.setShopData(data.shopItems, this.inventory);
       this.hud.updateCoins(this.playerCoins);
+      this.hud.updateXp(this.playerXp, this.playerLevel, 0);
+      this.hud.updateHealth(playerData?.health || 100, this.playerMaxHealth);
     }
 
     Object.values(data.players).forEach(p => {
