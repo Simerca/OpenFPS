@@ -2097,6 +2097,11 @@ export class WeaponSystem {
     this.raycaster.camera = this.camera;
     this.raycaster.far = weapon?.range || 500; // Use weapon range
 
+    // Base direction for network sync (without spread)
+    const baseDirection = new THREE.Vector3(0, 0, -1);
+    baseDirection.applyQuaternion(this.camera.quaternion);
+    baseDirection.normalize();
+
     const remotePlayers = this.network.game.getRemotePlayers();
     const playerMeshes = Array.from(remotePlayers.values());
 
@@ -2246,7 +2251,7 @@ export class WeaponSystem {
 
     this.network.sendShoot({
       origin: { x: origin.x, y: origin.y, z: origin.z },
-      direction: { x: 0, y: 0, z: -1 },
+      direction: { x: baseDirection.x, y: baseDirection.y, z: baseDirection.z },
       hitPlayerId,
       isHeadshot,
       pelletHits: pellets > 1 ? pelletHits : undefined

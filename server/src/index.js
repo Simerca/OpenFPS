@@ -14,8 +14,8 @@ const PORT = 3001;
 const ADMIN_KEY = process.env.ADMIN_KEY || 'mmofps-admin-2026';
 const TICK_RATE = 60;
 
-// Kill cam replay buffer - stores last 5 seconds of player camera data
-const REPLAY_BUFFER_SIZE = 150; // 5 seconds at ~30fps
+// Kill cam replay buffer - stores last 10 seconds of player camera data
+const REPLAY_BUFFER_SIZE = 600; // ~10 seconds at 60fps
 const playerReplayBuffers = new Map();
 
 const ROUND_DURATION = 300;
@@ -122,15 +122,15 @@ function startNewRound() {
 function balanceAllTeams() {
   const players = gameState.getPlayers();
   const playerList = Object.values(players);
-  
+
   // Sort by current team to minimize changes, then redistribute
   const redPlayers = playerList.filter(p => p.team === 'red');
   const bluePlayers = playerList.filter(p => p.team === 'blue');
-  
+
   // Only rebalance if difference is more than 1
   const diff = Math.abs(redPlayers.length - bluePlayers.length);
   if (diff <= 1) return;
-  
+
   // Move players from larger team to smaller
   if (redPlayers.length > bluePlayers.length) {
     const toMove = Math.floor((redPlayers.length - bluePlayers.length) / 2);
@@ -1024,15 +1024,24 @@ function updateAOEZones() {
             caster.kills++;
           }
 
-          const spellReplay = playerReplayBuffers.get(zone.casterId) || [];
+          const spellBuffer = playerReplayBuffers.get(zone.casterId);
+          const spellVictimBuffer = playerReplayBuffers.get(player.id);
           io.emit('playerDeath', {
             playerId: player.id,
             killerId: zone.casterId,
             killerName: caster?.name || 'Spell',
+            killerSkin: caster?.skin,
             victimName: player.name,
+            victimSkin: player.skin,
             isHeadshot: false,
             weapon: 'spell',
-            replay: spellReplay.slice(-90)
+            killerReplay: spellBuffer ? {
+              frames: spellBuffer.frames.slice(-90),
+              events: spellBuffer.events.slice(-30)
+            } : null,
+            victimReplay: spellVictimBuffer ? {
+              frames: spellVictimBuffer.frames.slice(-90)
+            } : null
           });
 
           setTimeout(() => respawnPlayer(player), 3000);
@@ -1532,16 +1541,35 @@ io.on('connection', (socket) => {
 
     // Record for kill cam replay
     if (!playerReplayBuffers.has(socket.id)) {
-      playerReplayBuffers.set(socket.id, []);
+      playerReplayBuffers.set(socket.id, { frames: [], events: [] });
     }
     const buffer = playerReplayBuffers.get(socket.id);
-    buffer.push({
+    buffer.frames.push({
       t: Date.now(),
       p: { x: data.position.x, y: data.position.y, z: data.position.z },
-      r: { x: data.rotation.x, y: data.rotation.y }
+      r: { x: data.rotation.x, y: data.rotation.y },
+      w: player.weapon,
+      c: data.isCrouching || false
     });
-    while (buffer.length > REPLAY_BUFFER_SIZE) {
-      buffer.shift();
+    while (buffer.frames.length > REPLAY_BUFFER_SIZE) {
+      buffer.frames.shift();
+    }
+    // Clean old events (keep last 5 seconds)
+    const cutoff = Date.now() - 5000;
+    buffer.events = buffer.events.filter(e => e.t > cutoff);
+  });
+
+  // Record shooting events for kill cam
+  socket.on('playerShot', (data) => {
+    const buffer = playerReplayBuffers.get(socket.id);
+    if (buffer) {
+      buffer.events.push({
+        t: Date.now(),
+        type: 'shot',
+        weapon: data.weapon,
+        origin: data.origin,
+        direction: data.direction
+      });
     }
   });
 
@@ -1693,15 +1721,24 @@ io.on('connection', (socket) => {
               killer.kills++;
             }
 
-            const rocketReplay = playerReplayBuffers.get(socket.id) || [];
+            const rocketBuffer = playerReplayBuffers.get(socket.id);
+            const rocketVictimBuffer = playerReplayBuffers.get(target.id);
             io.emit('playerDeath', {
               playerId: target.id,
               killerId: socket.id,
               killerName: player.name,
+              killerSkin: player.skin,
               victimName: target.name,
+              victimSkin: target.skin,
               isHeadshot: false,
               weapon: 'rocket',
-              replay: rocketReplay.slice(-90)
+              killerReplay: rocketBuffer ? {
+                frames: rocketBuffer.frames.slice(-90),
+                events: rocketBuffer.events.slice(-30)
+              } : null,
+              victimReplay: rocketVictimBuffer ? {
+                frames: rocketVictimBuffer.frames.slice(-90)
+              } : null
             });
 
             io.emit('scoreUpdate', getScoreboard());
@@ -1951,16 +1988,50 @@ io.on('connection', (socket) => {
           }
 
           const killerPlayer = gameState.getPlayer(socket.id);
-          const killerReplay = playerReplayBuffers.get(socket.id) || [];
+          const killerBuffer = playerReplayBuffers.get(socket.id);
+          const victimBuffer = playerReplayBuffers.get(data.hitPlayerId);
+          // Immediate death broadcast for kill feed/logic
           io.emit('playerDeath', {
             playerId: data.hitPlayerId,
             killerId: socket.id,
             killerName: killerPlayer?.name || 'Unknown',
             victimName: target.name || 'Unknown',
             isHeadshot: data.isHeadshot,
-            weapon: killerPlayer?.weapon || 'pistol',
-            replay: killerReplay.slice(-90) // Last ~3 seconds
+            weapon: killerPlayer?.weapon || 'pistol'
           });
+
+          // Delayed detailed kill cam data for the victim only
+          const victimSocketId = data.hitPlayerId;
+          const killerId = socket.id;
+          const weapon = killerPlayer?.weapon || 'pistol';
+          const killerSkin = killerPlayer?.skinUrl;
+          const victimSkin = target.skinUrl;
+          const killerName = killerPlayer?.name || 'Unknown';
+          const isHeadshot = data.isHeadshot;
+
+          setTimeout(() => {
+            const killerBuffer = playerReplayBuffers.get(killerId);
+            const victimBuffer = playerReplayBuffers.get(victimSocketId);
+            const victimSocket = io.sockets.sockets.get(victimSocketId);
+
+            if (victimSocket) {
+              victimSocket.emit('killCamData', {
+                killerId,
+                killerName,
+                killerSkin,
+                victimSkin,
+                weapon,
+                isHeadshot,
+                killerReplay: killerBuffer && killerBuffer.frames.length >= 2 ? {
+                  frames: killerBuffer.frames.slice(-500),
+                  events: killerBuffer.events.slice(-120)
+                } : null,
+                victimReplay: victimBuffer && victimBuffer.frames.length >= 2 ? {
+                  frames: victimBuffer.frames.slice(-500)
+                } : null
+              });
+            }
+          }, 1500);
 
           io.emit('scoreUpdate', getScoreboard());
 
@@ -2022,16 +2093,47 @@ io.on('connection', (socket) => {
             socket.emit('coinGain', { coins: killer.coins, gained: 25 });
           }
 
-          const katanaReplay = playerReplayBuffers.get(socket.id) || [];
+          const katanaBuffer = playerReplayBuffers.get(socket.id);
+          const katanaVictimBuffer = playerReplayBuffers.get(data.hitPlayerId);
+          // Immediate death broadcast
           io.emit('playerDeath', {
             playerId: data.hitPlayerId,
             killerId: socket.id,
             killerName: killer?.name || 'Unknown',
             victimName: target.name || 'Unknown',
             isHeadshot: false,
-            weapon: 'katana',
-            replay: katanaReplay.slice(-90)
+            weapon: 'katana'
           });
+
+          const victimSocketId = data.hitPlayerId;
+          const currentKillerId = socket.id;
+          const killerName = killer?.name || 'Unknown';
+          const killerSkin = killer?.skinUrl;
+          const victimSkin = target.skinUrl;
+
+          setTimeout(() => {
+            const katanaBuffer = playerReplayBuffers.get(currentKillerId);
+            const katanaVictimBuffer = playerReplayBuffers.get(victimSocketId);
+            const victimSocket = io.sockets.sockets.get(victimSocketId);
+
+            if (victimSocket) {
+              victimSocket.emit('killCamData', {
+                killerId: currentKillerId,
+                killerName,
+                killerSkin,
+                victimSkin,
+                weapon: 'katana',
+                isHeadshot: false,
+                killerReplay: katanaBuffer && katanaBuffer.frames.length >= 2 ? {
+                  frames: katanaBuffer.frames.slice(-500),
+                  events: katanaBuffer.events.slice(-120)
+                } : null,
+                victimReplay: katanaVictimBuffer && katanaVictimBuffer.frames.length >= 2 ? {
+                  frames: katanaVictimBuffer.frames.slice(-500)
+                } : null
+              });
+            }
+          }, 1500);
 
           io.emit('scoreUpdate', getScoreboard());
           setTimeout(() => respawnPlayer(target), 3000);

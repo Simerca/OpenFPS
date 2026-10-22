@@ -58,12 +58,13 @@ export class Game {
     this.inShopZone = false;
     this.shopOpen = false;
 
-    // Kill cam system - replays killer's perspective from server data
+    // Kill cam system - replays killer's perspective with ghosts
     this.isPlayingKillCam = false;
     this.killCamStartTime = 0;
     this.killCamDuration = 3000;
     this.killCamData = null;
-    this.killCamFrameIndex = 0;
+    this.killCamGhosts = { killer: null, victim: null };
+    this.killCamEventIndex = 0;
 
     this.musicTracks = [];
     this.currentTrackIndex = 0;
@@ -1246,12 +1247,12 @@ export class Game {
       this.playerLevel = playerData?.level || 1;
       this.playerXp = playerData?.xp || 0;
       this.playerMaxHealth = playerData?.maxHealth || 100;
-      
+
       if (this.player) {
         this.player.health = playerData?.health || 100;
         this.player.maxHealth = this.playerMaxHealth;
       }
-      
+
       this.hud.setShopData(data.shopItems, this.inventory);
       this.hud.updateCoins(this.playerCoins);
       this.hud.updateXp(this.playerXp, this.playerLevel, 0);
@@ -4446,8 +4447,8 @@ export class Game {
       this.spectatingKillerId = data.killerId;
       this.spectatingKillerName = data.killerName;
 
-      // Start kill cam
-      this.startKillCam(data);
+      // Show temporary death message while waiting for kill cam data
+      this.hud.showDeathScreen(data.killerName, data.weapon || 'pistol', data.isHeadshot);
 
       // Random death voice line (30% chance)
       if (Math.random() < 0.3) {
@@ -4587,7 +4588,7 @@ export class Game {
 
         if (ragdoll.mesh.position.y <= ragdoll.groundY) {
           ragdoll.mesh.position.y = ragdoll.groundY;
-          
+
           if (Math.abs(ragdoll.velocity.y) > 1) {
             ragdoll.velocity.y *= -0.2;
             ragdoll.velocity.x *= 0.5;
@@ -4634,6 +4635,7 @@ export class Game {
       if (this.isPlayingKillCam) {
         this.endKillCam();
       }
+      this.cleanupKillCamGhosts();
 
       this.player.isAlive = true;
       this.player.health = data.health;
@@ -5119,45 +5121,142 @@ export class Game {
   }
 
   startKillCam(deathData) {
-    const { killerId, killerName, weapon, isHeadshot, replay } = deathData;
+    const { killerId, killerName, killerSkin, victimSkin, weapon, isHeadshot, killerReplay, victimReplay } = deathData;
 
     // Check if we have replay data from server
-    if (!replay || replay.length < 10) {
-      // No replay data - show death screen directly
+    if (!killerReplay || !killerReplay.frames || killerReplay.frames.length < 5) {
       this.hud.showDeathScreen(killerName, weapon || 'pistol', isHeadshot);
       return;
     }
 
-    // Store death position for fallback
-    const deathPos = this.player.position.clone();
-
+    // Store data
     this.killCamData = {
       killerId,
       killerName,
       weapon: weapon || 'pistol',
       isHeadshot,
-      deathPosition: deathPos,
-      replay: replay // Server-side recorded frames
+      killerFrames: killerReplay.frames,
+      killerEvents: killerReplay.events || [],
+      victimFrames: victimReplay?.frames || [],
+      startTime: killerReplay.frames[0]?.t || 0,
+      endTime: killerReplay.frames[killerReplay.frames.length - 1]?.t || 0
     };
+
+    // Create ghost meshes for replay
+    this.createKillCamGhosts(killerSkin, victimSkin, weapon);
 
     this.isPlayingKillCam = true;
     this.killCamStartTime = performance.now();
-    this.killCamFrameIndex = 0;
+    this.killCamEventIndex = 0;
 
-    // Calculate duration based on replay length (aim for ~30fps playback)
-    this.killCamDuration = Math.min(replay.length * 33, 4000);
+    // Duration based on actual recorded time, capped at 8 seconds for a good experience
+    const recordedDuration = this.killCamData.endTime - this.killCamData.startTime;
+    this.killCamDuration = Math.max(2000, Math.min(recordedDuration, 8000));
 
-    // Hide death screen during kill cam
+    // Hide normal HUD elements
     if (this.hud?.deathScreen) {
       this.hud.deathScreen.style.display = 'none';
     }
+    if (this.weaponSystem?.weaponGroup) {
+      this.weaponSystem.weaponGroup.visible = false;
+    }
 
-    // Create overlay
+    // Hide remote players if they might overlap (optional, but keep ghosts visible)
+    this.remotePlayers.forEach(p => p.visible = false);
+
+    // Show overlay
     this.showKillCamOverlay(killerName, weapon || 'pistol');
   }
 
+  createKillCamGhosts(killerSkin, victimSkin, weapon) {
+    this.cleanupKillCamGhosts();
+
+    // Create killer ghost group
+    const killerGroup = new THREE.Group();
+
+    // Attempt to load proper skin if available
+    if (minecraftSkinManager && killerSkin) {
+      minecraftSkinManager.createPlayerModel(killerSkin, 1.0).then(model => {
+        if (this.killCamGhosts.killer === killerGroup) {
+          killerGroup.add(model);
+          // Hide head for first-person view
+          if (model.userData && model.userData.pivots && model.userData.pivots.head) {
+            model.userData.pivots.head.visible = false;
+          }
+        }
+      });
+    } else {
+      // Fallback simple body
+      const bodyGeo = new THREE.BoxGeometry(0.6, 1.4, 0.3);
+      const bodyMat = new THREE.MeshBasicMaterial({ color: 0xff3366, transparent: true, opacity: 0.5 });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.7;
+      killerGroup.add(body);
+    }
+
+    // Simple weapon model adjusted for First Person visibility
+    const weaponGeo = new THREE.BoxGeometry(0.12, 0.12, 0.8);
+    const weaponMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8, roughness: 0.1 });
+    const weaponMesh = new THREE.Mesh(weaponGeo, weaponMat);
+
+    // Position weapon relatively to camera eye level (camera is at +1.6)
+    // We want the weapon slightly in front and to the right of the POV
+    weaponMesh.position.set(0.35, 1.35, -0.2);
+    killerGroup.add(weaponMesh);
+    killerGroup.userData.weaponMesh = weaponMesh;
+
+    const muzzlePoint = new THREE.Object3D();
+    muzzlePoint.position.set(0.35, 1.35, -0.6);
+    killerGroup.add(muzzlePoint);
+    killerGroup.userData.muzzlePoint = muzzlePoint;
+
+    this.scene.add(killerGroup);
+    this.killCamGhosts.killer = killerGroup;
+
+    // Create victim ghost (the local player)
+    const victimGroup = new THREE.Group();
+    if (minecraftSkinManager && victimSkin) {
+      minecraftSkinManager.createPlayerModel(victimSkin, 1.0).then(model => {
+        if (this.killCamGhosts.victim === victimGroup) {
+          victimGroup.add(model);
+        }
+      });
+    } else {
+      const victimBody = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.8, 0.3), new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.7 }));
+      victimBody.position.y = 0.9;
+      victimGroup.add(victimBody);
+    }
+
+    this.scene.add(victimGroup);
+    this.killCamGhosts.victim = victimGroup;
+  }
+
+  cleanupKillCamGhosts() {
+    if (this.killCamGhosts.killer) {
+      this.killCamGhosts.killer.traverse(child => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+          else child.material.dispose();
+        }
+      });
+      this.scene.remove(this.killCamGhosts.killer);
+      this.killCamGhosts.killer = null;
+    }
+    if (this.killCamGhosts.victim) {
+      this.killCamGhosts.victim.traverse(child => {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+          else child.material.dispose();
+        }
+      });
+      this.scene.remove(this.killCamGhosts.victim);
+      this.killCamGhosts.victim = null;
+    }
+  }
+
   showKillCamOverlay(killerName, weapon) {
-    // Remove existing overlay
     const existing = document.getElementById('killcam-overlay');
     if (existing) existing.remove();
 
@@ -5171,10 +5270,110 @@ export class Game {
     };
 
     overlay.innerHTML = `
+      <style>
+        #killcam-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 1000;
+          pointer-events: none;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: 40px;
+          font-family: 'Orbitron', 'Inter', sans-serif;
+          color: #fff;
+        }
+        .killcam-vignette {
+          position: absolute;
+          inset: 0;
+          background: radial-gradient(circle, transparent 20%, rgba(0,0,0,0.4) 100%);
+          box-shadow: inset 0 0 150px rgba(255, 0, 85, 0.2);
+          pointer-events: none;
+        }
+        .killcam-scanlines {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%), 
+                      linear-gradient(90deg, rgba(255, 0, 0, 0.05), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.05));
+          background-size: 100% 4px, 100% 100%;
+          pointer-events: none;
+          opacity: 0.3;
+        }
+        .killcam-banner {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 15px 30px;
+          background: rgba(0, 0, 0, 0.7);
+          border-left: 5px solid #ff0055;
+          backdrop-filter: blur(5px);
+          animation: slideDown 0.5s ease-out;
+        }
+        @keyframes slideDown { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+        .killcam-label {
+          font-weight: 900;
+          letter-spacing: 5px;
+          color: #ff0055;
+          font-size: 1.5em;
+          text-shadow: 0 0 10px rgba(255,0,85,0.5);
+        }
+        .killcam-rec {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          color: #fff;
+          font-weight: bold;
+        }
+        .killcam-rec::before {
+          content: '';
+          width: 12px;
+          height: 12px;
+          background: #ff0000;
+          border-radius: 50%;
+          animation: blink 1s infinite;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .killcam-info {
+          align-self: flex-start;
+          background: rgba(0,0,0,0.6);
+          padding: 20px;
+          border-radius: 0 15px 15px 0;
+          border-left: 4px solid #fff;
+          animation: slideLeft 0.5s ease-out 0.2s both;
+        }
+        @keyframes slideLeft { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+        .killcam-killer-label {
+          display: block;
+          font-size: 2em;
+          font-weight: 800;
+          color: #fff;
+          margin-bottom: 5px;
+        }
+        .killcam-weapon-label {
+          font-size: 1.2em;
+          color: #aaa;
+          letter-spacing: 2px;
+        }
+        .killcam-progress {
+          width: 100%;
+          height: 6px;
+          background: rgba(255,255,255,0.1);
+          border-radius: 3px;
+          overflow: hidden;
+          margin-top: auto;
+        }
+        .killcam-progress-bar {
+          height: 100%;
+          background: linear-gradient(90deg, #ff0055, #ffaa00);
+          width: 0%;
+          box-shadow: 0 0 15px #ff0055;
+        }
+      </style>
       <div class="killcam-vignette"></div>
+      <div class="killcam-scanlines"></div>
       <div class="killcam-banner">
-        <span class="killcam-label">KILL CAM</span>
-        <span class="killcam-rec">REC</span>
+        <span class="killcam-label">KILL REPLAY</span>
+        <span class="killcam-rec">REC LIVE</span>
       </div>
       <div class="killcam-info">
         <span class="killcam-killer-label">${killerName}</span>
@@ -5185,69 +5384,247 @@ export class Game {
       </div>
     `;
 
-    const hud = document.getElementById('hud');
-    (hud || document.body).appendChild(overlay);
+    document.body.appendChild(overlay);
   }
 
   updateKillCam(delta) {
-    if (!this.isPlayingKillCam || !this.killCamData) {
-      return;
-    }
+    if (!this.isPlayingKillCam || !this.killCamData) return;
 
     const elapsed = performance.now() - this.killCamStartTime;
     const progress = Math.min(elapsed / this.killCamDuration, 1);
 
-    // Update progress bar
     const bar = document.querySelector('.killcam-progress-bar');
     if (bar) bar.style.width = `${progress * 100}%`;
 
-    // End kill cam
     if (progress >= 1) {
       this.endKillCam();
       return;
     }
 
-    const replay = this.killCamData.replay;
-    if (!replay || replay.length === 0) {
+    // Calculate dynamic speed (slow motion towards the end)
+    let timeScale = 1.0;
+    // Slow down to 0.4x speed in the last 1.5 seconds of the replay for dramatic effect
+    if (progress > 0.75) {
+      timeScale = 1.0 - (progress - 0.75) * 2.0; // Linear slowdown
+      timeScale = Math.max(0.4, timeScale);
+    }
+
+    // Adjust progress based on non-linear time if we wanted true slow-mo, 
+    // but for now let's just use the currentReplayTime with the default progress
+    // as it's easier to sync with events.
+
+    const { killerFrames, victimFrames, startTime, endTime } = this.killCamData;
+    if (!killerFrames || killerFrames.length < 2) {
       this.endKillCam();
       return;
     }
 
-    // Get current frame from replay data
-    const frameIndex = Math.min(Math.floor(progress * replay.length), replay.length - 1);
-    const frame = replay[frameIndex];
+    // Use a slightly modified replay time if we want slow-mo feel
+    // Actually, simple way: keep progress linear but the LAST frames are more detailed
+    const totalReplayDuration = endTime - startTime;
+    const currentReplayTime = startTime + (progress * totalReplayDuration);
 
-    if (!frame) {
-      return;
+    // Find interpolation frames for killer
+    let frameA = killerFrames[0];
+    let frameB = killerFrames[1] || killerFrames[0];
+    let frameIndex = 0;
+
+    for (let i = 0; i < killerFrames.length - 1; i++) {
+      if (killerFrames[i].t <= currentReplayTime && killerFrames[i + 1].t >= currentReplayTime) {
+        frameA = killerFrames[i];
+        frameB = killerFrames[i + 1];
+        frameIndex = i;
+        break;
+      }
     }
 
-    // Position camera exactly where killer was looking
-    // frame.p = position {x, y, z}
-    // frame.r = rotation {x (pitch), y (yaw)}
-    const targetPos = new THREE.Vector3(frame.p.x, frame.p.y + 1.6, frame.p.z); // Add eye height
+    const frameAlpha = (currentReplayTime - frameA.t) / (frameB.t - frameA.t || 1);
 
-    // Smooth camera movement to killer's position
-    this.camera.position.lerp(targetPos, 0.15);
+    // Interpolate positions and rotations
+    const interpPos = {
+      x: frameA.p.x + (frameB.p.x - frameA.p.x) * frameAlpha,
+      y: frameA.p.y + (frameB.p.y - frameA.p.y) * frameAlpha,
+      z: frameA.p.z + (frameB.p.z - frameA.p.z) * frameAlpha
+    };
 
-    // Apply killer's rotation exactly
-    // Y rotation (yaw) - horizontal look
-    // X rotation (pitch) - vertical look
-    const targetRotY = frame.r.y;
-    const targetRotX = frame.r.x;
+    // Yaw interpolation
+    let yawA = frameA.r.y;
+    let yawB = frameB.r.y;
+    while (yawB - yawA > Math.PI) yawB -= Math.PI * 2;
+    while (yawB - yawA < -Math.PI) yawB += Math.PI * 2;
+    const interpYaw = yawA + (yawB - yawA) * frameAlpha;
 
-    // Smooth rotation interpolation
-    this.camera.rotation.y += (targetRotY - this.camera.rotation.y) * 0.15;
-    this.camera.rotation.x += (targetRotX - this.camera.rotation.x) * 0.15;
-    this.camera.rotation.z = 0;
-    this.camera.rotation.order = 'YXZ';
+    // Pitch interpolation
+    const interpPitch = frameA.r.x + (frameB.r.x - frameA.r.x) * frameAlpha;
+
+    // Update killer ghost
+    if (this.killCamGhosts.killer) {
+      const killer = this.killCamGhosts.killer;
+      killer.position.set(interpPos.x, interpPos.y, interpPos.z);
+      killer.rotation.y = interpYaw;
+      if (killer.userData.weaponMesh) {
+        killer.userData.weaponMesh.rotation.x = -interpPitch;
+      }
+      killer.updateMatrixWorld();
+    }
+
+    // Update victim ghost
+    if (this.killCamGhosts.victim && victimFrames.length > 0) {
+      let vA = victimFrames[0], vB = victimFrames[1] || victimFrames[0];
+      for (let i = 0; i < victimFrames.length - 1; i++) {
+        if (victimFrames[i].t <= currentReplayTime && victimFrames[i + 1].t >= currentReplayTime) {
+          vA = victimFrames[i];
+          vB = victimFrames[i + 1];
+          break;
+        }
+      }
+      const vAlpha = (currentReplayTime - vA.t) / (vB.t - vA.t || 1);
+      this.killCamGhosts.victim.position.set(
+        vA.p.x + (vB.p.x - vA.p.x) * vAlpha,
+        vA.p.y + (vB.p.y - vA.p.y) * vAlpha,
+        vA.p.z + (vB.p.z - vA.p.z) * vAlpha
+      );
+      if (vA.r) {
+        let rvA = vA.r.y, rvB = (vB.r?.y || rvA);
+        while (rvB - rvA > Math.PI) rvB -= Math.PI * 2;
+        while (rvB - rvA < -Math.PI) rvB += Math.PI * 2;
+        this.killCamGhosts.victim.rotation.y = rvA + (rvB - rvA) * vAlpha;
+      }
+      this.killCamGhosts.victim.updateMatrixWorld();
+    }
+
+    // Capture events (shots)
+    while (this.killCamEventIndex < this.killCamData.killerEvents.length) {
+      const event = this.killCamData.killerEvents[this.killCamEventIndex];
+      if (event.t <= currentReplayTime) {
+        if (event.type === 'shot') {
+          this.createKillCamMuzzleFlash();
+          this.createKillCamTracer(frameA);
+        }
+        this.killCamEventIndex++;
+      } else break;
+    }
+
+    // Update Camera - First Person Mode at eye level (approx 1.6m)
+    this.camera.position.set(interpPos.x, interpPos.y + 1.6, interpPos.z);
+    this.camera.rotation.set(interpPitch, interpYaw, 0, 'YXZ');
+
+    // Subtle FOV change and bloom-like vignette intensity
+    this.camera.fov = 80 + Math.sin(progress * Math.PI) * 10;
+    this.camera.updateProjectionMatrix();
+
+    if (progress > 0.8) {
+      const overlay = document.getElementById('killcam-overlay');
+      if (overlay) overlay.style.background = `rgba(255, 0, 0, ${(progress - 0.8) * 0.2})`;
+    }
+
+    // Add some camera shake if shooting
+    if (this.killCamEventIndex > 0 && this.killCamData.killerEvents[this.killCamEventIndex - 1].t > currentReplayTime - 100) {
+      const shake = 0.04 * (progress > 0.75 ? 0.5 : 1.0); // Less shake in slow-mo
+      this.camera.position.x += (Math.random() - 0.5) * shake;
+      this.camera.position.y += (Math.random() - 0.5) * shake;
+      this.camera.position.z += (Math.random() - 0.5) * shake;
+    }
+  }
+
+  createKillCamMuzzleFlash() {
+    if (!this.killCamGhosts.killer) return;
+
+    const muzzlePoint = this.killCamGhosts.killer.userData.muzzlePoint;
+    if (!muzzlePoint) return;
+
+    // Create muzzle flash
+    const flashGeo = new THREE.SphereGeometry(0.15, 8, 8);
+    const flashMat = new THREE.MeshBasicMaterial({
+      color: 0xffaa00,
+      transparent: true,
+      opacity: 1
+    });
+    const flash = new THREE.Mesh(flashGeo, flashMat);
+
+    const worldPos = new THREE.Vector3();
+    muzzlePoint.getWorldPosition(worldPos);
+    flash.position.copy(worldPos);
+
+    this.scene.add(flash);
+
+    // Animate and remove
+    const startTime = performance.now();
+    const animate = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      if (elapsed > 0.1) {
+        this.scene.remove(flash);
+        flashGeo.dispose();
+        flashMat.dispose();
+        return;
+      }
+      flash.scale.setScalar(1 + elapsed * 5);
+      flash.material.opacity = 1 - elapsed * 10;
+      requestAnimationFrame(animate);
+    };
+    animate();
+  }
+
+  createKillCamTracer(killerFrame) {
+    if (!this.killCamGhosts.killer || !this.killCamGhosts.victim) return;
+
+    const muzzlePoint = this.killCamGhosts.killer.userData.muzzlePoint;
+    if (!muzzlePoint) return;
+
+    const startPos = new THREE.Vector3();
+    muzzlePoint.getWorldPosition(startPos);
+
+    const endPos = this.killCamGhosts.victim.position.clone();
+    endPos.y += 1.2;
+
+    // Create tracer line
+    const points = [startPos, endPos];
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({
+      color: 0xffff00,
+      transparent: true,
+      opacity: 0.8
+    });
+    const tracer = new THREE.Line(geometry, material);
+    this.scene.add(tracer);
+
+    // Impact effect on victim
+    const impactGeo = new THREE.SphereGeometry(0.2, 8, 8);
+    const impactMat = new THREE.MeshBasicMaterial({
+      color: 0xff0000,
+      transparent: true,
+      opacity: 0.8
+    });
+    const impact = new THREE.Mesh(impactGeo, impactMat);
+    impact.position.copy(endPos);
+    this.scene.add(impact);
+
+    // Cleanup after short time
+    setTimeout(() => {
+      this.scene.remove(tracer);
+      this.scene.remove(impact);
+      geometry.dispose();
+      material.dispose();
+      impactGeo.dispose();
+      impactMat.dispose();
+    }, 150);
   }
 
   endKillCam() {
+    // Reset FOV
+    this.targetFov = this.baseFov;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+
     // Remove overlay
     const overlay = document.getElementById('killcam-overlay');
     if (overlay) overlay.remove();
 
+    // Clean up ghost meshes
+    this.cleanupKillCamGhosts();
+
     this.isPlayingKillCam = false;
+    this.killCamEventIndex = 0;
 
     // Show death screen
     if (this.killCamData && this.hud && !this.player?.isAlive) {
@@ -5259,10 +5636,14 @@ export class Game {
     }
 
     this.killCamData = null;
+
+    // Restore remote players visibility
+    this.remotePlayers.forEach(p => p.visible = true);
+    this.updateVisibility();
   }
 
   updateVisibility() {
-    if (!this.player) return;
+    if (!this.player || this.isPlayingKillCam) return;
 
     const maxDist = 120;
     const maxDistSq = maxDist * maxDist;

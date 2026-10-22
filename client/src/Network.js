@@ -187,6 +187,10 @@ export class Network {
         this.game.onPlayerDeath(data);
       });
 
+      this.socket.on('killCamData', (data) => {
+        this.game.startKillCam(data);
+      });
+
       this.socket.on('playerRespawn', (data) => {
         this.game.onPlayerRespawn(data);
       });
